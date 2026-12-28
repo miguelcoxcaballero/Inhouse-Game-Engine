@@ -1,6 +1,6 @@
 // Entorno de la demostración. La API de edificios no depende de este fichero.
 import * as T from '../../../lib/three.webgpu.js';
-import { positionLocal, texture, vec2, vec3, mix, atan, asin, smoothstep } from '../../../lib/three.tsl.js';
+import { positionLocal, texture, vec2, vec3, mix, atan, asin, smoothstep, attribute, step } from '../../../lib/three.tsl.js';
 
 export const ZONAS = {
   // Nombre, estilo, vía, tramo, fracción inicial, final, ángulo horizontal y vertical.
@@ -9,9 +9,9 @@ export const ZONAS = {
   valencia: ['L’Eixample · València', 'Miradores y molduras', 9, 0, .61, .39, .33, .24],
   norte: ['A Mariña · A Coruña', 'Galerías acristaladas', 123, 1, .06, .94, -.7, .27],
   andalucia: ['Vejer de la Frontera', 'Cal blanca y rejería', 13, 4, .24, .73, .37, .1],
-  castilla: ['Pedraza · Segovia', 'Piedra, adobe y teja', 8, 1, .54, .08, .16, .08],
-  costa: ['Levante · Benidorm', 'Terrazas junto al mar', 16, 0, .25, .80, -.6, .32],
-  industrial: ['Villaverde · Madrid', 'Naves industriales', 19, 0, .18, .71, .8, .14],
+  castilla: ['Pedraza · Segovia', 'Piedra, adobe y teja', 8, 1, .21, .78, .35, .13],
+  costa: ['Levante · Benidorm', 'Terrazas junto al mar', 16, 0, .09, .78, -.55, .28],
+  industrial: ['Villaverde · Madrid', 'Naves industriales', 10, 0, .9, .20, -.62, .13],
   urbanizacion: ['Rivas-Vaciamadrid', 'Chalés y adosados', 5, 0, .88, .18, .68, .14]
 };
 
@@ -26,13 +26,14 @@ export function recorrido(zona, datos) {
 
 const V = (x, y, z) => new T.Vector3(x, y, z), Y = V(0, 1, 0);
 class Superficies {
-  p = []; c = []; uv = []; ix = [];
+  p = []; c = []; uv = []; ix = []; capas = []; capa = null;
   cara(o, a, b, tono, u = 1, v = 1, u0 = 0, v0 = 0) {
     const n = this.p.length / 3;
     const c = new T.Color(tono);
     for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
       this.p.push(o.x + i * a.x + j * b.x, o.y + i * a.y + j * b.y, o.z + i * a.z + j * b.z);
       this.uv.push(u0 + i * u, v0 + j * v);
+      if (this.capa !== null) this.capas.push(this.capa);
       this.c.push(c.r, c.g, c.b);
     }
     this.ix.push(n, n + 1, n + 2, n, n + 2, n + 3);
@@ -58,6 +59,7 @@ class Superficies {
     g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3));
     g.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2));
     g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3));
+    if (this.capas.length) g.setAttribute('tipo', new T.Float32BufferAttribute(this.capas, 1));
     g.setIndex(this.ix); g.computeVertexNormals();
     const m = new T.Mesh(g, material);
     m.receiveShadow = true; m.castShadow = sombra;
@@ -98,14 +100,23 @@ function arbol(troncos, hojas, pos, r, palmera) {
 }
 
 function calles(datos, zona, materiales, ruta) {
-  const grupo = new T.Group(), asfalto = new Superficies(), detalles = new Superficies(), hojas = new Superficies();
+  const grupo = new T.Group(), detalles = new Superficies(), hojas = new Superficies();
   const campo = new Superficies(), rural = zona === 'castilla' || zona === 'andalucia';
   const jardin = zona === 'urbanizacion', costa = zona === 'costa';
   const [fx, fz] = ruta.punto(.4), ancho = datos.lado;
   let estado = 513701;
   const r = () => (estado = Math.imul(1664525, estado) + 1013904223 >>> 0) / 4294967296;
+  campo.capa = jardin ? 2 : 0;
   campo.cara(V(-ancho, -.025, ancho), V(ancho * 2, 0, 0), V(0, 0, -ancho * 2),
     jardin ? 0xaeba8d : 0xf0eae4, ancho * .82, ancho * .82);
+  if (costa) {
+    // Franja orientativa de playa y agua al sur de la avenida del paseo.
+    campo.capa = 3;
+    campo.cara(V(-ancho, -.022, ancho), V(ancho * 2, 0, 0), V(0, 0, -ancho + 34), 0x4296ac);
+    campo.cara(V(-ancho, -.021, 124 - ancho * .12), V(2 * ancho, 0, ancho * .24), V(0, 0, -76), 0xf1d8a5);
+    campo.cara(V(-ancho, -.02, 126 - ancho * .12), V(2 * ancho, 0, ancho * .24), V(0, 0, -2.6), 0xe9f9ee);
+  }
+  campo.capa = rural ? 0 : 1;
   const tramos = [];
   for (const [nombre, w, tipo, puntos] of datos.vias) {
     if (['steps', 'footway', 'pedestrian'].includes(tipo)) continue;
@@ -136,7 +147,7 @@ function calles(datos, zona, materiales, ruta) {
     if (l < .05) continue;
     const principal = ruta.nombre === nombre, tinta = rural ? 0xc3b7a3 : 0xece9e7;
     const y = principal ? -.012 : -.019;
-    asfalto.cara(punto(-.13, y, a), largo(l + .26), lateral(-2 * a), tinta, l / 4.2, a / 2.1);
+    campo.cara(punto(-.13, y, a), largo(l + .26), lateral(-2 * a), tinta, l / 4.2, a / 2.1);
     if (!rural && a >= 2.85) {
       for (let u = .6; u < l - 2; u += 5.72) {
         if (!cruce(punto(u + 1, 0, 0), t, .85)) detalles.cara(punto(u, -.004, .062), largo(2), lateral(-.124), 0xd6d2c1);
@@ -156,6 +167,8 @@ function calles(datos, zona, materiales, ruta) {
       if (!principal || rural || zona === 'industrial') continue;
       for (let i = 4 + r() * 9; i < l; i += 10.1 + r() * 4) {
         const p = punto(i, -.024, (a + 1.04) * signo);
+        const [x0, z0] = ruta.punto(0);
+        if (Math.hypot(p.x - x0, p.z - z0) < 6.2) continue;
         if (Math.hypot(p.x - fx, p.z - fz) > 112 || cruce(p, t, 1.75) || ajeno(p)) continue;
         if (r() < .73) {
           detalles.cara(punto(i - .59, .007, (a + 1.04) * signo + .59), largo(1.18), lateral(-1.18), 0x685c48);
@@ -171,8 +184,7 @@ function calles(datos, zona, materiales, ruta) {
       }
     }
   }
-  campo.montar(grupo, jardin ? materiales.cesped : materiales.acera);
-  asfalto.montar(grupo, rural ? materiales.acera : materiales.via);
+  campo.montar(grupo, materiales.suelo);
   detalles.montar(grupo, materiales.detalles, true);
   hojas.montar(grupo, materiales.hojas, true);
   return grupo;
@@ -189,9 +201,12 @@ export async function entorno(escena, noche) {
     t.anisotropy = 4;
   }
   cielo.generateMipmaps = false; cielo.minFilter = T.LinearFilter; cielo.anisotropy = 1;
-  const conMapa = map => new T.MeshStandardNodeMaterial({ map, roughness: .88, vertexColors: true });
+  const terreno = new T.MeshStandardNodeMaterial({ roughness: .88, vertexColors: true });
+  const tipo = attribute('tipo', 'float');
+  const pavimento = mix(texture(baldosa).rgb, texture(asfalto).rgb, step(.5, tipo));
+  terreno.colorNode = mix(mix(pavimento, texture(hierba).rgb, step(1.5, tipo)), vec3(1), step(2.5, tipo));
   const materiales = {
-    acera: conMapa(baldosa), via: conMapa(asfalto), cesped: conMapa(hierba),
+    suelo: terreno,
     hojas: new T.MeshLambertNodeMaterial({ map: follaje, side: T.DoubleSide, alphaTest: .39, vertexColors: true }),
     detalles: new T.MeshLambertNodeMaterial({ vertexColors: true, side: T.DoubleSide })
   };
@@ -207,7 +222,7 @@ export async function entorno(escena, noche) {
   cupula.renderOrder = -10; cupula.frustumCulled = false;
   const ambiente = new T.HemisphereLight(0xfffcf7, 0xc2b09a, 1.64);
   const sol = new T.DirectionalLight(0xffedd7, 2.58);
-  sol.castShadow = true;
+  sol.castShadow = true; sol.shadow.autoUpdate = false;
   sol.shadow.mapSize.set(2048, 2048);
   Object.assign(sol.shadow.camera, { left: -66, right: 66, bottom: -66, top: 66, near: 1, far: 410 });
   sol.shadow.camera.updateProjectionMatrix();
@@ -228,6 +243,7 @@ export async function entorno(escena, noche) {
       sol.position.set(x + 54, 136, z - 72);
       escena.fog.density = 1.72 / datos.lado;
     },
+    sombras() { sol.shadow.needsUpdate = true; },
     iluminar(oscuro) {
       noche.value = oscuro ? 1 : 0;
       sol.color.setHex(oscuro ? 0xb9ccf9 : 0xffedd7); sol.intensity = oscuro ? .24 : 2.57;

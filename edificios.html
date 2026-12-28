@@ -177,7 +177,7 @@ obrero.onmessage = ({ data }) => {
   if (data.id !== peticion) return;
   if (data.error) return error(data.error);
   ciudad?.dispose(); ciudad = montarEdificios(data.datos, materiales);
-  escena.add(ciudad.grupo);
+  escena.add(ciudad.grupo); paisaje.sombras();
   pendiente = cargando = false;
   $('pasear').disabled = false; $('carga').hidden = true; sucio = true;
 };
