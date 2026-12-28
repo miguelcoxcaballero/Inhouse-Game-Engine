@@ -45,7 +45,7 @@ export class Objetos {
     { // hojas: se recortan por la opacidad, dejan pasar la luz y se mueven con el viento
       const m = this.mH = mate(matNodo({ side: THREE.DoubleSide, alphaTest: .42 }), .02); m.alphaToCoverage = this.cal.msaa > 0; const f = o0.x.mul(.7).add(o0.z.mul(.9)).add(A.x.mul(3)); m.positionNode = pw.add(vec3(sin(time.mul(1.7).add(f)), 0, sin(time.mul(1.3).add(f.mul(.8)))).mul(e.y.div(255)).mul(o0.w).mul(.035));
       const d = fwidth(vUV.mul(1024)), l = log2(max(max(d.x, d.y), 1)); m.opacityNode = c.a.mul(l.mul(.30).add(1)); const V = positionWorld.sub(cameraPosition).normalize(), N = N0.add(vec3(n.x.sub(.5), n.y.sub(.5).mul(.6), n.x.sub(n.y).mul(.6)).mul(.9)).normalize(), k = c.rgb.mul(vT).mul(vE.x.mul(.85).add(.15)).mul(r.r.mul(.35).add(.82));
-      m.colorNode = k; m.roughnessNode = float(.72); const tr = dot(N, S).negate().max(0).mul(.30).add(dot(V, S).max(0).pow(5).mul(.28)); m.emissiveNode = k.mul(vec3(1.2, 1.2, .5)).mul(tr).mul(vE.x); m.normalNode = cv(N);
+      m.colorNode = k; m.roughnessNode = float(.72); const tr = dot(N, S).negate().max(0).mul(.30).add(dot(V, S).max(0).pow(5).mul(.28)); m.emissiveNode = k.mul(vec3(1.2, 1.2, .5)).mul(tr).mul(vE.x).mul(.7); m.normalNode = cv(N);
     }
   }
   siembra(k, L) { // objetos fijos de una zona, en metros del mapa. Quien pide una pieza que no existe se queda sin ella, sin romper nada
