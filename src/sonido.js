@@ -1,7 +1,7 @@
 // Sonido sintetizado: motor, viento, rodadura, chirrido, intermitente, claxon y avisos del piloto.
 import { clamp, lerp } from './util.js';
 export class Sonido {
-  constructor() { this.a = null; const f = () => { this.iniciar(); }; addEventListener('keydown', f, { once: true }); addEventListener('pointerdown', f, { once: true }); }
+  constructor() { this.a = null; const f = () => { this.iniciar(); if (this.a.state === 'suspended') this.a.resume(); }; addEventListener('keydown', f); addEventListener('pointerdown', f); }
   iniciar() {
     if (this.a) return; const A = this.a = new (window.AudioContext || window.webkitAudioContext)(), M = this.m = A.createGain(); M.gain.value = .55; const cp = A.createDynamicsCompressor(); M.connect(cp).connect(A.destination);
     const N = A.createBuffer(1, A.sampleRate * 2, A.sampleRate), d = N.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const ruido = (tipo, f, q) => { const s = A.createBufferSource(); s.buffer = N; s.loop = true; const b = A.createBiquadFilter(); b.type = tipo; b.frequency.value = f; b.Q.value = q; const g = A.createGain(); g.gain.value = 0; s.connect(b).connect(g).connect(M); s.start(); return { b, g }; };
@@ -15,5 +15,6 @@ export class Sonido {
   tic(on) { this.tono(on ? 1500 : 1150, 0, .028, .10, 'square'); }
   activar() { this.tono(587, 0, .22); this.tono(880, .11, .4); }
   desactivar() { this.tono(740, 0, .2); this.tono(494, .12, .42); }
+  rechazo() { this.tono(330, 0, .12, .16, 'triangle'); this.tono(330, .17, .16, .16, 'triangle'); }
   aviso() { for (let i = 0; i < 3; i++) this.tono(960, i * .22, .16, .24, 'triangle'); }
 }
