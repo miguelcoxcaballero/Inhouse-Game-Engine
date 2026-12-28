@@ -11,13 +11,13 @@ function cuadros() { // dibujo de la tapicería: parches irregulares gris verdos
   const N = 768, r = rng(41), t = lienzo(N, N, g => {
     g.fillStyle = '#77776f'; g.fillRect(0, 0, N, N); const P = 7, c = N / P, T = ['#625f5b', '#6b6863', '#64625b', '#716d67', '#5f5d5a', '#6a675f', '#6e6a65'], J = [...Array(P * P)].map(() => [(r() - .5) * .34, (r() - .5) * .34]), Q = (i, j) => { const a = J[((j + P) % P) * P + (i + P) % P]; return [(i + a[0]) * c, (j + a[1]) * c]; };
     for (let j = -1; j <= P; j++) for (let i = -1; i <= P; i++) { const s = ((j + P) % P) * 13 + ((i + P) % P) * 5, A = [Q(i, j), Q(i + 1, j), Q(i + 1, j + 1), Q(i, j + 1)]; g.beginPath(); A.forEach((p, k) => k ? g.lineTo(...p) : g.moveTo(...p)); g.closePath(); g.fillStyle = T[s % 7]; g.fill(); g.lineWidth = 2.6; g.strokeStyle = 'rgba(50,48,46,.55)'; g.stroke(); g.lineWidth = 1.2; g.strokeStyle = 'rgba(150,146,138,.22)'; g.beginPath(); g.moveTo(A[0][0] + 8, A[0][1] + 7); g.lineTo(A[1][0] - 8, A[1][1] + 7); g.stroke(); }
-    const d = g.getImageData(0, 0, N, N), q = d.data, f = campo(N, 5, [2, 2]), m = campo(N, 6, [22, 22]); for (let i = 0; i < N * N; i++) { const k = 1 + f[i] * .055 + m[i] * .10 + ((i % N) % 3 === 0 ? -.05 : .02); q[i * 4] *= k; q[i * 4 + 1] *= k; q[i * 4 + 2] *= k; } g.putImageData(d, 0, 0);
+    const d = g.getImageData(0, 0, N, N), q = d.data, f = campo(N, 5, [2, 2]), m = campo(N, 6, [22, 22]); for (let i = 0; i < N * N; i++) { const k = 1 + f[i] * .055 + m[i] * .07 + ((i % N) % 3 === 0 ? -.05 : .02); q[i * 4] *= k; q[i * 4 + 1] *= k; q[i * 4 + 2] *= k; } g.putImageData(d, 0, 0);
   }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 // --- rotulación: consola entera (metros U, V), cápsula de la pantalla y botoneras. ATL: zonas en píxeles [x, y, px/m, u0, v0 (arriba)]
 const N = 2048; export const ATL = { con: [0, 0, 4600, -.16, .165], pod: [1500, 0, 3600, -.075, .040], ele: [1500, 320, 3600, -.05, .05], lis: [1500, 720, 3600, 0, .05], alt: [1500, 950, 2600, -.075, .075] };
 export const uvAtl = (k, u, v) => { const [x, y, e, u0, v0] = ATL[k]; return [(x + (u - u0) * e) / N, 1 - (y + (v0 - v) * e) / N]; };
-export const ANT = '#3b3d40', NEG = '#232426', GRI = '#78747a', GRO = '#827e84';
+export const ANT = '#414346', NEG = '#232426', GRI = '#78747a', GRO = '#827e84';
 function rotulos() {
   return lienzo(N, N, g => {
     g.fillStyle = ANT; g.fillRect(0, 0, N, N); const en = (k, f) => { const [x, y, e, u0, v0] = ATL[k]; g.save(); g.translate(x - u0 * e, y + v0 * e); g.scale(e, -e); g.lineCap = 'round'; g.lineJoin = 'round'; f(); g.restore(); };
@@ -52,9 +52,9 @@ let C = null; const texturas = () => C ||= (() => {
 export function materiales(yo) {
   const t = texturas(), aux = attribute('aux', 'vec3'), col = attribute('color', 'vec3'), d = abs(aux.x), junta = smoothstep(.0007, .0019, d), cor = max(dot(normalView, positionViewDirection), 0), nz = q => { const z = q.xy.mul(2).sub(1); return vec3(q.xy, float(1).sub(dot(z, z)).max(0).sqrt().mul(.5).add(.5)); };
   const mk = f => { const m = new THREE.MeshStandardNodeMaterial({ metalness: 0 }); f(m); m.aoNode = aux.z; return m; };
-  const plas = mk(m => { const g = texture(t.pl, uv().mul(14)), g2 = g.b.sub(.5); m.colorNode = col.mul(g2.mul(.22).add(1)).mul(junta.mul(.88).add(.12)); m.normalNode = normalMap(nz(g), vec2(.42)); m.roughnessNode = aux.y.sub(g2.mul(.16)); });
+  const plas = mk(m => { const g = texture(t.pl, uv().mul(19)), g2 = g.b.sub(.5); m.colorNode = col.mul(g2.mul(.22).add(1)).mul(junta.mul(.88).add(.12)); m.normalNode = normalMap(nz(g), vec2(.30)); m.roughnessNode = aux.y.sub(g2.mul(.16)); });
   // terciopelo: se aclara de refilón y tiene vetas de pelo peinado; aux.x > 0 dentro del dibujo
-  const tela = mk(m => { const g = texture(t.te, uv().mul(9)), G = texture(t.te, uv().mul(1.35)).b.sub(.5), c = texture(t.cu, uv().div(.48)).rgb, s = smoothstep(-.0008, .0008, aux.x).mul(aux.y), cos = smoothstep(.0005, .0035, d); m.colorNode = mix(col, c, s).mul(G.mul(.42).add(1)).mul(g.b.sub(.5).mul(.30).add(1)).mul(cos.mul(.55).add(.45)).mul(pow(float(1).sub(cor), 2.5).mul(.85).add(.92)); m.normalNode = normalMap(nz(g), vec2(.5)); m.roughnessNode = float(.96); });
+  const tela = mk(m => { const g = texture(t.te, uv().mul(9)), G = texture(t.te, uv().mul(1.35)).b.sub(.5), c = texture(t.cu, uv().div(.48)).rgb, s = smoothstep(-.0008, .0008, aux.x).mul(aux.y), cos = smoothstep(.0005, .0035, d); m.colorNode = mix(col, c, s).mul(G.mul(.27).add(1)).mul(g.b.sub(.5).mul(.30).add(1)).mul(cos.mul(.55).add(.45)).mul(pow(float(1).sub(cor), 2.5).mul(.85).add(.92)); m.normalNode = normalMap(nz(g), vec2(.26)); m.roughnessNode = float(.96); });
   const moq = mk(m => { const g = texture(t.mo, uv().mul(11)), G = texture(t.mo, uv().mul(1.7)).b.sub(.5); m.colorNode = col.mul(g.b.sub(.5).mul(aux.y.mul(1.3)).add(1)).mul(G.mul(aux.y.mul(.5)).add(1)).mul(junta.mul(.7).add(.3)); m.normalNode = normalMap(nz(g), vec2(aux.y.mul(.8))); m.roughnessNode = float(1); });
   const rot = mk(m => { const c = texture(t.ro, uv()).rgb, g = texture(t.pl, positionGeometry.xy.mul(14)), k = max(c.r, max(c.g, c.b)), v = smoothstep(.2, .4, k); m.colorNode = c.mul(g.b.sub(.5).mul(.2).add(1)); m.normalNode = normalMap(nz(g), vec2(.3)); m.roughnessNode = mix(float(.62), .4, step(k, .006)); const ama = step(.6, c.r).mul(step(c.b, .12)).mul(step(.2, c.g)); m.emissiveNode = c.mul(v).mul(yo.u.luz).mul(.35).add(vec3(1, .30, .03).mul(ama).mul(.55)); });
   return { plas, tela, moq, rot };
