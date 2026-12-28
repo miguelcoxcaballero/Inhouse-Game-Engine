@@ -9,3 +9,5 @@ Carreteras, edificios y usos del suelo: © colaboradores de OpenStreetMap (https
 Altitud: Mapterhorn (https://mapterhorn.com/attribution); en España procede del MDT del IGN/CNIG, CC BY 4.0 scne.es. Si falla, Terrain Tiles de Tilezen en AWS (https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 `pruebas/zonas/*` son extractos de esas mismas fuentes y conservan sus licencias (los datos de OpenStreetMap, ODbL).
 Letra de los carteles: Overpass (The Overpass Project Authors), licencia SIL Open Font License 1.1, texto en `recursos/fuentes/OFL-overpass.txt`.
+
+Edificios regionales: ver [tex/edificios/LICENCIAS-edificios-es.md](tex/edificios/LICENCIAS-edificios-es.md).

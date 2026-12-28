@@ -47,6 +47,7 @@ class Lote {
     this.v = new Float32Array(anterior?.vertices.buffer ?? PASO * n);
     this.i = new Uint32Array(anterior?.indices.buffer ?? 2 * n);
     this.n = this.usados = 0;
+    this.suelo = 0; // cota del suelo del edificio que se está escribiendo (mapa real: cada uno en su sitio)
   }
   reservar(cuenta, indices) {
     if ((this.n + cuenta) * PASO > this.v.length) {
@@ -60,7 +61,7 @@ class Lote {
   }
   vertice(x, y, z, nx, ny, nz, u, v, tinte, capa, luz, ao) {
     const d = this.v, k = this.n++ * PASO;
-    d[k] = x; d[k + 1] = y; d[k + 2] = z;
+    d[k] = x; d[k + 1] = y + this.suelo; d[k + 2] = z;
     d[k + 3] = nx; d[k + 4] = ny; d[k + 5] = nz;
     d[k + 6] = u; d[k + 7] = v;
     d[k + 8] = tinte[0] * ao; d[k + 9] = tinte[1] * ao; d[k + 10] = tinte[2] * ao;
@@ -177,6 +178,7 @@ function preparar(d, zona, semilla, foco, cache) {
   if (!forma) return null;
   if (cache) cache.set(d, forma);
   const { planta, agujeros, x0, z0, x1, z1 } = forma;
+  if (d.zona && Object.hasOwn(ESTILOS, d.zona)) zona = d.zona;
   if (d.uso === 'industrial' || d.uso === 'warehouse' || d.uso === 'nave') zona = 'industrial';
   const [min, max, modulo, bajo, piso, tonos] = ESTILOS[zona];
   const id = d.id ?? planta[0].join(','), llave = marca(id, semilla), r = azar(llave);
@@ -192,7 +194,7 @@ function preparar(d, zona, semilla, foco, cache) {
   const tono = elegir(tonos, r), moldura = elegir([0xfff3d9, 0xe4ddca, 0xdacdb9, 0xf7efe1], r);
   const contraste = elegir([0x2a5451, 0x345570, 0x894435, 0x4c4946], r);
   const comercio = d.uso === 'retail' || d.uso === 'commercial' || d.uso === 'comercial';
-  return { zona, llave, caja, forma, distancia, modulo, pisos, altura, pb, nave, casa, capa, tono, moldura, contraste, comercio };
+  return { suelo: d.suelo ?? 0, zocalo: d.zocalo ?? 0, zona, llave, caja, forma, distancia, modulo, pisos, altura, pb, nave, casa, capa, tono, moldura, contraste, comercio };
 }
 
 function cubierta(e, lote, detalle) {
@@ -316,7 +318,9 @@ function pared(e, f, lejos, patio) {
   const esc = e.capa === C.ladrillo ? 1.3 : e.capa === C.chapa ? 1.75 : 2.5;
   const su = adorna ? Math.max(1, Math.round(w / e.modulo)) / 4 : w / esc;
   const sv = adorna ? e.pisos / 4 : e.altura / esc;
-  f.paño(0, 0, 0, w, e.altura, e.tono, capa, su, sv, 0, patio ? .44 : .72, patio ? .74 : 1.08);
+  const zo = lejos ? e.zocalo : 0; // de lejos, el muro baja sin más hasta el terreno
+  if (e.zocalo && !lejos) f.paño(0, -e.zocalo, 0, w, e.zocalo, 0xa39a8c, C.granito, w / 2.5, e.zocalo / 2.5, 0, .44, .6);
+  f.paño(0, -zo, 0, w, e.altura + zo, e.tono, capa, su, sv, 0, patio ? .44 : .72, patio ? .74 : 1.08);
 }
 
 // Parte transferible. Sin escena, materiales, imágenes ni dependencias del DOM.
@@ -341,6 +345,7 @@ export function datosEdificios(lista, opciones = {}, cache, reutilizar) {
   };
   for (const e of bloques) {
     const local = e.distancia < 72 * k;
+    lotes.lejos.suelo = lotes.obra.suelo = e.suelo;
     cubierta(e, local ? lotes.obra : lotes.lejos, local);
     if (e.distancia < 62 * k) azotea(e, lotes.obra);
     for (const a of [e.caja.planta, ...e.caja.agujeros]) {
@@ -373,6 +378,7 @@ export function datosEdificios(lista, opciones = {}, cache, reutilizar) {
   cercanas.sort((a, b) => a.distancia - b.distancia);
   for (const frente of cercanas) {
     if (lotes.obra.usados + lotes.vidrio.usados + lotes.lejos.usados > 3 * 320000) break;
+    lotes.obra.suelo = lotes.vidrio.suelo = frente.e.suelo;
     fachada(frente, lotes.vidrio, k);
   }
   let triangulos = 0, llamadas = 0;

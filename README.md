@@ -25,9 +25,13 @@ Tramos: autovía hasta 0,40; convencional hasta 0,50; avenida hasta 0,60; calle 
 
 ### Mapa real de España
 
-Se abre con **J** o con el botón «Conducir por España»: hay 57 lugares en la lista y también acepta coordenadas. Las calles, los edificios y la altitud se descargan por zonas alrededor del coche. De momento solo se conduce a mano: no hay piloto, tráfico ni semáforos. Los carteles usan las salidas, referencias y poblaciones de OpenStreetMap.
+Se abre con **J** o con el botón «Conducir por España»: hay 57 lugares en la lista y también acepta coordenadas. Las calles, los edificios y la altitud se descargan por zonas alrededor del coche. De momento solo se conduce a mano: no hay piloto, tráfico ni semáforos.
 
 El trazado, los sentidos, los puentes y los túneles vienen de OpenStreetMap. El número de carriles, las anchuras, las marcas y las pendientes máximas son estimaciones por tipo de vía (`CLASES` en `src/mapa/grafo.js`), porque las teselas no los traen. Las alturas de puentes y túneles se calculan: OpenStreetMap solo dice qué vía pasa por encima.
+
+Los carteles usan la referencia de la vía, el número de salida y las poblaciones que hay en las teselas. El destino es la población que se encuentra siguiendo la vía y la distancia se mide sobre su traza. Los límites son los genéricos de cada tipo de vía, no los reales de cada tramo. Un ramal sin número en OpenStreetMap no lleva cartel de salida.
+
+La vegetación sale del uso del suelo. El estilo de los edificios se elige por región (`src/mapa/zonas-edificios.js`); si OpenStreetMap no da la altura, también la decide el estilo. El tráfico puede usar `sim.mapa.red.carriles` (`src/mapa/carriles.js`): carriles paralelos con su sentido, tramo siguiente y salidas en cada nudo.
 
 ## Controles
 
