@@ -52,9 +52,14 @@ export class Road {
   }
   _prof(f) {
     const S = this.sec; let i = S.length - 1; while (i > 0 && f < S[i][1]) i--;
-    const cur = T[S[i][0]], w = .009; let o = { ...cur };
-    const nx = S[(i + 1) % S.length], nf = i + 1 < S.length ? nx[1] : 1.0001;
-    if (f > nf - w && nx[0] !== S[i][0]) { const t = sstep(nf - w, nf, f); for (const k in o) o[k] = lerp(o[k], T[nx[0]][k], t); }
+    const cur = T[S[i][0]]; let o = { ...cur };
+    const nx = S[(i + 1) % S.length], nf = i + 1 < S.length ? nx[1] : 1.0001, b = T[nx[0]], w = cur.city ? .020 : nx[0] === 'S' ? .009 : .034;
+    if (f > nf - w && nx[0] !== S[i][0]) { // dos fases: un carril que se acaba lo hace con el derecho recto, y luego la calzada se junta (al abrirse, al revés)
+      const t = (f - nf + w) / w, t1 = sstep(0, .5, t), t2 = sstep(.5, 1, t), cierra = cur.w2 > b.w2;
+      for (const k in o) o[k] = lerp(cur[k], b[k], cierra ? t2 : t1);
+      if (cierra) { o.w2 = lerp(cur.w2, 0, t1); o.m = lerp(cur.m + cur.w2 * t1, b.m, t2); }
+      else if (b.w2 > cur.w2) { o.w2 = lerp(0, b.w2, t2); o.m = lerp(cur.m, b.m + b.w2 * (1 - t2), t1); }
+    }
     o.kind = S[i][0]; o.inner = o.m + o.is; o.div = o.inner + o.w2; o.edge = o.div + o.w1; o.pave = o.edge + o.sh + o.pk; o.out = o.pave + o.sw; return o;
   }
   natural(x, z) {
@@ -76,7 +81,7 @@ export class Road {
     let tx = lerp(this.tx[i], this.tx[j], t), tz = lerp(this.tz[i], this.tz[j], t); const l = Math.hypot(tx, tz); tx /= l; tz /= l;
     return { x: lerp(this.x[i], this.x[j], t) - tz * u, z: lerp(this.z[i], this.z[j], t) + tx * u, y: lerp(this.y[i], this.y[j], t), tx, tz, k: this.k[i], grade: (this.y[j] - this.y[i]) / DS };
   }
-  laneU(s, lane, dir = 1) { const p = this.prof(s); return dir * (lane === 1 && p.w2 > .5 ? p.inner + p.w2 / 2 : p.div + p.w1 / 2); }
+  laneU(s, lane, dir = 1) { const p = this.prof(s); const c = p.div + p.w1 / 2; return dir * (lane === 1 && p.w2 > .05 ? Math.min(c, p.inner + Math.max(p.w2, Math.min(p.w1, 3.5) - .1) / 2) : c); } // el carril izquierdo que se acaba sigue su borde hasta juntarse con el derecho
   project(x, z, hint = -1) { // (x,z) -> s,u,d
     let bi = 0, bd = 1e18; const n = this.n, X = this.x, Z = this.z;
     if (hint < 0) { for (let i = 0; i < n; i += 24) { const d = (X[i] - x) ** 2 + (Z[i] - z) ** 2; if (d < bd) { bd = d; bi = i; } } hint = bi; }

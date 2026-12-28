@@ -14,6 +14,9 @@ from dispositivo import VIDEO, jpeg
 from entorno import AVDS, USUARIO, PUERTO_AVD
 
 SERVICIO = "/android.emulation.control.EmulatorController/"
+# En Emulator 37.3.10, setGps pasa el valor sin convertir al generador
+# NMEA. Android recibe nudos × 1852/3600 en Location.getSpeed() (m/s).
+NUDOS_POR_MS = 3600 / 1852
 
 
 def directorios():
@@ -81,7 +84,7 @@ class Control:
                 latitude=m["lat"],
                 longitude=m["lon"],
                 altitude=m["alt"],
-                speed=m["vel"],
+                speed=m["vel"] * NUDOS_POR_MS,
                 bearing=m["rumbo"],
                 satellites=10,
             ),
