@@ -35,6 +35,7 @@ class Estatico(SimpleHTTPRequestHandler):
         if ruta.parts[0] not in ("src", "lib", "recursos") and ruta.as_posix() not in (
             "index.html",
             "estilo.css",
+            "modelos/lista.json",
             "entrenar/captura.js",
             "entrenar/leer.js",
             "entrenar/banco.js",
