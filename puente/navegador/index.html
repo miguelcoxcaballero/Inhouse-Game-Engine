@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Puente GPS · Android en el navegador</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/estilos.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+<svg class="simbolos" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="trayecto" viewBox="0 0 32 32"><circle cx="7" cy="24" r="3"/><circle cx="25" cy="8" r="3"/><path d="M10 24h11a4 4 0 1 0 0-8H11a4 4 0 0 1 0-8h11"/></symbol>
+  <symbol id="navegar" viewBox="0 0 24 24"><path d="M3 10 21 3l-7 18-3-8Z"/></symbol>
+  <symbol id="ayuda" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9a2.8 2.8 0 0 1 5.5.4c0 2.2-2.8 2.1-2.8 4M12 17v.1"/></symbol>
+  <symbol id="archivo" viewBox="0 0 24 24"><path d="M20 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-4M7 9l5-5 5 5M12 4v11"/></symbol>
+  <symbol id="flecha" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol>
+  <symbol id="externo" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></symbol>
+  <symbol id="volver" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="inicio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/></symbol>
+  <symbol id="altavoz" viewBox="0 0 24 24"><path d="M4 9h3l5-4v14l-5-4H4ZM16 9q3 3 0 6M19 6q6 6 0 12"/></symbol>
+  <symbol id="silencio" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3ZM16 10l5 5M21 10l-5 5"/></symbol>
+  <symbol id="cerrar" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></symbol>
+  <symbol id="gps" viewBox="0 0 24 24"><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="privado" viewBox="0 0 24 24"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
+</svg>
+<header>
+  <div class="barra">
+    <strong class="logo"><span><svg><use href="#trayecto"/></svg></span>Puente GPS</strong>
+    <div class="derecha"><span class="indicador" id="puente">Conectando</span>
+      <button class="simple" id="ayudaBtn"><svg><use href="#ayuda"/></svg>Ayuda</button>
+    </div>
+  </div>
+</header>
+<main>
+  <section class="controles">
+    <div class="etiqueta">ANDROID 16 <i></i> ARM64 <i></i> WEBASSEMBLY</div>
+    <h1 id="titulo">Waze en tu navegador</h1>
+    <p class="intro" id="explicacion">Abre la app de Android en esta pestaña y usa la posición del coche como GPS.</p>
+    <div id="inicioApp">
+      <label id="elegir">
+        <input id="paquete" type="file" accept=".apkm,.xapk" aria-describedby="detalleArchivo">
+        <span class="icono"><svg><use href="#archivo"/></svg></span>
+        <span class="texto"><strong id="archivoNombre">Elige el paquete de Waze</strong>
+        <small id="detalleArchivo">Arrastra aquí tu archivo .apkm o .xapk</small></span>
+      </label>
+      <button class="primario" id="encender" disabled>Iniciar Waze <svg><use href="#flecha"/></svg></button>
+      <p class="discreto"><svg><use href="#privado"/></svg>El paquete se lee en tu equipo. Solo se instala en el Android de esta pestaña.</p>
+    </div>
+    <div id="carga" hidden>
+      <div class="linea"><strong id="fase">Preparando Android</strong><span id="porcentaje">0 %</span></div>
+      <progress id="barraProgreso" max="100" value="0" aria-label="Carga de Android"></progress>
+      <p class="discreto" id="notaCarga">El primer arranque puede tardar varios minutos. Mantén abierta esta pestaña.</p>
+    </div>
+    <div id="sesion" hidden>
+      <div class="mediciones">
+        <div class="linea"><strong><svg><use href="#gps"/></svg>GPS del simulador</strong><span class="indicador" id="senal">En espera</span></div>
+        <div class="valores">
+          <div><small>Velocidad</small><b><span id="velocidad">—</span> <em>km/h</em></b></div>
+          <div><small>Rumbo</small><b id="rumbo">—</b></div>
+          <div><small>Enviadas al GPS</small><b id="cuenta">0</b></div>
+        </div>
+        <div class="linea abajo"><span id="coordenadas">Punto inicial de Valencia</span><span id="gpsEstado">Iniciando</span></div>
+        <button class="simple" id="comprobar" aria-controls="lectura">Comprobar GPS en Android <svg><use href="#flecha"/></svg></button>
+        <output id="lectura" hidden></output>
+      </div>
+      <div class="botonera">
+        <a class="primario" id="prueba" href="http://127.0.0.1:8765/prueba.html" target="_blank" rel="noopener noreferrer">Probar ruta <svg><use href="#externo"/></svg></a>
+        <button id="abrirWaze">Abrir Waze <svg><use href="#navegar"/></svg></button>
+      </div>
+      <label class="compartir"><input type="checkbox" id="compartir" checked><span>Compartir pantalla y controles con el simulador</span></label>
+      <p class="discreto">Desactívalo antes de introducir datos personales. Cerrar o recargar esta pestaña borra la sesión de Android.</p>
+    </div>
+    <div class="aviso" role="status" id="aviso" hidden></div>
+    <div class="aviso" role="status" id="sinRed" hidden>Android está sin red. Waze necesita internet para cargar el mapa.</div>
+    <button id="reintento" hidden>Volver a empezar</button>
+    <footer><span id="version">Compatible con Waze 5.30.5.0</span>
+      <a href="https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/?movil=1" target="_blank" rel="noopener noreferrer">Abrir simulador <svg><use href="#externo"/></svg></a>
+    </footer>
+  </section>
+  <section class="dispositivo" aria-label="Teléfono virtual">
+    <div class="marco">
+      <div class="cristal">
+        <div class="inicioTelefono" id="reposo">
+          <svg class="calles" viewBox="0 0 270 585" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <g stroke="currentColor" fill="none" transform="rotate(-23 135 292)">
+              <path d="M-180 60H480M-180 155H480M-180 230H480M-180 310H480M-180 395H480M-180 465H480M-180 540H480M-30-10V650M90-10V650M205-10V650M320-10V650" stroke-width="2"/>
+              <path d="M-180 108H480M-180 268H480M-180 502H480M30-10V155M30 230V395M30 465V650M147-10V310M147 395V650M265-10V230M265 310V650M-85-10V650"/>
+              <path d="M-70 385 370 95M10 630 380 400" stroke-width="6"/>
+            </g>
+            <path d="M-35 478 76 430Q91 424 85 410L59 348Q53 334 67 328L167 285Q181 279 175 265L147 201Q141 187 155 181L304 118" fill="none" stroke="#52d9b8" stroke-opacity=".4" stroke-width="5"/>
+          </svg>
+          <div class="brujula"><svg><use href="#navegar"/></svg></div>
+          <span id="mensajeMovil">Android en espera</span>
+        </div>
+        <canvas id="pantalla" width="540" height="1170" aria-label="Pantalla táctil de Android"></canvas>
+      </div>
+    </div>
+    <div class="teclas" hidden id="teclas">
+      <button id="atras" title="Atrás" aria-label="Atrás"><svg><use href="#volver"/></svg></button>
+      <button id="casa" title="Inicio de Android" aria-label="Inicio de Android"><svg><use href="#inicio"/></svg></button>
+      <button id="audio" aria-label="Sonido" title="Activar sonido" aria-pressed="false"><svg><use href="#silencio"/></svg></button>
+    </div>
+    <a class="credito" href="https://codefather.dev" target="_blank" rel="noopener noreferrer">Android on WebAssembly by codefather.dev</a>
+  </section>
+</main>
+<dialog id="guia">
+  <div class="linea"><h2>Cómo conectar Waze</h2><button class="simple" id="cerrarBtn" aria-label="Cerrar"><svg><use href="#cerrar"/></svg></button></div>
+  <ol>
+    <li>Selecciona tu APKM o XAPK de Waze y pulsa <strong>Iniciar Waze</strong>. Espera a que aparezca la app.</li>
+    <li>Decide los permisos en Android. Para la ruta, selecciona la ubicación precisa mientras se usa la aplicación. El GPS es virtual.</li>
+    <li>Pulsa <strong>Probar ruta</strong> y empieza el recorrido de Valencia. Comprueba el GPS dos veces para ver si crece el contador de Waze. La navegación se comprueba mirando el mapa.</li>
+    <li>Para conducir, cierra la prueba, abre el simulador y pulsa <strong>M</strong> si el móvil está oculto.</li>
+    <li>Si el navegador pide acceso a la red local, permítelo solo para el simulador. Mantén abierta la ventana de comandos.</li>
+  </ol>
+  <p>La máquina virtual usa la memoria del navegador. La app necesita internet y puede enviar la posición simulada a Waze. Usa una sesión sin cuenta y evita enviar avisos de tráfico ficticios.</p>
+  <p>Si el mapa no carga, revisa la red y el posible requisito de servicios de Google. Este Android usa AOSP sin Google Play.</p>
+  <a href="https://github.com/codefather-labs/android-wasm" target="_blank" rel="noopener noreferrer">Android en WebAssembly y sus licencias</a>
+</dialog>
+</body>
+</html>
