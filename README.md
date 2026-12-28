@@ -33,7 +33,7 @@ Los carteles usan la referencia de la vía, el número de salida y las poblacion
 
 Los pasos de peatones, los cedas, los stops y sus líneas también son estimados, según el tipo de vía y la forma del cruce (`src/mapa/pasos.js`): OpenStreetMap los tiene, pero estas teselas no los traen. Las señales verticales salen del catálogo `src/mundo/senales-es.js`.
 
-La vegetación sale del uso del suelo. El estilo de los edificios se elige por región (`src/mapa/zonas-edificios.js`); si OpenStreetMap no da la altura, también la decide el estilo. El tráfico puede usar `sim.mapa.red.carriles` (`src/mapa/carriles.js`): carriles paralelos con su sentido, tramo siguiente y salidas en cada nudo.
+La vegetación sale del uso del suelo. El árbol de calle se elige por región (`deCalle` en `src/mapa/plantas.js`): no sale de datos de arbolado reales. El estilo de los edificios se elige por región (`src/mapa/zonas-edificios.js`); si OpenStreetMap no da la altura, también la decide el estilo. El tráfico puede usar `sim.mapa.red.carriles` (`src/mapa/carriles.js`): carriles paralelos con su sentido, tramo siguiente y salidas en cada nudo.
 
 ## Controles
 
