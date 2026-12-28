@@ -5,11 +5,13 @@ import { attribute, varying, uv, float, vec2, vec3, vec4, mix, cameraPosition, c
 
 export const MURO = Object.freeze({ revoco: 0, ladrillo: 1, silleria: 2, mampuesto: 3, cal: 4, hormigon: 5, teja: 6, chapa: 7, azulejo: 8, revocoViejo: 9, rasilla: 10, granito: 11 });
 export const METROS = [2.6, 1.5, 2.1, 2.3, 2, 3, 2.1, 2, 1.5, 3.4, 2.24, 2.6]; // lado de cada capa en metros
-export const TIPO = Object.freeze({ madrid: 0, barcelona: 1, valencia: 2, norte: 3, andalucia: 4, castilla: 5, costa: 6, urbanizacion: 7, industrial: 8, ciega: 9 });
+export const TIPO = Object.freeze({ madrid: 0, barcelona: 1, valencia: 2, norte: 3, andalucia: 4, castilla: 5, costa: 6, urbanizacion: 7, industrial: 8, ciega: 9, terrazas: 10, bandas: 11, bloque: 12, nuevo: 13 }); // 10-13: de los años sesenta para acá, comunes a todas las regiones
 const lim = (a, b, x) => Math.min(b, Math.max(a, x)), cuanto = (x, a, p) => lim(0, 31, Math.round((x - a) / p));
 // Proporciones del hueco (fracciones de crujía y de planta). La geometría cercana usa las mismas para que balcones y toldos caigan en su sitio.
-export const hueco = (tipo, semilla, bal) => { const c = tipo === 6, k = tipo === 5, a = tipo === 4, s = .88 + .04 * (semilla % 7); return { ancho: Math.min(.8, (c ? .74 : k ? .36 : a ? .37 : bal ? .45 : .43) * (c ? 1 : s)), alto: bal ? .76 : k ? .48 : .54, y: bal ? .06 : .25 }; };
-export const conBalcon = (modo, i) => modo === 3 || modo === 1 && i % 2 === 0 || modo === 2 && i % 2 === 1;
+// Tipos 10-13: [ancho, ancho con balcón, alto, alto con balcón, arranque, arranque con balcón]
+const MODERNA = [[.45, .72, .47, .77, .31, .05], [.95, .95, .45, .45, .35, .35], [.37, .42, .45, .76, .33, .06], [.50, .74, .60, .80, .22, .05]];
+export const hueco = (tipo, semilla, bal) => { if (tipo > 9) { const m = MODERNA[tipo - 10], b = bal ? 1 : 0; return { ancho: Math.min(.96, m[b] * (tipo === 11 ? 1 : .88 + .04 * (semilla % 7))), alto: m[2 + b], y: m[4 + b] }; } const c = tipo === 6, k = tipo === 5, a = tipo === 4, s = .88 + .04 * (semilla % 7); return { ancho: Math.min(.8, (c ? .74 : k ? .36 : a ? .37 : bal ? .45 : .43) * (c ? 1 : s)), alto: bal ? .76 : k ? .48 : .54, y: bal ? .06 : .25 }; };
+export const conBalcon = (modo, i) => modo === 3 || modo === 1 && i % 2 === 0 || modo === 2 && i % 2 === 1 || modo === 4 && i % 3 === 1;
 // uv: x en crujías; y en plantas, con el cero en el techo de la baja
 export function ficha({ muro, tipo, semilla, modo, paso, h, bajo, pisos, cerca }) { return [muro + 16 * tipo + 256 * (semilla & 1023) + 262144 * modo, (cerca ? -1 : 1) * (1 + cuanto(paso, 2, .2) + 32 * cuanto(h, 2.2, .1) + 1024 * cuanto(bajo, 2, .2) + 32768 * lim(0, 31, pisos))]; }
 
@@ -44,16 +46,17 @@ export function materialFachada(M, ruido, sol, noche) {
   const lados = (x, a, f) => smoothstep(f.negate(), f, float(a).sub(abs(x))), entre = (y, a, b, f) => smoothstep(f.negate(), f, y.sub(a)).mul(smoothstep(f.negate(), f, float(b).sub(y))), caja = (p, a, y0, y1) => lados(p.x, a, fx.mul(.6)).mul(entre(p.y, y0, y1, fy.mul(.6)));
 
   // — hueco de la planta —
-  const cla = es(1).add(es(2)), blanco = es(4), pueblo = es(5), playa = es(6), nave = es(8), ciega = es(9), chale = es(7), gal = es(3).mul(step(e4, .55));
-  const par = mod(i, 2), modoBal = ii => { const p = mod(ii, 2); return select(modo.greaterThan(2.5), float(1), select(modo.greaterThan(1.5), p, select(modo.greaterThan(.5), float(1).sub(p), float(0)))); };
+  const cla = es(1).add(es(2)), blanco = es(4), pueblo = es(5), playa = es(6), nave = es(8), ciega = es(9), chale = es(7), te = es(10), ba = es(11), bl = es(12), nu = es(13), mo = step(9.5, tipo), gal = es(3).mul(step(e4, .55));
+  const par = mod(i, 2), modoBal = ii => { const p = mod(ii, 2); return select(modo.greaterThan(3.5), step(abs(mod(ii, 3).sub(1)), .5), select(modo.greaterThan(2.5), float(1), select(modo.greaterThan(1.5), p, select(modo.greaterThan(.5), float(1).sub(p), float(0))))); };
   const bal = modoBal(i).mul(alta), r1 = azar(i, j, S), r2 = azar(i.add(17), j, S), r3 = azar(i, j.add(31), S), r4 = azar(i.add(5), j.add(9), S);
-  const af = select(tipo.equal(6), float(.74), select(tipo.equal(5), float(.36), select(tipo.equal(4), float(.37), mix(.43, .45, bal))).mul(mod(S, 7).mul(.04).add(.88)));
+  const mod10 = k => mix(porTabla(tipo.sub(10), MODERNA.map(m => m[k])), porTabla(tipo.sub(10), MODERNA.map(m => m[k + 1])), bal);
+  const af = select(mo.greaterThan(.5), mod10(0).mul(mix(mod(S, 7).mul(.04).add(.88), 1, ba)), select(tipo.equal(6), float(.74), select(tipo.equal(5), float(.36), select(tipo.equal(4), float(.37), mix(.43, .45, bal))).mul(mod(S, 7).mul(.04).add(.88))));
   // bajos: tienda, persiana de tienda, portal o ventana con reja
   const b1 = azar(i.add(3), S, float(7)), tiendas = step(azarG(S, 3), .72).mul(float(1).sub(max(max(blanco, pueblo), max(chale, ciega)))).mul(float(1).sub(nave)), portal = step(abs(mod(i, 5).sub(floor(azarG(S, 11).mul(4.9)))), .5).mul(float(1).sub(nave)), tienda = tiendas.mul(float(1).sub(portal)), cerrada = tienda.mul(step(b1, .26)), muelle = nave.mul(step(b1, .6));
   const semi = mix(W.mul(af).mul(.5), mix(mix(W.mul(.22), min(W.mul(.31), .95), portal), W.mul(.44), max(tienda, nave.mul(.86))), baja);
-  const y0 = mix(mix(H.mul(mix(.25, .23, pueblo)), H.mul(.06), bal), mix(mix(G.mul(.27), 0, portal), mix(.16, .02, cerrada), tienda).mul(float(1).sub(muelle)), baja), alto = mix(H.mul(mix(mix(.54, .48, pueblo), .76, bal)), mix(mix(G.mul(.47), min(G.mul(.78), 2.7), portal), mix(G.mul(.68), G.mul(.6), nave), max(tienda, nave)), baja), y1 = y0.add(alto);
+  const y0 = mix(mix(mix(H.mul(mix(.25, .23, pueblo)), H.mul(.06), bal), H.mul(mod10(4)), mo), mix(mix(G.mul(.27), 0, portal), mix(.16, .02, cerrada), tienda).mul(float(1).sub(muelle)), baja), alto = mix(H.mul(mix(mix(mix(.54, .48, pueblo), .76, bal), mod10(2), mo)), mix(mix(G.mul(.47), min(G.mul(.78), 2.7), portal), mix(G.mul(.68), G.mul(.6), nave), max(tienda, nave)), baja), y1 = y0.add(alto);
   const hay = float(1).sub(ciega.mul(step(.06, azar(i, j, S.add(3))))).mul(float(1).sub(llana)).mul(muroV).mul(float(1).sub(nave.mul(max(alta, cerca))));
-  const D = mix(mix(mix(.2, .34, pueblo), .26, playa), mix(.24, .3, portal), baja), a0 = vec2(X, Y), P = a0.add(s.mul(D));
+  const D = mix(mix(mix(mix(.2, .34, pueblo), .26, playa), .13, mo), mix(.24, .3, portal), baja), a0 = vec2(X, Y), P = a0.add(s.mul(D));
   const boca = caja(a0, semi, y0, y1).mul(hay), fondo = caja(P, semi, y0, y1).mul(boca), jamba = boca.sub(fondo).max(0);
   // canto del hueco: por qué lado sale el rayo y a qué hondura
   const tx = semi.mul(sign(s.x)).sub(X).div(s.x), ty = select(s.y.greaterThan(0), y1, y0).sub(Y).div(s.y), deLado = step(tx, ty), hondo = min(tx, ty).div(D).clamp(0, 1);
@@ -61,7 +64,7 @@ export function materialFachada(M, ruido, sol, noche) {
   const sombraH = float(1).sub(caja(P.add(ls.mul(D)), semi, y0.sub(.02), y1)).mul(alSol).mul(fondo);
 
   // — carpintería, persiana, cristal —
-  const marcoC = colores(e3, [0xefeee9, 0x5b3d29, 0xe7e5de, 0x3b3f41, 0xd9d6cc, 0x6d4a30, 0x2f4a3f, 0xf4f3ef]), hojas = select(semi.greaterThan(1.05), float(3), float(2)), anchoH = semi.mul(2).div(hojas), xh = fract(P.x.add(semi).div(anchoH)).sub(.5).mul(anchoH), hoja = floor(P.x.add(semi).div(anchoH));
+  const marcoC = mix(colores(e3, [0xefeee9, 0x5b3d29, 0xe7e5de, 0x3b3f41, 0xd9d6cc, 0x6d4a30, 0x2f4a3f, 0xf4f3ef]), colores(e3, [0xf1f1ec, 0xb9bcbc, 0xeeeeea, 0x6a4630, 0x8f9293, 0xf3f3ef, 0x3a3e40]), mo), hojas = select(semi.greaterThan(1.05), select(ba.greaterThan(.5), float(4), float(3)), float(2)), anchoH = semi.mul(2).div(hojas), xh = fract(P.x.add(semi).div(anchoH)).sub(.5).mul(anchoH), hoja = floor(P.x.add(semi).div(anchoH));
   const g = mix(.045, .03, gal), barra = (x, w, f) => clamp(float(w).mul(.5).add(f.mul(.5)).sub(abs(x)).div(f), 0, min(1, float(w).div(f)));
   const horiz = mix(mix(barra(P.y.sub(y0.add(alto.mul(.74))), .05, fy).mul(step(.45, e2)), max(barra(P.y.sub(y0.add(alto.mul(.34))), .04, fy), barra(P.y.sub(y0.add(alto.mul(.67))), .04, fy)), max(pueblo, gal)), 0, tienda);
   const vidrioV = lados(xh, anchoH.mul(.5).sub(g), fx.mul(.5)).mul(entre(P.y, y0.add(g.mul(1.3)), y1.sub(g), fy.mul(.5))).mul(float(1).sub(horiz));
@@ -81,7 +84,7 @@ export function materialFachada(M, ruido, sol, noche) {
   cH = cH.mul(mix(1, .42, sombraH.mul(float(1).sub(cristal.mul(.5))))).mul(smoothstep(0, .22, y1.sub(P.y)).mul(.35).add(.65));
 
   // — muro —
-  const capaBajo = mix(porTabla(tipo, [11, 11, 11, 11, 4, 3, 11, 1, 5, 0]), porTabla(mod(S, 4), [11, 11, 5, 9]), max(max(es(0), cla), max(es(3), playa))), conZocalo = float(1).sub(max(max(chale, ciega), nave)).mul(float(1).sub(llana)), capa = mix(capaM, capaBajo, baja.mul(conZocalo)).round(), esc = porTabla(capa, METROS);
+  const capaBajo = mix(porTabla(tipo, [11, 11, 11, 11, 4, 3, 11, 1, 5, 0, 11, 11, 11, 11]), porTabla(mod(S, 4), [11, 11, 5, 9]), max(max(max(es(0), cla), max(es(3), playa)), mo)), conZocalo = float(1).sub(max(max(chale, ciega), nave)).mul(float(1).sub(llana)), capa = mix(capaM, capaBajo, baja.mul(conZocalo)).round(), esc = porTabla(capa, METROS);
   const uvM = vec2(Um, Vm).div(esc).add(vec2(e1, e2).mul(7).mul(float(1).sub(llana))), tc = texture(M.c, uvM).depth(capa).rgb.mul(2), tn = texture(M.n, uvM).depth(capa), tinte = attribute('tinte', 'vec3'), molC = colores(e2, [0xe9e2d2, 0xd8d0c0, 0xf0ebdf, 0xcfc6b4, 0xbdb5a6]), piedraC = mix(mix(colores(e4, [0xb9ae9b, 0xa9a49a, 0xc7baa1, 0x9d978c]), vec3(.86), blanco), vec3(.55, .47, .38), pueblo), base = mix(tinte, piedraC.mul(smoothstep(0, 2.5, Y).mul(.25).add(.7)), baja.mul(conZocalo));
   let c = base.mul(tc), nt = tn.xy.mul(2).sub(1), rug = tn.z;
   // jambas y dinteles con su canto, alféizar, impostas y cornisa: relieve por la normal y sombra arrojada según el sol
@@ -110,16 +113,18 @@ export function materialFachada(M, ruido, sol, noche) {
   rug = mix(mix(rug, .75, resalte), .55, fondo); rug = mix(rug, .4, tubo.mul(.7));
 
   // — lo que sobresale, solo de lejos: se busca el rayo en el plano delantero —
-  const lejos = float(1).sub(cerca).mul(moldea), vuelo = mix(mix(.72, 1.35, playa), .4, blanco), Uf = U.sub(s.x.mul(vuelo).div(W)), Vf = V.sub(s.y.mul(vuelo).div(H)), iF = floor(Uf), jF = floor(Vf), Xf = fract(Uf).sub(.5).mul(W), Yf = Vf.sub(jF).mul(H), valeF = modoBal(iF).mul(step(0, Vf)).mul(step(Vf, pisos.sub(1))).mul(lejos), semiB = W.mul(mix(.395, .5, playa));
-  const losa = lados(Xf, semiB, fx.mul(.6)).mul(banda(Yf, 0, .15)).mul(valeF), rejas = lados(Xf, semiB, fx.mul(.6)).mul(max(max(barra(Yf.sub(1.08), .055, fy), barra(Yf.sub(.24), .04, fy)), barra(fract(Xf.div(.125)).sub(.5).mul(.125), .022, fx).mul(banda(Yf, .15, 1.08)))).mul(valeF), peto = lados(Xf, semiB, fx.mul(.6)).mul(banda(Yf, .15, 1.1)).mul(valeF).mul(max(playa, step(.72, e4).mul(es(0))));
+  const lejos = float(1).sub(cerca).mul(moldea), vuelo = mix(mix(mix(.72, 1.35, playa), .4, blanco), 1.05, max(te, nu)), Uf = U.sub(s.x.mul(vuelo).div(W)), Vf = V.sub(s.y.mul(vuelo).div(H)), iF = floor(Uf), jF = floor(Vf), Xf = fract(Uf).sub(.5).mul(W), Yf = Vf.sub(jF).mul(H), valeF = modoBal(iF).mul(step(0, Vf)).mul(step(Vf, pisos.sub(1))).mul(lejos), semiB = W.mul(mix(mix(.395, .5, max(playa, nu)), mix(.47, .5, step(2.5, modo).mul(step(modo, 3.5))), te)), qB = azarG(S, 21);
+  const losa = lados(Xf, semiB, fx.mul(.6)).mul(banda(Yf, 0, .15)).mul(valeF), rejas = lados(Xf, semiB, fx.mul(.6)).mul(max(max(barra(Yf.sub(1.08), .055, fy), barra(Yf.sub(.24), .04, fy)), barra(fract(Xf.div(.125)).sub(.5).mul(.125), .022, fx).mul(banda(Yf, .15, 1.08)))).mul(valeF), peto = lados(Xf, semiB, fx.mul(.6)).mul(banda(Yf, .15, 1.1)).mul(valeF).mul(max(max(playa, nu), max(step(.72, e4).mul(es(0)), te.mul(step(qB, .8)))));
+  // terraza cerrada: carpintería de aluminio entre el antepecho y la losa de arriba
+  const cierra = te.mul(step(azarG(iF.add(91), jF, S), .26)).mul(step(qB, .8)).mul(valeF).mul(step(Vf, pisos.sub(1))), acris = lados(Xf, semiB.sub(.05), fx.mul(.6)).mul(banda(Yf, 1.1, H.sub(.16))).mul(cierra), nHoja = max(3, floor(W.mul(.94).div(.95).add(.5))), xHo = fract(Xf.add(semiB).div(semiB.mul(2)).mul(nHoja)).sub(.5).mul(semiB.mul(2).div(nHoja)), aCri = acris.mul(lados(xHo, semiB.div(nHoja).sub(.045), fx.mul(.5))).mul(banda(Yf, 1.16, H.sub(.22))), aluC = colores(azarG(S, 25), [0xe9e9e4, 0x8d9091, 0x6b4a34]), estor = step(mix(1.3, 2.4, azarG(iF.add(13), jF, S)), Yf);
   const debajo = step(jF, j.sub(.5)).mul(alta).mul(bal).mul(lados(X, semiB, fx)).mul(step(0, s.y)).mul(lejos).mul(step(Y, H.sub(.05))).mul(step(Y, s.y.mul(vuelo))), sombraB = modoBal(i).mul(moldea).mul(lados(X, semiB.sub(0), fx.add(.05))).mul(alta).mul(step(j, pisos.sub(2.5))).mul(smoothstep(caida(vuelo).min(H.mul(.8)), caida(vuelo).min(H.mul(.8)).mul(.8), H.sub(Y))).mul(lejos);
   c = c.mul(mix(1, mix(.75, .5, alSol), sombraB)); const herr = mix(vec3(.03, .03, .032), vec3(.8), playa.mul(step(.4, e2)));
-  c = mix(c, molC.mul(.42), debajo); c = mix(c, mix(mix(tinte, molC, .5), vec3(.55, .68, .72).mul(.6), playa.mul(step(.5, e1))), peto); c = mix(c, herr, rejas.mul(float(1).sub(peto))); c = mix(c, molC.mul(.92), losa);
-  const vT = float(.62), uT = U.sub(s.x.mul(vT).div(W)), wT = V.sub(s.y.mul(vT).div(H)), iT = floor(uT), jT = floor(wT), xT = fract(uT).sub(.5).mul(W), yT = wT.sub(jT).mul(H), sonT = step(azarG(iT.add(23), jT, S), max(es(0), playa).mul(.34).add(chale.mul(.1)).add(.03)).mul(step(0, wT)).mul(step(wT, pisos.sub(1))).mul(lejos).mul(float(1).sub(gal)), lonaC = mix(colores(azarG(S, 5), [0x2c5a3a, 0x3f6b46, 0x2f5f3d, 0xb7793a, 0x7a3b30, 0xcdbb93]), colores(azarG(S, 5), [0x2f6a8f, 0xd9c69a, 0x3a7f86, 0xe4e0d4]), playa), lona = lados(xT, W.mul(af).mul(.5).add(.16), fx.mul(.6)).mul(banda(yT, H.mul(.46), H.mul(.82))).mul(sonT);
+  c = mix(c, mix(molC.mul(.42), molC.mul(.62), te), debajo); c = mix(c, mix(mix(mix(tinte, molC, .5), vec3(.55, .68, .72).mul(.6), max(playa.mul(step(.5, e1)), nu)), mix(tinte.mul(tc), molC, step(.5, qB)), te), peto); c = mix(c, mix(aluC, mix(vec3(.10, .12, .135), vec3(.72, .70, .64), estor.mul(.85)), aCri), acris); c = mix(c, herr, rejas.mul(float(1).sub(peto))); c = mix(c, molC.mul(.92), losa);
+  const vT = float(.62), uT = U.sub(s.x.mul(vT).div(W)), wT = V.sub(s.y.mul(vT).div(H)), iT = floor(uT), jT = floor(wT), xT = fract(uT).sub(.5).mul(W), yT = wT.sub(jT).mul(H), sonT = step(azarG(iT.add(23), jT, S), max(es(0), playa).mul(.34).add(chale.mul(.1)).add(te.mul(.16)).add(.03)).mul(step(0, wT)).mul(step(wT, pisos.sub(1))).mul(lejos).mul(float(1).sub(gal)), lonaC = mix(colores(azarG(S, 5), [0x2c5a3a, 0x3f6b46, 0x2f5f3d, 0xb7793a, 0x7a3b30, 0xcdbb93]), colores(azarG(S, 5), [0x2f6a8f, 0xd9c69a, 0x3a7f86, 0xe4e0d4]), playa), lona = lados(xT, W.mul(af).mul(.5).add(.16), fx.mul(.6)).mul(banda(yT, H.mul(.46), H.mul(.82))).mul(sonT);
   c = mix(c, lonaC.mul(mix(1, .78, step(.5, fract(xT.div(.24))).mul(step(.5, e2)).mul(smoothstep(.2, .06, fx)))).mul(smoothstep(H.mul(.46), H.mul(.5), yT).mul(.25).add(.75)), lona);
   const vA2 = float(.3), uA = U.sub(s.x.mul(vA2).div(W)), wA = V.sub(s.y.mul(vA2).div(H)), xA = fract(uA).sub(.5).mul(W).sub(W.mul(.5).sub(.42)), yA = fract(wA).mul(H).sub(H.mul(.42)), sonA = step(azarG(floor(uA).add(61), floor(wA), S), .13).mul(step(0, wA)).mul(step(1.25, W.mul(float(1).sub(af)).mul(.5).add(.35))).mul(lejos).mul(float(1).sub(max(gal, playa))), aire = lados(xA, float(.38), fx.mul(.6)).mul(lados(yA, float(.27), fy.mul(.6))).mul(sonA), rueda = length(vec2(xA.add(.08), yA));
   c = mix(c, mix(vec3(.72, .71, .67), vec3(.12), smoothstep(.22, .19, rueda).mul(.75)), aire);
-  const tapado = max(max(losa, rejas), max(max(peto, lona), max(aire, debajo))).min(1), vivo = cristal.mul(float(1).sub(tapado));
+  const tapado = max(max(max(losa, acris), rejas), max(max(peto, lona), max(aire, debajo))).min(1), vivo = cristal.mul(float(1).sub(tapado));
   n = mix(n, n0, max(max(losa, peto), max(lona, aire))); n = mix(n, vec3(0, -1, 0).add(n0.mul(.2)), debajo);
 
   // a mucha distancia todo se funde en su media: nada parpadea

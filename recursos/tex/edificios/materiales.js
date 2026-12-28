@@ -220,7 +220,10 @@ function materiales(imagenes, ruido, muros, sol) {
   if (!muros) lejos.colorNode = tinte;
 
   const vidrio = materialVidrio(undefined, noche);
-  return { obra, lejos, vidrio, noche, dispose() {
+  // rótulos con el nombre real del comercio: la lámina la dibuja el obrero y se cambia entera
+  const lam = new THREE.Texture(typeof document === 'undefined' ? null : Object.assign(document.createElement('canvas'), { width: 1024, height: 1024 })); lam.flipY = false; /* con ImageBitmap, WebGL no voltea y WebGPU sí */ lam.colorSpace = THREE.SRGBColorSpace; lam.anisotropy = 4; lam.generateMipmaps = true; lam.minFilter = THREE.LinearMipmapLinearFilter; lam.needsUpdate = true;
+  const letrero = new THREE.MeshStandardNodeMaterial({ roughness: .5 }); letrero.colorNode = texture(lam, uv()).rgb; letrero.emissiveNode = texture(lam, uv()).rgb.mul(rasgo.y).mul(noche);
+  return { obra, lejos, vidrio, letrero, rotula(img) { const v = lam.image; lam.image = img; lam.needsUpdate = true; v?.close?.(); }, noche, dispose() {
     obra.dispose(); lejos.dispose(); vidrio.dispose(); mapa.dispose();
   } };
 }
