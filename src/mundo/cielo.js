@@ -2,7 +2,15 @@
 import * as THREE from 'three';
 import { texture, uniform, vec2, vec3, vec4, float, positionLocal, positionWorld, cameraPosition, atan, asin, mix, smoothstep, exp, pow, dot, max, min, Fn, If, shadow, renderGroup, fog, shadowPositionWorld, length } from 'three/tsl';
 import { T } from './base.js';
-const EL = 47.9 * Math.PI / 180, AZ = (0.59497 - .5) * Math.PI * 2;
+// Hora del día: se elige al cargar (?hora= o tecla O). «mediodia» usa la foto del cielo tal cual; las otras recolorean esa misma foto (aire calculado y nubes iluminadas por el sol bajo).
+// el: altura del sol en grados; sol/solV: luz directa para las cámaras del piloto y para la vista; amb: luz del cielo en la vista; aire/haz: color del velo lejos del sol y hacia él; vis: metros a los que el velo deja pasar un 37 %
+export const HORAS = {
+  mediodia: { el: 47.9, az: 34.19, sol: ['#fff1dc', 11.5], solV: ['#fff0da', 14.5], amb: .76, aire: [.57, .75, 1.03], haz: [1.32, 1.22, 1.06], vis: 1900, cenit: null, suelo: [.50, .43, .33], noche: 0 },
+  tarde: { el: 13, az: 197, sol: ['#ffc183', 11], solV: ['#ffb978', 13.5], amb: .8, aire: [.60, .66, .78], haz: [2.5, 1.62, .82], vis: 1250, cenit: [.13, .30, .68], suelo: [.34, .27, .20], noche: 0, nube: [[2.1, 1.38, .86], [.50, .47, .55]] },
+  anochecer: { el: 7, az: 197, sol: ['#ff8a58', 1.1], solV: ['#ff8a58', 1.1], amb: 1, aire: [.13, .17, .30], haz: [.95, .42, .22], vis: 2000, cenit: [.028, .065, .19], suelo: [.06, .06, .08], noche: 1, nube: [[.62, .27, .22], [.10, .11, .19]] },
+};
+const elegida = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('hora') || (typeof localStorage === 'undefined' ? '' : localStorage.getItem('hora')); export const HORA = HORAS[elegida] ? elegida : 'mediodia', H = HORAS[HORA];
+const EL = H.el * Math.PI / 180, AZ = HORA === 'mediodia' ? (0.59497 - .5) * Math.PI * 2 : H.az * Math.PI / 180;
 export const SOL = new THREE.Vector3(Math.cos(EL) * Math.cos(AZ), Math.sin(EL), Math.cos(EL) * Math.sin(AZ));
 const colorCielo = d => { const u = atan(d.z, d.x).div(Math.PI * 2).add(.5), e = asin(d.y.clamp(-1, 1)), v = float(1).sub(float(Math.PI / 2).sub(e).div(Math.PI * 1060 / 2048)); return texture(T.cielo, vec2(u, v.clamp(.002, .998))).rgb.pow(2.2).mul(5); };
 
@@ -12,7 +20,7 @@ class SombrasCascada extends THREE.ShadowBaseNode { // cada cascada es un cuadra
     this.listo = true;
     this.semis.forEach((h, i) => {
       const l = new THREE.Object3D(); l.target = new THREE.Object3D(); const s = this.light.shadow.clone(); s.mapSize.set(this.tam, this.tam);
-      const c = s.camera; c.left = c.bottom = -h; c.right = c.top = h; c.near = 1; c.far = 900; c.updateProjectionMatrix(); s.bias = -.00006 - .00002 * i; s.normalBias = [.012, .05, .18, .5][i]; s.radius = [2.2, 1.6, 1.2, 1][i];
+      const c = s.camera; c.left = c.bottom = -h; c.right = c.top = h; c.near = 1; c.far = 900; c.updateProjectionMatrix(); s.bias = -.00006 - .00002 * i; s.normalBias = [.012, .05, .18, .5][i] * (H.el < 20 ? 1.8 : 1); s.radius = [2.2, 1.6, 1.2, 1][i];
       l.shadow = s; l.isDirectionalLight = true; if (this.capas) c.layers.enable(this.capas); this.luces.push(l); const n = shadow(l, s); this.nodos.push(n);
     });
   }
@@ -33,18 +41,37 @@ class SombrasCascada extends THREE.ShadowBaseNode { // cada cascada es un cuadra
     });
   }
 }
+const S3 = vec3(SOL.x, SOL.y, SOL.z), V = a => vec3(...a);
+// uVista: 1 al dibujar para la persona, 0 para las cámaras del piloto, que a mediodía ven exactamente lo de siempre
+export const uVista = uniform(1).setGroup(renderGroup);
+const uBase = uniform(0).setGroup(renderGroup); // altura del coche: el velo es más denso abajo
+const fase = d => { const c = max(dot(d, S3), 0).toVar(), c4 = c.mul(c).mul(c).mul(c).toVar(); return c4.mul(.5).add(c4.mul(c4).mul(c4).mul(.5)); }; // la calima devuelve la luz sobre todo hacia delante
+const velo = d => mix(V(H.aire), V(H.haz), fase(d)); // color del aire mirando en la dirección d
+const bajoSol = colorCielo => H.cenit ? d => { // cielo con sol bajo: aire calculado y nubes de la foto recoloreadas
+  const e = d.y.max(0), f = colorCielo(d).toVar(), c = max(dot(d, S3), 0), l = max(f.r, max(f.g, f.b)), az = dot(vec2(d.x, d.z).div(length(vec2(d.x, d.z)).max(.001)), vec2(SOL.x, SOL.z).normalize()).mul(.5).add(.5);
+  const aire = mix(V(H.cenit), mix(V(H.aire), V(H.haz).mul(.62), pow(az, 3)), exp(e.mul(-4.2))).add(V(H.haz).mul(pow(c, 10).mul(.30).add(pow(c, 90).mul(.8))));
+  const nube = smoothstep(.34, .78, f.r.div(f.b.max(.001))).mul(smoothstep(.02, .10, e)), luz = smoothstep(.35, 2.3, l); return mix(aire, mix(V(H.nube[1]), V(H.nube[0]), luz.mul(pow(c, 3).mul(.7).add(.55))).add(V(H.haz).mul(pow(c, 24).mul(.5))), nube.mul(.9));
+} : colorCielo;
 export function crearCielo(render, escena, cal) {
+  const cielo = bajoSol(colorCielo), medio = HORA === 'mediodia';
   const dir = positionLocal.normalize(), m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false });
   const horizonte = vec3(.66, .80, 1.0).mul(.92); const uExt = uniform(1);
-  const brillo = pow(max(dot(dir, vec3(SOL.x, SOL.y, SOL.z)), 0), 900).mul(9); m.colorNode = mix(colorCielo(dir).mul(vec3(1.02, 1.05, 1.1)), horizonte, exp(dir.y.max(0).mul(-22)).mul(.75)).add(vec3(1, .93, .8).mul(brillo));
+  const brillo = pow(max(dot(dir, vec3(SOL.x, SOL.y, SOL.z)), 0), 900).mul(9), foto = cielo(dir).toVar();
+  const ojo = mix(foto.mul(vec3(1.02, 1.05, 1.1)), horizonte, exp(dir.y.max(0).mul(-22)).mul(.75)).add(vec3(1, .93, .8).mul(brillo)); // la de siempre
+  const vista = mix(medio ? foto.mul(vec3(1.30, 1.42, 1.62)).add(vec3(.02, .05, .10)) : foto, velo(dir), exp(dir.y.max(0).mul(medio ? -9 : -13)).mul(medio ? .88 : .92)).add(vec3(1, .93, .8).mul(V(H.haz).div(H.haz[0])).mul(medio ? brillo : pow(max(dot(dir, S3), 0), 2600).mul(HORA === 'tarde' ? 34 : 0)));
+  m.colorNode = medio ? mix(ojo, vista, uVista) : vista;
   const esf = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), m); esf.scale.setScalar(9000); esf.frustumCulled = false; esf.renderOrder = -10; escena.add(esf);
   // luz de ambiente a partir del mismo cielo con un suelo ocre debajo
-  const e = new THREE.Scene(), m2 = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide }); m2.colorNode = mix(vec3(.50, .43, .33), colorCielo(dir).min(3.2), smoothstep(-.02, .03, dir.y));
+  const e = new THREE.Scene(), m2 = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide }); m2.colorNode = mix(V(H.suelo), cielo(dir).min(3.2), smoothstep(-.02, .03, dir.y));
   e.add(new THREE.Mesh(new THREE.SphereGeometry(50, 48, 32), m2)); const pm = new THREE.PMREMGenerator(render); escena.environment = pm.fromScene(e, 0, .1, 100).texture; escena.environmentIntensity = 1.0;
-  const sol = new THREE.DirectionalLight('#fff1dc', 11.5); sol.position.copy(SOL).multiplyScalar(300); escena.add(sol, sol.target);
+  const sol = new THREE.DirectionalLight(...H.sol); const cO = new THREE.Color(H.sol[0]).multiplyScalar(H.sol[1]), cV = new THREE.Color(H.solV[0]).multiplyScalar(H.solV[1]), uSol = uniform(cV.clone()).setGroup(renderGroup); sol.colorNode = uSol; sol.position.copy(SOL).multiplyScalar(300); escena.add(sol, sol.target);
   let casc = null; if (cal.sombras) { sol.castShadow = true; sol.shadow.mapSize.set(cal.sombras, cal.sombras); casc = new SombrasCascada(sol, cal.cascadas || [16, 70, 300], cal.sombras); sol.shadow.shadowNode = casc; }
   // perspectiva aérea: más azul de lejos, más cálida hacia el sol
   const v = positionWorld.sub(cameraPosition), dist = length(v), nd = v.div(dist), haciaSol = pow(max(dot(nd, vec3(SOL.x, SOL.y, SOL.z)), 0), 4);
-  const f = float(1).sub(exp(dist.sub(40).max(0).mul(-1 / 5200))); escena.fogNode = fog(mix(vec3(.60, .75, .98).mul(.86), vec3(1, .93, .82), haciaSol.mul(.5)), f);
-  return { sol, esf, congelar(b) { if (casc) for (const l of casc.luces) l.shadow.autoUpdate = !b; }, capas(k) { if (casc) { casc.capas = k; for (const l of casc.luces) l.shadow.camera.layers.enable(k); } }, seguir(p) { esf.position.copy(p); if (casc) casc.foco.copy(p); } };
+  const fO = float(1).sub(exp(dist.sub(40).max(0).mul(-1 / 5200))), cFO = mix(vec3(.60, .75, .98).mul(.86), vec3(1, .93, .82), haciaSol.mul(.5));
+  // vista: capa de aire que pierde densidad con la altura (se integra a lo largo del rayo) y color según el ángulo con el sol
+  const a = v.y.div(260).clamp(-1.5, 12).toVar(), capa = a.abs().lessThan(.004).select(float(1), float(1).sub(exp(a.negate())).div(a.abs().lessThan(.004).select(float(1), a))), alto = exp(cameraPosition.y.sub(uBase).max(0).div(-260)), fV = float(1).sub(exp(dist.sub(15).max(0).mul(capa).mul(alto).mul(-1 / H.vis))).mul(.94), cFV = velo(nd);
+  escena.fogNode = medio ? fog(mix(cFO, cFV, uVista), mix(fO, fV, uVista)) : fog(cFV, fV);
+  const mira = p => { uVista.value = p ? 1 : 0; uSol.value.copy(p ? cV : cO); escena.environmentIntensity = p ? H.amb : 1; }; mira(true);
+  return { sol, esf, hora: HORA, H, persona: mira, congelar(b) { if (casc) for (const l of casc.luces) l.shadow.autoUpdate = !b; }, capas(k) { if (casc) { casc.capas = k; for (const l of casc.luces) l.shadow.camera.layers.enable(k); } }, seguir(p) { esf.position.copy(p); uBase.value = p.y; if (casc) casc.foco.copy(p); } };
 }

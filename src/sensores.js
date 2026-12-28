@@ -33,5 +33,5 @@ export class GPS {
 export class Sensores {
   constructor(render, escena, cielo, { muestras = 4, semilla = 1 } = {}) { this.escena = escena; this.cielo = cielo; this.del = new Ojo(render, CAMARAS.del, muestras); this.tras = new Ojo(render, CAMARAS.tras, muestras); this.gps = new GPS(semilla); this.v = new THREE.Vector3(); }
   // cual: 'del' | 'tras'. Las sombras ya dibujadas en este instante se reutilizan
-  async imagen(cual, M, t, sombrasHechas = true) { const o = this[cual]; this.cielo.congelar(sombrasHechas); this.cielo.esf.position.setFromMatrixPosition(M); o.dibujar(this.escena, M, t); this.cielo.congelar(false); return { t, w: o.c.w, h: o.c.h, px: await o.leer() }; }
+  async imagen(cual, M, t, sombrasHechas = true) { const o = this[cual]; this.cielo.congelar(sombrasHechas); this.cielo.esf.position.setFromMatrixPosition(M); this.cielo.persona?.(false); try { o.dibujar(this.escena, M, t); } finally { this.cielo.persona?.(true); } this.cielo.congelar(false); return { t, w: o.c.w, h: o.c.h, px: await o.leer() }; }
 }
