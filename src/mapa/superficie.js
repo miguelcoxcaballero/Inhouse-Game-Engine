@@ -14,7 +14,7 @@ export class Superficie {
   // superficie bajo (x, z) para algo que está a la altura yr
   busca(x, z, yr, o = this.r) {
     let b = null, bp = -1, by = 0, bu = 0, bi = 0, bd = 0, bW = 0, al = 1e9, ay = 0, sub = 0, hay = false; const TOL = 1.3;
-    this.cubre(x, z, (v, i, u, d, W, A) => { const ac = d > W + .02, y = alturaVia(v, i, x, z) + (ac && A ? .14 : 0), e = Math.abs(y - yr); if (e > TOL) { if (e < al) { al = e; ay = y; } return; } const p = (ac ? 0 : 1000) + v.pr + (v === b ? 0 : 0) - v.id * 1e-7 - d * 1e-9; if (p > bp) { bp = p; b = v; by = y; bu = u; bi = i; bd = d; bW = W; } });
+    this.cubre(x, z, (v, i, u, d, W, A) => { const ac = d > W + .02, y = alturaVia(v, i, x, z) + (ac && A ? .14 : 0), e = Math.abs(y - yr); if (e > TOL) { if (e < al) { al = e; ay = y; } return; } const p = e < .4 ? 2e4 + (ac ? 0 : 1000) + v.pr - v.id * 1e-7 - d * 1e-9 : 1e4 - e * 1e3; /* a su altura manda la prioridad; si no, la más cercana en altura */ if (p > bp) { bp = p; b = v; by = y; bu = u; bi = i; bd = d; bW = W; } });
     const disco = !b || bd > bW ? this.enDisco(x, z, yr) : null; if (disco) { b = disco.v; bi = disco.i; by = disco.y; const p = proy(b, bi, x, z); bu = p.u; bd = p.d; bW = 99; }
     if (b) { const t = proy(b, bi, x, z).t; o.v = b; o.i = bi; o.y = by; o.u = bu; o.d = bd; o.W = bW; o.off = false; o.tx = b.x[bi + 1] - b.x[bi]; o.tz = b.z[bi + 1] - b.z[bi]; const l = Math.hypot(o.tx, o.tz); o.tx /= l; o.tz /= l; o.s = lerp(b.s[bi], b.s[bi + 1], t); return o; }
     const T = this.suelo(x, z); o.v = null; o.i = 0; o.u = 0; o.d = 0; o.W = 0; o.off = true; o.tx = 1; o.tz = 0; o.s = 0; o.y = T; // nada a su altura: terreno, o la calzada más cercana si el terreno queda por encima (túnel) o muy por debajo

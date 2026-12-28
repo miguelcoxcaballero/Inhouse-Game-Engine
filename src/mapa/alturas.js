@@ -54,5 +54,5 @@ export function alturas(R, terr, viejas, G) { // viejas = vías ya resueltas (no
 // Altura de la calzada de la vía v en un punto: su perfil, fundido con la superficie de la vía principal a la que se une (así no hay escalón en la embocadura)
 export function alturaVia(v, i, x, z, prof = 0) {
   const p = proy(v, i, x, z), t = p.t; let y = lerp(v.y[i], v.y[i + 1], t); const h = v.hu[i] || v.hu[i + 1]; if (!h || prof > 2) return y; let o = h.o, b = -1, bd = 1e9; for (let j = Math.max(0, h.j - 4); j <= Math.min(o.n - 2, h.j + 4); j++) { const d = proy(o, j, x, z).d; if (d < bd) { bd = d; b = j; } } if (b < 0) return y;
-  const q = proy(o, b, x, z), W = q.u < 0 ? lerp(o.pl[b], o.pl[b + 1], q.t) : lerp(o.pr_[b], o.pr_[b + 1], q.t), d = q.d - W; if (d >= 9) return y; const yo = alturaVia(o, b, x, z, prof + 1); if (Math.abs(yo - y) > 2.5) return y; return lerp(yo, y, sstep(0, 9, d));
+  const q = proy(o, b, x, z), W = q.u < 0 ? lerp(o.pl[b], o.pl[b + 1], q.t) : lerp(o.pr_[b], o.pr_[b + 1], q.t), d = q.d - W; if (d >= 9) return y; const yo = alturaVia(o, b, x, z, prof + 1); return lerp(yo, y, Math.max(sstep(0, 9, d), sstep(.8, 2.6, Math.abs(yo - y))));
 }

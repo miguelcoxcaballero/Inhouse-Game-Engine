@@ -9,7 +9,7 @@ export class Mapa {
   cerca(i, j) { let b = null, bd = 9; for (const t of this.T.values()) if (t.dem) { const d = Math.max(Math.abs(t.x - i), Math.abs(t.y - j)); if (d < bd) { bd = d; b = t; } } return b; }
   async cargar(lista) { // lista de [tx, ty]; añade las teselas que hagan falta para cerrar puentes y túneles que se salgan
     const nuevas = []; let cola = lista.filter(([x, y]) => !this.T.has(x + '_' + y)); for (let vuelta = 0; vuelta < 5 && cola.length; vuelta++) {
-      const rs = await Promise.all(cola.map(async ([x, y]) => { const r = await this.traer(x, y); return { x, y, ...r }; })); for (const t of rs) { this.leer(t); nuevas.push(t); this.T.set(t.x + '_' + t.y, t); }
+      const rs = await Promise.all(cola.map(async ([x, y]) => { const r = await this.traer(x, y); return r && { x, y, ...r }; })).then(l => l.filter(Boolean)); for (const t of rs) { this.leer(t); nuevas.push(t); this.T.set(t.x + '_' + t.y, t); }
       cola = []; if (nuevas.length < lista.length + 8) for (const t of rs) for (const l of t.lin) if (l.br && CLASES[l.c].r >= 5) for (const k of [0, l.p.length - 2]) { const u = (l.p[k] - t.x0) / this.L, w = (l.p[k + 1] - t.z0) / this.L, a = t.x + (u < 1e-6 ? -1 : u > 1 - 1e-6 ? 1 : 0), b = t.y + (w < 1e-6 ? -1 : w > 1 - 1e-6 ? 1 : 0); if ((a !== t.x || b !== t.y) && !this.T.has(a + '_' + b) && !cola.some(c => c[0] === a && c[1] === b)) cola.push([a, b]); }
     }
     if (nuevas.length) this.encajar(nuevas); return nuevas;
