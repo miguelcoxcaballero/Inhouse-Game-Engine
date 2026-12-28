@@ -21,7 +21,7 @@ export class Recorte {
   }
   // lista de mallas sueltas con su esfera en el mundo: se rehace cada medio segundo o al cambiar el origen del mapa
   lista() {
-    const S = this.S, C = this.C = [], yo = S.yo?.grupo, veg = S.veg?.grupo, M = S.mapa?.grupo, va = (o, n) => { if (o === yo || o === veg || o.isLight || o === S.cielo.esf) return; if (o.parent === M && M) n = o.name; if (o.isMesh && o.frustumCulled) { const q = o.isInstancedMesh ? o : o.geometry; if (!q.boundingSphere) q.computeBoundingSphere(); const b = q.boundingSphere.clone().applyMatrix4(o.matrixWorld); C.push({ o, x: b.center.x, y: b.center.y, z: b.center.z, r: b.radius, s: o.castShadow, f: FINO[n] || 0, d: o.userData.base }); } for (const h of o.children) va(h, n); }; va(this.escena, '');
+    const S = this.S, C = this.C = [], yo = S.yo?.grupo, veg = S.veg?.grupo, M = S.mapa?.grupo, va = (o, n) => { if (o === yo || o === veg || o.isLight || o === S.cielo.esf) return; if (o.parent === M && M) n = o.name; if (o.isMesh && o.frustumCulled) { const q = o.isInstancedMesh ? o : o.geometry; if (!q.boundingSphere) q.computeBoundingSphere(); const b = q.boundingSphere.clone().applyMatrix4(o.matrixWorld); C.push({ o, x: b.center.x, y: b.center.y, z: b.center.z, r: b.radius, s: o.castShadow, f: o.userData.fino || FINO[n] || 0, d: o.userData.base }); } for (const h of o.children) va(h, n); }; va(this.escena, '');
     this.flo = Object.values(S.tra?.flotas || {}).filter(f => f.body); this.veg = Object.values(S.veg?.tipos || {}).flatMap(t => t.b || []);
   }
   antes(c) {
