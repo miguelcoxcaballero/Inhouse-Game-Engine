@@ -312,6 +312,9 @@ function cubierta(e, lote, obra) {
 
 // Ocultar ventanas y balcones entre medianeras. Índice local a la tesela.
 function medianeras(cajas) {
+  if (cajas.length < 90) return (x, z, propia) => { // pocas casas: sale más barato mirarlas todas que montar el índice
+    let altura = 0; for (const c of cajas) if (c !== propia && c.max[1] > altura && contieneEdificio(c, x, z)) altura = c.max[1]; return altura;
+  };
   const celdas = new Map(), celda = n => Math.floor(n / 24);
   for (const c of cajas) {
     for (let i = celda(c.min[0]); i <= celda(c.max[0]); i++) {
@@ -356,7 +359,7 @@ export function datosEdificios(lista, opciones = {}, cache, reutilizar) {
   const ocupado = medianeras(cajas), cercanas = [];
   const lotes = {
     lejos: new Lote(Math.max(32, bloques.length * 114), reutilizar?.lejos),
-    obra: new Lote(k > 0 ? Math.min(196608, 8192 + bloques.length * 640) : 32, reutilizar?.obra),
+    obra: new Lote(k > 0 ? Math.min(196608, 8192 + bloques.length * 320) : 32, reutilizar?.obra),
     vidrio: new Lote(k > 0 ? Math.min(12288, 512 + bloques.length * 64) : 32, reutilizar?.vidrio)
   };
   for (const e of bloques) {
