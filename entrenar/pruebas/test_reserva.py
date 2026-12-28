@@ -31,6 +31,23 @@ class Aislamiento(CasoTemporal):
             for dx, bloque in [(-margen - 1, i), (margen + 1, i + 1)]:
                 self.assertEqual(video.intervalo(n + dx, self.total, self.fps), bloque)
 
+    def test_descarga_solo_video_y_reutiliza_la_copia_local(self):
+        archivo = self.datos / "video.mp4"
+        with patch.object(video.subprocess, "run") as ejecutar:
+            with self.assertRaises(FileNotFoundError):
+                video.obtener(False)
+            ejecutar.assert_not_called()
+            with self.assertRaises(FileNotFoundError):
+                video.obtener(True)
+            args = ejecutar.call_args.args[0]
+            self.assertIn("--no-playlist", args)
+            self.assertIn("--ignore-config", args)
+            self.assertEqual(args[-1], video.URL)
+            self.assertTrue(all(x.startswith("bv[") for x in args[args.index("-f") + 1].split("/")))
+            archivo.write_bytes(b"local")
+            self.assertEqual(video.obtener(True), archivo)
+            self.assertEqual(ejecutar.call_count, 1)
+
     def test_catalogo_rechaza_origen_incorrecto_y_separa_semillas(self):
         todas = ENTRENO + DESARROLLO + PRUEBA
         self.assertEqual(len(set(todas)), len(todas))

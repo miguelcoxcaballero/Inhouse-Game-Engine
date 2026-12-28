@@ -28,16 +28,20 @@ def obtener(descargar):
             "-m",
             "yt_dlp",
             "--ignore-config",
+            "--js-runtimes",
+            "node",
             "--no-playlist",
             "--continue",
             "-f",
             "bv[height<=1080][ext=mp4][vcodec^=avc1]/bv[height<=1080][ext=mp4]",
             "-o",
-            str(ruta),
+            str(ruta).replace("%", "%%"),
             URL,
         ],
         check=True,
     )
+    if not ruta.is_file() or not ruta.stat().st_size:
+        raise FileNotFoundError(f"No se ha obtenido la pista de vídeo en {ruta}")
     return ruta
 
 

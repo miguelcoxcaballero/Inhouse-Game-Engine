@@ -20,7 +20,7 @@ if not exist "%BASEPY%" goto falta
 "%BASEPY%" -m venv .venv || exit /b 1
 :entorno
 "%PY%" -c "import sys; sys.exit(0 if sys.maxsize>2**32 and sys.version_info[:2]==(3,12) else 1)" || goto falta
-if /I "%~1"=="--corregir" if exist ".venv\listo-v1" goto ejecutar
+if /I "%~1"=="--corregir" if exist ".venv\listo-v2" goto ejecutar
 node -e "const [v,m]=process.versions.node.split('.').map(Number);process.exit(v>22||v===22&&m>=12?0:1)" >nul 2>&1
 if not errorlevel 1 goto npm
 where winget >nul 2>&1 || goto falta
@@ -33,12 +33,12 @@ node -e "const fs=require('node:fs'),path=require('node:path'),dir=path.join(pro
 if not errorlevel 1 goto paquetes
 call npm install --prefix "%CARRIL_DATOS%\web" --ignore-scripts --no-save --no-audit --no-fund onnxruntime-web@1.27.0 || exit /b 1
 :paquetes
-if exist ".venv\listo-v1" goto ejecutar
+if exist ".venv\listo-v2" goto ejecutar
 "%PY%" -m pip install --only-binary=:all: torch==2.8.0+cu126 --index-url https://download.pytorch.org/whl/cu126 || exit /b 1
 "%PY%" -m pip install --only-binary=:all: -r requirements.txt || exit /b 1
 "%PY%" -m playwright install chromium || exit /b 1
 "%PY%" -m pip check || exit /b 1
-echo instalado>".venv\listo-v1"
+echo instalado>".venv\listo-v2"
 :ejecutar
 "%PY%" entrenar.py %*
 exit /b %errorlevel%
