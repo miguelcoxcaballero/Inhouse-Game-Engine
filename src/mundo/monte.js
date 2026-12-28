@@ -19,7 +19,7 @@ export function monte(q, { p, bos, mat, cul = float(0), roc = float(0), libre = 
   const ped = smoothstep(.055, .12, pend.add(c.b.sub(.5).mul(.10))).mul(smoothstep(.52, .64, b.g.mul(.6).add(c.a.mul(.4)))).mul(smoothstep(1, .3, bos));
   const pe = con('grava', p.div(4), 1.5); pe.c = gris(pe.c, .45).mul(vec3(1.05, .98, .86)); q = mezcla(q, pe, ped.mul(.8));
   // vegetación en masa: más en umbría y vaguada, menos en solana, roca y altura
-  const alt = smoothstep(1500, 2100, y.add(c.r.sub(.5).mul(300))), base = umb.mul(lad).mul(1.5).add(car.mul(lad).mul(.3)).sub(loma.mul(.15)).sub(alt.mul(.9)).sub(smoothstep(.22, .42, pend).mul(1.2));
+  const alt = smoothstep(1500, 2100, y.add(c.r.sub(.5).mul(300))), base = umb.mul(lad).mul(1.5).add(car.mul(lad).mul(.3)).sub(loma.mul(.15)).sub(alt.mul(.9)).sub(smoothstep(.22, .42, pend).mul(mix(1.2, .25, hum))); /* en lo húmedo la vegetación agarra hasta en los taludes */
   const B = smoothstep(.40, .60, bos.add(base.mul(smoothstep(.05, .4, bos))).add(b.b.sub(.5).mul(.55)).add(c.b.sub(.5).mul(.5))).mul(smoothstep(.04, .16, bos)), M = smoothstep(.36, .60, mat.add(base.mul(.6)).add(c.r.sub(.5).mul(.8)).add(b.a.sub(.5).mul(.4))).mul(smoothstep(.04, .16, mat)).max(B.mul(.5));
   const m1 = con('matas', p.div(32), 1.3), m2 = con('matas', p.yx.div(128).add(.31), 1.1), c1 = con('copas', p.div(128), 1.5), c2 = con('copas', p.yx.div(512).add(.43), 1.0), lejos = smoothstep(500, 1800, dist);
   const verde = mix(vec3(1.02, .94, .80), vec3(.74, 1.02, .66), hum).mul(mix(.72, 1.22, c.g)).mul(mix(.80, 1.14, a.a)), jara = mix(verde, vec3(1.20, 1.02, .78), smoothstep(.45, .7, b.r).mul(seco));
@@ -35,7 +35,7 @@ export function monte(q, { p, bos, mat, cul = float(0), roc = float(0), libre = 
 export function rocaMonte(q, { pr, R, pend, B, roc = float(0), k = 1, far = null }) {
   const { a, b, c, d } = R, y = positionWorld.y, r1 = con('roca', pr.div(8 * k), 1.5), r2 = con('roca', pr.yx.div(32 * k).add(.27), 1.5), est = sin(y.mul(.55).add(b.g.mul(14)).add(c.r.mul(5))).mul(.5).add(.5), caliza = smoothstep(.40, .60, a.r), tono = mix(vec3(1.10, .92, .74), vec3(1.42, 1.38, 1.26), caliza);
   const rr = { c: gris(mix(r1.c, r2.c, .45), .5).mul(tono).mul(mix(.62, 1.14, smoothstep(.1, .75, est).mul(.6).add(c.a.mul(.4)))).mul(mix(.75, 1.15, r2.o)), n: r1.n.mul(.8).add(r2.n), r: mix(r1.r, r2.r, .5), o: r1.o.mul(r2.o) }; rr.c = mix(rr.c, vec3(.075, .080, .045), smoothstep(.55, .72, d.g.mul(.5).add(c.b.mul(.5))).mul(.55)); // liquen y hierba en las grietas
-  const f = smoothstep(.13, .24, pend.add(d.b.sub(.5).mul(.10)).add(c.a.sub(.5).mul(.12)).add(b.a.sub(.5).mul(.08))).max(smoothstep(.62, .70, c.b.mul(.5).add(d.a.mul(.3)).add(b.r.mul(.2)).add(pend.mul(.9)).add(roc.mul(.3))).mul(smoothstep(.045, .11, pend.add(roc.mul(.1)))).mul(.85)).mul(float(1).sub(B.mul(.55))); return { q: mezcla(q, rr, f), f };
+  const f = smoothstep(.13, .24, pend.add(d.b.sub(.5).mul(.10)).add(c.a.sub(.5).mul(.12)).add(b.a.sub(.5).mul(.08))).max(smoothstep(.62, .70, c.b.mul(.5).add(d.a.mul(.3)).add(b.r.mul(.2)).add(pend.mul(.9)).add(roc.mul(.3))).mul(smoothstep(.045, .11, pend.add(roc.mul(.1)))).mul(.85)).mul(float(1).sub(B.mul(.55))).mul(float(1).sub(clima.x.mul(.5))); return { q: mezcla(q, rr, f), f };
 }
 // parcelas de labor en lo llano: cada una con su tono (barbecho, rastrojo, cereal verde, olivar) y sus surcos
 export function parcelas(q, { p, R, cul, dist }) {

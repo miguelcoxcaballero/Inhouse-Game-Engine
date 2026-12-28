@@ -36,13 +36,13 @@ const OBRA_MOD = {
   madrid: [[MURO.ladrillo, .74], [MURO.revoco, .12], [MURO.azulejo, .06], [MURO.hormigon, .08]],
   barcelona: [[MURO.ladrillo, .42], [MURO.revoco, .34], [MURO.azulejo, .14], [MURO.granito, .1]],
   valencia: [[MURO.ladrillo, .52], [MURO.revoco, .28], [MURO.azulejo, .2]],
-  norte: [[MURO.ladrillo, .48], [MURO.revoco, .28], [MURO.azulejo, .14], [MURO.granito, .1]],
+  norte: [[MURO.ladrillo, .58], [MURO.revoco, .18], [MURO.azulejo, .14], [MURO.granito, .1]],
   andalucia: [[MURO.revoco, .56], [MURO.ladrillo, .36], [MURO.azulejo, .08]],
   castilla: [[MURO.ladrillo, .76], [MURO.revoco, .24]],
   costa: [[MURO.revoco, .8], [MURO.ladrillo, .1], [MURO.azulejo, .1]]
 };
 const PINTURAS = [0xe9e5da, 0xddd2ba, 0xcfccc4, 0xd9b56c, 0xcf9377, 0xc6b799, 0xe8dfcf, 0xb3aea4, 0xdcbf95, 0xb97c68], PINTURAS_SUR = [0xf6f3ea, 0xf3eede, 0xe9dcbc, 0xe5c98e, 0xf0e9da, 0xdcab88, 0xf7f5ef], FORRO = [0xe4e1d8, 0xb9bdb9, 0x8a8f90, 0xc9b48b, 0xa58a6c, 0xd9d4c6];
-const PINTURAS_NORTE = [0xf0eee6, 0xeceae2, 0xe2b34f, 0xe0bf74, 0x8199ad, 0xa3b3bd, 0xd9d2c0, 0xb5573f, 0xe9e2cf]; // en Galicia y el Cantábrico se ven bloques enteros en amarillo, azul o blanco
+const PINTURAS_NORTE = [0xf0eee6, 0xeceae2, 0xe0b45c, 0xdcd3bd, 0x8199ad, 0xa3b3bd, 0xd9d2c0, 0xb5573f, 0xe9e2cf]; // en Galicia y el Cantábrico se ven bloques enteros en amarillo, azul o blanco
 const LADRILLOS_NORTE = [0x7a4030, 0x6f3a2d, 0x8a4a38, 0x93503a, 0x7f4438, 0x9a5943]; // en el Cantábrico manda el ladrillo cara vista rojo oscuro
 const LADRILLOS = [0x9c5340, 0xa8613f, 0x8b4a39, 0xb3714b, 0x7d4636, 0xa85a3b, 0xc9ab82, 0x96533f, 0xb26a45, 0x87503f], PIEDRAS = [0xc4b79e, 0xb3aca0, 0xd0c09c, 0xa8a297], AZULEJOS = [0xe6e6e0, 0xa9b3a6, 0xc9b48b, 0xd6cdb8, 0xb98f6a, 0xd9d2c0];
 const DE_ATLAS = { [MURO.ladrillo]: C.ladrillo, [MURO.silleria]: C.piedra, [MURO.granito]: C.piedra, [MURO.mampuesto]: C.mampuesto, [MURO.hormigon]: C.granito, [MURO.chapa]: C.chapa };
