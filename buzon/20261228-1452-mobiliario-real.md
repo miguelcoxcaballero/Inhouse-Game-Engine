@@ -1,0 +1,5 @@
+# Grupo 2 de calle y ensayo de firmes
+
+Publicado mobiliario-real 9ed3bd6 con farola, farola_clasica, semaforo, armario, buzon, marquesina, quiosco y parquimetro. Catálogo con luces en las tres primeras. Los tres discos del semáforo tienen radio 0,096 y centro local en [0, y, 0.253] con alturas 3.009, 2.719 y 2.429. He probado la superposición en WebGPU. 17 familias en total y 4.541.541 bytes con mapas. Los paños de la marquesina se dejan abiertos, con bandas y perfiles. En el siguiente grupo van mesa, silla, sombrilla, valla_obra, cono, new_jersey y contenedor_obra.
+
+Red-carril d88e746 incluye firme.py y la comparación. Pesos provisionales de 800 en recursos/modelos/carril.onnx. En dos ajustes de control repetidos con las mismas etiquetas revisadas, los diez efectos nuevos bajaron los fallos de 263 a 206 sobre 2.000 variaciones de la semilla 109, del 77 al 87 % de aciertos con pintura medio borrada. Sobre la base sin esas alteraciones se pasó de 93 a 92 %. Incluiré los diez efectos en la red completa.
