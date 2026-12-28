@@ -50,6 +50,22 @@ function contornos(m,datos) {
   }
 }
 
+// El canto es una tira de caras planas. No se triangulan ni se copian al
+// búfer dos tapas extra que quedarían ocultas por la cara y el dorso.
+function cantoPlegado(perfil,z,espesor) {
+  const pos=[],idx=[];
+  if(!T.ShapeUtils.isClockWise(perfil))perfil=[...perfil].reverse();
+  for(let i=0;i<perfil.length;i++){
+    const a=perfil[i],b=perfil[(i+1)%perfil.length],j=i*4;
+    pos.push(a.x,a.y,z,b.x,b.y,z,a.x,a.y,z-espesor,b.x,b.y,z-espesor);
+    idx.push(j,j+1,j+2,j+2,j+1,j+3);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setIndex(idx);geo.computeVertexNormals();
+  return geo;
+}
+
 function plantilla(m,datos) {
   const partes=[];
   // Acabado = uso de atlas, metalicidad, ganancia retrorreflectante.
@@ -96,14 +112,15 @@ function plantilla(m,datos) {
     const z=forma==='arista'?.035:.072;
     if(forma==='balizaObra')caja(0,.035,0,.4,.07,.45,'#35373a',.02);
     if(y>0&&forma!=='captafaroV'&&!datos.sinPoste) {
-      const apoyos=w>1.45?[-w*.28,w*.28]:[0];
+      // No extender los dos soportes por fuera del triángulo o del rombo.
+      const apoyos=w>1.45&&['rectangulo','flecha'].includes(forma)?[-w*.28,w*.28]:[0];
       const altoPoste=y+h*(forma==='triangulo'||forma==='aspa'?.64:.84);
       for(const x of apoyos) {
-        cilindro(x,0,0,.038,.038,altoPoste,zinc,.56,0,12);
-        cilindro(x,altoPoste,0,.039,.037,.012,canto,.5,0,12);
+        parte(new T.CylinderGeometry(.038,.038,altoPoste,12,1,true).translate(x,altoPoste/2,0),zinc,.56);
+        parte(new T.CircleGeometry(.038,12).rotateX(-Math.PI/2).translate(x,altoPoste,0),canto,.5);
         for (const t of [.22,forma==='triangulo'||forma==='aspa'?.56:.71]) {
           const cy=y+h*t;
-          cilindro(x,cy-.019,0,.044,.044,.038,acero);
+          parte(new T.CylinderGeometry(.044,.044,.038,10,1,true).translate(x,cy,0),acero);
           caja(x,cy,.035,.15,.043,.033,zinc);
           for(const j of [-1,1]){
             parte(new T.CylinderGeometry(.010,.010,.013,6).rotateX(Math.PI/2).translate(x+.06*j,cy,.012),canto);
@@ -112,7 +129,8 @@ function plantilla(m,datos) {
       }
     }
     for (const puntos of contornos(m,datos)) {
-      const forma2D=new T.Shape(puntos.map(([u,v])=>new T.Vector2((u-.5)*w,y+(1-v)*h)));
+      const contorno=puntos.map(([u,v])=>new T.Vector2((u-.5)*w,y+(1-v)*h));
+      const forma2D=new T.Shape(contorno);
       const cara=new T.ShapeGeometry(forma2D);
       const {uv,position:p}=cara.attributes;
       for(let j=0;j<p.count;j++)uv.setXY(j,p.getX(j)/w+.5,(p.getY(j)-y)/h);
@@ -122,11 +140,7 @@ function plantilla(m,datos) {
       for(let j=0;j<idx.length;j+=3)[idx[j],idx[j+2]]=[idx[j+2],idx[j]];
       dorso.computeVertexNormals();
       parte(dorso.translate(0,0,z-espesor),forma==='arista'?B:gris,.29);
-      const borde=new T.ExtrudeGeometry(forma2D,{depth:espesor,bevelEnabled:false,steps:1});
-      // Se retiran las dos tapas de la extrusión para evitar superficies solapadas.
-      const lateral=borde.groups[1];
-      borde.setIndex(Array.from({length:lateral.count},(_,i)=>lateral.start+i));
-      parte(borde.translate(0,0,z-espesor),canto,.58);
+      parte(cantoPlegado(contorno,z,espesor),canto,.58);
     }
   }
   return partes;
@@ -149,7 +163,8 @@ export function fundir(entradas) {
   }
   const g=new T.BufferGeometry(),pos=new Float32Array(nv*3),nor=new Float32Array(nv*3);
   const uv=new Float32Array(nv*2),uvLejos=new Float32Array(nv*2);
-  const color=new Float32Array(nv*3),acabado=new Float32Array(nv*3);
+  // WebGPU admite unorm8x4. El cuarto canal evita relleno adicional.
+  const color=new Uint8Array(nv*4),acabado=new Uint8Array(nv*4);
   const idx=nv>=65535?new Uint32Array(ni):new Uint16Array(ni);
   let iv=0,ii=0;
   const matriz=new T.Matrix4(),normal=new T.Matrix3(),v=new T.Vector3();
@@ -160,11 +175,14 @@ export function fundir(entradas) {
     normal.getNormalMatrix(matriz);
     for(const pieza of item.partes) {
       const {geo,tinte,acabado:a}=pieza,attr=geo.attributes,n=attr.position.count;
+      const valores=pieza.bytes??=tinte.concat(0,a,0).map(k=>Math.round(k*255));
       for(let i=0;i<n;i++) {
         const j=(i+iv)*3,k=(i+iv)*2;
         v.fromBufferAttribute(attr.position,i).applyMatrix4(matriz).toArray(pos,j);
         v.fromBufferAttribute(attr.normal,i).applyNormalMatrix(normal).toArray(nor,j);
-        color.set(tinte,j);acabado.set(a,j);
+        const u=(i+iv)*4;
+        color[u]=valores[0];color[u+1]=valores[1];color[u+2]=valores[2];
+        acabado[u]=valores[4];acabado[u+1]=valores[5];acabado[u+2]=valores[6];
         if(a[0]) {
           const u=attr.uv.getX(i),t=attr.uv.getY(i);
           uv[k]=tile.x+tile.s*u;uv[k+1]=tile.y+tile.s*t;
@@ -177,7 +195,9 @@ export function fundir(entradas) {
     }
   }
   g.setIndex(new T.BufferAttribute(idx,1));
-  for (const [nombre,ar,tam] of [['position',pos,3],['normal',nor,3],['uv',uv,2],['uvLejos',uvLejos,2],['tinte',color,3],['acabado',acabado,3]])g.setAttribute(nombre,new T.BufferAttribute(ar,tam));
+  for (const [nombre,ar,tam] of [['position',pos,3],['normal',nor,3],['uv',uv,2],['uvLejos',uvLejos,2]])g.setAttribute(nombre,new T.BufferAttribute(ar,tam));
+  g.setAttribute('tinte',new T.BufferAttribute(color,4,true));
+  g.setAttribute('acabado',new T.BufferAttribute(acabado,4,true));
   g.computeBoundingSphere();
   return g;
 }

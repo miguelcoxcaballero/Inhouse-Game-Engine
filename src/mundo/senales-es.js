@@ -101,7 +101,7 @@ function caras(entradas,opciones) {
 
 function material(atlas,faros) {
   const m=new T.MeshStandardNodeMaterial();
-  const acabado=attribute('acabado','vec3'),tinte=attribute('tinte','vec3');
+  const acabado=attribute('acabado','vec4').xyz,tinte=attribute('tinte','vec4').xyz;
   const du=fwidth(uv()),distancia=max(du.x,du.y).div(atlas.escala);
   const escala=smoothstep(1/72,1/40,distancia),cerca=texture(atlas.mapa,uv());
   const lejos=texture(atlas.mapa,attribute('uvLejos','vec2'));
