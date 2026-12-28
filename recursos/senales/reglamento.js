@@ -13,11 +13,12 @@ export function stop(g) {
   g.path('M74 67V33H84C95 33 95 53 84 53H79V67ZM79 38V48H84C89 48 89 38 84 38Z',B);
 }
 
-export function limite(g,valor,color=N) {
+export function limite(g,valor,color=N,optica=false) {
   const v=String(valor);
   if(!/^\d{1,3}$/.test(v))throw new RangeError('Límite fuera de rango');
   // Orla de 120 mm y cifras de 270 mm en el disco de 900 mm (tomo II).
-  numero(g,v,50,50,[0,26,56,68][v.length],30,color);
+  if (optica&&v!=='110')numero(g,v,50,v.length>2?52.5:53.5,[0,26,54,65][v.length],v.length>2?30:36,color);
+  else numero(g,v,50,50,[0,26,56,68][v.length],30,color);
 }
 
 function prioridad(n,fondo) {
@@ -133,10 +134,10 @@ export function adelantamiento(g,camiones,fin=false,fondo=B) {
   coche(g,66,53,25,19,N,fondo);
 }
 
-function prohibicion(g,n,v,datos,fondo) {
+function prohibicion(g,n,v,datos,fondo,optica) {
   switch(n){
     case 300: separacion(g,datos.distancia,fondo);break;
-    case 301: limite(g,datos.velocidad??datos.valor??datos.v??90);break;
+    case 301: limite(g,datos.velocidad??datos.valor??datos.v??90,N,optica);break;
     case 302: case 303: case 304: {
       const d=n===303?g.grupo(100,0,-1,1):g;
       d.path(n===304?'M30 78V46A20 20 0 0 1 70 46V69L65 74L60 69V46A10 10 0 0 0 40 46V78L35 73Z':'M33 80V43Q33 32 44 32H76L81 37L76 42H43V80L38 75Z');
@@ -217,7 +218,7 @@ function obligacion(g,n,v,datos) {
 }
 
 const termina = ['407a','411','404','405','406','407b','408','409','410','419','420','421'];
-export function reglamento(c,datos={},fondo=B) {
+export function reglamento(c,datos={},fondo=B,optica=false) {
   const n=parseInt(c.slice(2)), v=c.at(-1),g=new Trazo();
   if(n<100)return prioridad(n,fondo);
   if(c==='R-308e'||n===309||n===504) {
@@ -246,7 +247,7 @@ export function reglamento(c,datos={},fondo=B) {
     if(n!==101)g.circulo(50,50,36.667,fondo);
     if(n<200)entrada(g,n,datos,fondo);
     else if(n<300)restriccion(g,n,datos);
-    else prohibicion(g,n,v,datos,fondo);
+    else prohibicion(g,n,v,datos,fondo,optica);
   }
   return g;
 }
