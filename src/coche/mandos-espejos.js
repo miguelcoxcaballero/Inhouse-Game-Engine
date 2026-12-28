@@ -5,7 +5,7 @@ import { texture, uniform, uv, vec2, vec3, float, mix, abs, max, min, length, sm
 const OJO = new THREE.Vector3(.36, 1.16, -.12), V = (...a) => new THREE.Vector3(...a), CIELO = 9000;
 const pot = (v, e) => Math.sign(v) * Math.abs(v) ** e, vuelta = (n, f) => Array.from({ length: n }, (_, i) => f(Math.cos(i / n * 2 * Math.PI), Math.sin(i / n * 2 * Math.PI)));
 // contorno del cristal lateral, el mismo que en exterior.js
-const lateral = s => vuelta(48, (c, d) => { const x = .0755 * pot(c, .6), t = Math.min(1, Math.max(0, (-.03 - x) / .05)); return [s * x, .0505 * pot(d, .6) * (1 - .10 * t * t * (3 - 2 * t))]; });
+const lateral = s => vuelta(48, (c, d) => { const x = .0755 * pot(c * s, .6), t = Math.min(1, Math.max(0, (-.03 - x) / .05)); return [s * x, .0505 * pot(d, .6) * (1 - .10 * t * t * (3 - 2 * t))]; });
 class Espejo {
   // c: centro, n: normal del cristal, P: contorno [derecha del conductor negada = +x del coche, arriba], mira: hacia dónde debe verse, conv: 1 plano; menos, convexo; capas que dibuja
   constructor(yo, { c, n, P, mira, conv, w, h, coche, luneta }) {
