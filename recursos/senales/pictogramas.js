@@ -1,6 +1,6 @@
 // Símbolos de fabricación propia sobre una caja de 100 × 100.
 // Se indica el centro del símbolo y el tamaño que ocupa en la señal.
-import {N,B,R,Y,O} from './trazo.js';
+import {N,B,R,O} from './trazo.js';
 
 export function caja(g,x,y,w,h=w,ang=0) {
   return g.grupo(x,y,w/100,h/100,ang).grupo(-50,-50);
@@ -10,7 +10,7 @@ export function coche(g,x,y,w,h,color=N,fondo=B,ang=0) {
   const d=caja(g,x,y,w,h,ang);
   d.path('M1 42Q3 32 10 31L20 6Q22 1 30 1H70Q78 1 80 6L90 31Q97 32 99 42V77H94V95Q94 99 90 99H79Q75 99 75 95V77H25V95Q25 99 21 99H10Q6 99 6 95V77H1Z',color);
   d.path('M16 31L24 9H76L84 31Z',fondo);
-  for(const a of [14,86])d.circulo(a,55,7,fondo);
+  for(const a of [14,86])d.grupo(a,55,1,w/h).circulo(0,0,6,fondo);
 }
 
 export function perfil(g,x,y,w,h,color=N,fondo=B,ang=0) {
@@ -54,14 +54,14 @@ export function tranvia(g,x,y,w,h,color=N,fondo=B) {
 
 export function peaton(g,x,y,w,h,color=N,ang=0) {
   const d=caja(g,x,y,w,h,ang);
-  d.circulo(53,10,9.5,color);
+  d.grupo(53,10,h/w,1).circulo(0,0,9,color);
   d.path('M46 22Q51 19 59 22L82 39L85 54Q84 61 78 58L72 45L61 39L62 60L82 91Q85 100 74 98L49 69L42 55L42 38L18 55Q8 57 12 50L28 35Z',color);
   d.path('M42 54L56 65L40 78L32 97Q17 104 18 96L25 72Z',color);
 }
 
 export function bice(g,x,y,w,h,color=N,conductor=false,motor=false) {
   const d=caja(g,x,y,w,h), cy=conductor?75:65;
-  for(const a of [18,82]) d.circulo(a,cy,15.5,color,motor?6.6:4.7);
+  for(const a of [18,82]) d.grupo(a,cy,1,Math.min(w/h,1.3)).circulo(0,0,15,color,motor?6:4.7);
   const a=d.grupo(0,cy);
   if(!motor) {
     a.linea('M18 0L32 -24H69L52 0H18M50 0L35 -34M28 -34H44M82 0L67 -34L77 -38',4,color);
@@ -71,14 +71,14 @@ export function bice(g,x,y,w,h,color=N,conductor=false,motor=false) {
     a.caja(50,-28,36,6,color,2);
   }
   if(conductor) {
-    d.circulo(57,12,7.5,color);
+    d.grupo(57,12,1,1.25).circulo(0,0,7.5,color);
     d.path('M50 22Q57 17 61 22L73 44L51 53L59 69Q55 74 51 71L38 51Q36 47 43 43L54 38L48 31L36 38H22Q18 34 22 32L32 31Z',color);
   }
 }
 
 export function patinete(g,x,y,w,h,color=N) {
   const d=caja(g,x,y,w,h);
-  for(const a of [15,85])d.circulo(a,81,11,color,5);
+  for(const a of [15,85])d.grupo(a,81,1,w/h).circulo(0,0,10.5,color,5);
   d.linea('M15 81L32 6H42M22 48L43 81H85M53 81L50 57M46 54H57',6,color);
   d.linea('M39 10H43',3,color);
 }
