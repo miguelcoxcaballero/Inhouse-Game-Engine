@@ -6,6 +6,7 @@ import { clamp, lerp } from '../util.js';
 import { lectorDibujo } from './superficie.js';
 import { pasos, pintado } from './pasos.js';
 import { usos, suelto } from './plantas.js';
+import { enlaces, continuas, equipar } from './equipo.js';
 const AREA = p => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a / 2; };
 const corta = (p, x0, z0, x1, z1, dentro) => { const o = [], s = dentro ? 1 : -1, f = q => s * ((x1 - x0) * (q[1] - z0) - (z1 - z0) * (q[0] - x0)); for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], fa = f(a), fb = f(b); if (fa >= 0) o.push(a); if (fa > 0 && fb < 0 || fa < 0 && fb > 0) { const t = fa / (fa - fb); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } return o; };
 export function resta(L, Q) { // L: polígonos convexos; quita Q (convexo, orientación positiva)
@@ -17,7 +18,7 @@ export function cuadro(v, i, t0 = 0, t1 = 1, u0 = null, u1 = null, mas = 0) { //
 }
 const convexo = q => { for (let k = 0; k < 4; k++) { const a = q[k], b = q[(k + 1) % 4], c = q[(k + 2) % 4]; if ((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) < -1e-6) return false; } return true; };
 const dentroDe = (p, Q) => { let r = p; for (let k = 0; k < 4 && r.length > 2; k++) r = corta(r, Q[k][0], Q[k][1], Q[(k + 1) % 4][0], Q[(k + 1) % 4][1], true); return r.length > 2 ? r : null; };
-const marcas = (v, i, sec, C, pin, p) => { let tt = 0; return { aC: [2, k => { const w = proy(v, i, p[k][0], p[k][1]); tt = w.t; return [lerp(v.s[i], v.s[i + 1], w.t), w.u]; }], aS: [4, () => { const w = tt; return [lerp(v.il[i], v.il[i + 1], w), lerp(v.ir[i], v.ir[i + 1], w), sec.n, sec.nb]; }], aE: [4, () => { const w = tt; return [lerp(v.pl[i], v.pl[i + 1], w), lerp(v.pr_[i], v.pr_[i + 1], w), sec.urb, C.r + (sec.ap ? 0 : .5) + (v.br[i] === 2 ? 10 : 0)]; }], aP: [4, () => pin] }; };
+const marcas = (v, i, sec, C, pin, p) => { let tt = 0; return { aC: [2, k => { const w = proy(v, i, p[k][0], p[k][1]); tt = w.t; return [lerp(v.s[i], v.s[i + 1], w.t), w.u]; }], aS: [4, () => { const w = tt; return [lerp(v.il[i], v.il[i + 1], w), lerp(v.ir[i], v.ir[i + 1], w), sec.n, sec.nb]; }], aE: [4, () => { const w = tt; return [lerp(v.pl[i], v.pl[i + 1], w), lerp(v.pr_[i], v.pr_[i + 1], w), sec.urb, C.r + (sec.ap ? 0 : .5) + (v.br[i] === 2 ? 10 : 0) + (v.cont?.[i] && v.cont[i + 1] ? 20 : 0)]; }], aP: [4, () => pin] }; };
 const esta = (p, x, z) => { for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; if ((b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]) < 0) return false; } return true; };
 const caja = q => { let a = 1e18, b = 1e18, c = -1e18, d = -1e18; for (const p of q) { if (p[0] < a) a = p[0]; if (p[1] < b) b = p[1]; if (p[0] > c) c = p[0]; if (p[1] > d) d = p[1]; } return [a, b, c, d]; };
 const N4 = 4;
@@ -40,11 +41,11 @@ export class Constructor {
     // discos de unión: tapan el hueco de las esquinas y achaflanan los cruces urbanos
     const nn = new Map(); for (const v of vias) for (let i = 0; i < v.n; i++) if (v.nd[i]) { let l = nn.get(v.nd[i]); if (!l) nn.set(v.nd[i], l = []); l.push([v, i]); }
     for (const [n, l] of nn) { if (l.length < 2) continue; let r = 0, h = null, seco = false; const an = []; for (const [v, i] of l) { const j = Math.min(i, v.n - 2); if (v.br[j] || v.br[Math.max(0, i - 1)]) seco = true; an.push(Math.max(v.pl[i], v.pr_[i])); if (!h || v.pr > h[0].pr) h = [v, i]; } if (seco && l.some(([v, i]) => i > 0 && i < v.n - 1)) continue; an.sort((a, b) => b - a); if (CLASES[h[0].e[h[1]].c].r > 7) continue; const [v, i] = l.find(q => q[0] === h[0]), pas = i > 0 && i < v.n - 1; r = pas ? Math.min(Math.hypot(an[0], an[1]) * 1.12, an[0] + 5) : an[0] * 1.02; const d = { x: n.fijo?.x ?? n.x, z: n.fijo?.z ?? n.z, r, v, j: i }; nuevos.push(d); this.discos.push(d); S.meteDisco(d); }
-    this.cru = pasos(vias, S); return nuevos;
+    this.cru = pasos(vias, S); enlaces(vias, S, this.m.G); continuas(vias); return nuevos;
   }
   hacer(t) { // geometría de una tesela ya encajada
     this.muros = []; this.Z = new Map(); const L = this.L, dentro = (x, z) => x >= t.x0 && z >= t.z0 && x < t.x0 + L && z < t.z0 + L, ya = new Set(); for (const { v } of this.m.G.caja(t.x0, t.z0, t.x0 + L, t.z0 + L)) if (!ya.has(v)) { ya.add(v); this.via(v, dentro); }
-    for (const d of this.discos) if (dentro(d.x, d.z)) this.disco(d); this.terreno(t); this.edificios(t); return { muros: this.muros, trozos: [...this.Z.values()] };
+    for (const d of this.discos) if (dentro(d.x, d.z)) this.disco(d); this.terreno(t); this.edificios(t); { const t0 = performance.now(); equipar(this, t); this.msEquipo = (this.msEquipo || 0) + performance.now() - t0; } return { muros: this.muros, trozos: [...this.Z.values()] };
   }
   oct(d) { const p = []; for (let k = 0; k < 10; k++) { const a = -k / 10 * Math.PI * 2; p.push([d.x + Math.cos(-a) * d.r, d.z + Math.sin(-a) * d.r]); } return p; }
   disco(d) { const S = this.S, P = this.oct(d), v = d.v, i = Math.min(d.j, v.n - 2); let L = [P]; for (const { Q } of this.vecinas({ id: -1, pr: -1, y: v.y, x: v.x, z: v.z }, i, P, true)) L = resta(L, Q); for (const o of S.D.caja(d.x - d.r, d.z - d.r, d.x + d.r, d.z + d.r)) if (o !== d && o.v.pr >= d.v.pr && (o.v !== d.v || o.j < d.j) && Math.hypot(o.x - d.x, o.z - d.z) < o.r + d.r && Math.abs(o.v.y[o.j] - v.y[d.j]) < 2) L = resta(L, this.oct(o)); const t = this.trozo(d.x, d.z), y = (x, z) => { const b = tramoDe(v, i, x, z); return alturaVia(v, b, x, z); }; for (const p of L) this.poli(t, 'calzada', p, p.map(q => y(q[0], q[1])), [0, 1, 0], { aC: [2, k => [p[k][0] - t.x, p[k][1] - t.z]], aS: [4, () => [0, 0, 0, 0]], aE: [4, () => [50, 50, 1, v.br[i] === 2 ? 10 : 0]], aP: [4, () => NADA] }); }
