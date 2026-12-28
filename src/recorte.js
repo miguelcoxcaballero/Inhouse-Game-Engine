@@ -30,6 +30,7 @@ export class Recorte {
     if (i >= 0) { // cascada i: solo se consulta hasta lim metros del coche (en cuadro), así que basta lo que pueda dar sombra ahí
       const f = casc.foco, lim = casc.semis[i] * .70 + 1, den = i ? casc.semis[i - 1] * .70 * .8 : 0, baja = f.y - Math.min(lim, 25), toca = (x, y, z, r) => { const H = Math.max(0, y + r - baja), a = x - f.x, b = z - f.z, u = a - KX * H, v = b - KZ * H; return Math.min(a, u) - r < lim && Math.max(a, u) + r > -lim && Math.min(b, v) - r < lim && Math.max(b, v) + r > -lim; }; // la mancha va del objeto a donde cae su punta
       if (this.yo) if (i) pon(this.yo.grupo, 'visible', false); else for (const [o, , s] of this.sust) pon(o, 'geometry', s); // la sombra del coche propio cae siempre en la primera
+      S.obj?.pasada(c, toca, 3 + i, pon);
       for (const b of this.C) if (b.s && b.o.visible) { if (!toca(b.x, b.y, b.z, b.r)) pon(b.o, 'visible', false); else if (b.d && i > 0) pon(b.o.geometry.drawRange, 'count', b.d); }
       for (const b of this.veg) for (const X of b.S) if (X.n && X[0].castShadow) this.corta(X, X.n, toca, pon);
       for (const q of this.flo) this.flota(q, (x, y, z, r) => toca(x, y, z, r) && (Math.abs(x - f.x) + r + 4 > den || Math.abs(z - f.z) + r + 4 > den), pon, true);
@@ -38,6 +39,7 @@ export class Recorte {
     const F = this.F, P = F.planes, ve = (x, y, z, r) => { for (let k = 0; k < 6; k++) { const p = P[k], n = p.normal; if (n.x * x + n.y * y + n.z * z + p.constant < -r) return false; } return true; }; F.setFromProjectionMatrix(_m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse), c.coordinateSystem, c.reversedDepth);
     const e = c.matrixWorld.elements, x0 = e[12], y0 = e[13], z0 = e[14], prin = c === S.cam?.c, previa = c === S.img?.cp, alto = prin || previa ? this.r.getDrawingBufferSize(this.tam).y : this.r.getRenderTarget()?.height || 360, px = Math.abs(c.projectionMatrix.elements[5]) * alto / 2 / (prin ? .8 : .5);
     if (this.yo?.ruedas && S.cam && (prin || previa) && S.cam.modo === 3) { for (const w of this.yo.ruedas) pon(w.e, 'visible', false); for (const o of this.tapado) pon(o, 'visible', false); } // desde el asiento no se ven
+    S.obj?.pasada(c, ve, prin ? 0 : previa ? 1 : 2, pon);
     for (const b of this.C) if (b.f && b.o.visible && (Math.hypot(b.x - x0, b.y - y0, b.z - z0) - b.r) > b.f * px) pon(b.o, 'visible', false); else if (b.d && (previa || Math.hypot(b.x - x0, b.y - y0, b.z - z0) - b.r > .05 * px)) pon(b.o.geometry.drawRange, 'count', b.d); /* postes, captafaros e hitos: solo los del trozo de alrededor */
     if (this.yo && S.cam && (prin || previa) && S.cam.modo < 2) for (const [o, , s] of this.fuera) pon(o, 'geometry', s);
     for (const b of this.veg) for (const X of b.S) { if (X.esf) { if (X.n) this.corta(X, X.n, ve, pon); } else if (previa) for (const o of X) pon(o, 'visible', false); }
