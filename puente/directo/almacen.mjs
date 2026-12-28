@@ -33,6 +33,18 @@ export async function existeDisco() {
   return bases.some(b => b.name === BASE);
 }
 
+// Si la unidad del ordenador se llena, Chrome borra de golpe todo lo guardado por el sitio aunque Android esté en
+// marcha. Avisa una vez cuando desaparece un disco que ya se había visto. Devuelve cómo dejar de vigilar.
+export function vigilarDisco(perdido, cada = 5000) {
+  let visto = false;
+  const reloj = setInterval(async () => {
+    const hay = await existeDisco().catch(() => null);
+    if (hay) visto = true;
+    else if (hay === false && visto) { visto = false; clearInterval(reloj); perdido(); }
+  }, cada);
+  return () => clearInterval(reloj);
+}
+
 // El teléfono con Waze recién instalado ocupa 183 MiB; se deja margen para sus mapas y rutas.
 export const RESERVA = 512 * 1024 ** 2;
 export const espacio = async () => {
