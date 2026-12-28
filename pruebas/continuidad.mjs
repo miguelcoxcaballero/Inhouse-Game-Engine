@@ -34,7 +34,7 @@ test('la tienda y sus toldos son los mismos en tres niveles de relieve', () => {
     abiertos += Number(base.vidrio.length > 0);
     bajados += Number(base.persiana.length > 0);
     lonas += Number(base.toldo.length > 0);
-    for (const z of [34, 52]) assert.deepEqual(comparar(lote(e, z)), base, 'frente ' + id + ' a ' + z + ' m');
+    for (const z of [34, 46]) assert.deepEqual(comparar(lote(e, z)), base, 'frente ' + id + ' a ' + z + ' m');
   }
   assert.equal(abiertos, 100);
   assert.ok(bajados > 60 && lonas > 50);
@@ -44,10 +44,10 @@ test('la calle se prepara por tramos y no alterna al maniobrar sobre el cambio d
   const escalones = new Set();
   for (let id = 1; id <= 20; ++id) {
     const e = local(id), cache = new WeakMap();
-    let z = 68;
+    let z = 58;
     const cerca = x => comparar(lote(e, x, cache)).vidrio.length > 0;
-    while (z > 55 && !cerca(z)) z -= .5;
-    assert.ok(z > 55 && z < 68);
+    while (z > 46 && !cerca(z)) z -= .5;
+    assert.ok(z > 46 && z < 58);
     escalones.add(z);
     for (const paso of [1, -.4, 2, -.8, 3.5]) assert.ok(cerca(z + paso));
     assert.equal(cerca(z + 7), false);

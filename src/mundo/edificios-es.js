@@ -413,12 +413,12 @@ function pared(e, f, lejos, patio, tapada) {
 const VUELO = 1.05, CERRADA = .26; // terrazas: lo que sobresalen y cuántas están cerradas con cristal (los mismos números que en fachada.js)
 // Los frentes de una calle no cambian de golpe al cruzar el mismo plano.
 // Al retroceder se conservan unos metros los detalles ya generados.
-const CERCA = 72;
+const CERCA = 61;
 const nivelesPorForma = new WeakMap();
 function nivelFrente(distancia, k, llave, previo) {
   const margen = (llave >>> 10 & 255) / 42.5 - 3;
   const entra = (n, metros) => distancia < k * (metros + margen + (previo >= n ? 5 : 0));
-  return entra(3, 27) ? 3 : entra(2, 46) ? 2 : entra(1, 63) ? 1 : 0;
+  return entra(3, 23) ? 3 : entra(2, 40) ? 2 : entra(1, 52) ? 1 : 0; // con 27, 46 y 63 se iba la mitad más de triángulos
 }
 // Parte transferible. Sin escena, materiales, imágenes ni dependencias del DOM.
 export function datosEdificios(lista, opciones = {}, cache, reutilizar) {
