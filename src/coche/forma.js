@@ -5,29 +5,31 @@ const ZD = 1.37, ZT = -1.21, RR = .3015;
 const tab = (k, a = -2.3, b = 2.3, n = 920) => { const f = curve(k), t = new Float32Array(n + 1); for (let i = 0; i <= n; i++) t[i] = f(a + (b - a) * i / n); return x => { const u = clamp((x - a) / (b - a), 0, 1) * n, i = Math.min(n - 1, u | 0); return t[i] + (t[i + 1] - t[i]) * (u - i); }; };
 const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * .25; }, smin = (a, b, k) => -smax(-a, -b, k);
 // --- siluetas
-const capo = tab([[-2.3, .955], [-2.14, .972], [-2.06, 1.000], [-1.85, 1.018], [-1.6, 1.03], [-1.2, 1.0], [0, .96], [.95, .952], [1.15, .932], [1.4, .894], [1.65, .846], [1.85, .800], [2.0, .764], [2.1, .735], [2.16, .705], [2.3, .60]]);
+const capo = tab([[-2.3, .962], [-2.14, .985], [-2.06, 1.012], [-1.85, 1.032], [-1.6, 1.045], [-1.2, 1.0], [0, .96], [.95, .952], [1.15, .932], [1.4, .894], [1.65, .846], [1.85, .800], [2.0, .764], [2.1, .735], [2.16, .705], [2.3, .60]]);
 const planta = tab([[-2.3, .765], [-2.1, .785], [-1.8, .815], [-1.4, .842], [-.8, .8495], [.4, .8495], [1.0, .846], [1.45, .838], [1.8, .812], [2.1, .775], [2.3, .74]]);
 const perfil = tab([[.10, -.16], [.20, -.050], [.245, -.024], [.285, -.013], [.36, -.006], [.55, 0], [.68, -.004], [.80, -.022], [.90, -.050], [1.0, -.095], [1.1, -.16]], 0, 1.5, 600);
 const morroY = tab([[0, -.14], [.20, -.075], [.26, -.026], [.32, -.006], [.45, 0], [.55, -.003], [.60, -.012], [.66, -.024], [.735, -.050], [.78, -.090], [.85, -.22]], 0, 1.5, 600), zagaY = tab([[0, -.20], [.24, -.13], [.32, -.045], [.40, -.010], [.50, 0], [.625, -.004], [.655, -.030], [.68, -.040], [.80, -.050], [.93, -.074], [1.02, -.12], [1.2, -.25]], 0, 1.5, 600);
-const techo = tab([[-2, 1.10], [-1.5, 1.22], [-1.15, 1.335], [-.9, 1.385], [-.6, 1.412], [-.3, 1.420], [0, 1.417], [.25, 1.400], [.5, 1.365], [.9, 1.26]]);
+const techo = tab([[-2, 1.10], [-1.5, 1.22], [-1.15, 1.360], [-.9, 1.398], [-.6, 1.416], [-.3, 1.420], [0, 1.417], [.25, 1.400], [.5, 1.365], [.9, 1.26]]);
 const cabW = tab([[-2, .60], [-1.7, .665], [-1.4, .722], [-1.0, .757], [-.4, .772], [.3, .768], [.7, .748], [1.0, .715], [1.3, .67]]);
-const PARA = y => 1.065 - (y - .945) * 1.86 + (y - .945) * (y - 1.36) * -.55, LUNA = y => -1.70 + (y - 1.02) * 1.72 - (y - 1.02) * (y - 1.36) * -1.2;
+const PARA = y => 1.065 - (y - .945) * 1.86 + (y - .945) * (y - 1.36) * -.55, LUNA = y => -1.725 + (y - 1.02) * 1.72 - (y - 1.02) * (y - 1.36) * -1.2;
 const elev = (d, w) => d > w ? 0 : (1 - (d / w) ** 2) ** 2;
 const arista = tab([[.9, .515], [1.35, .485], [1.78, .400], [2.05, .305], [2.3, .20]]); // borde del abultamiento central del capó
 const nervio = tab([[-2.3, .835], [-1.5, .822], [-.98, .800], [-.1, .772], [.5, .756], [1.15, .738], [1.5, .728], [1.8, .705], [2.3, .68]]), moldura = z => .480 - .0165 * z; // línea de nervio y eje de la moldura de puertas
+const redondeo = z => { const d = Math.min(.915 - z, z + .785) / .024; return d <= 0 ? 0 : d >= 1 ? 1 : Math.sqrt(1 - (1 - d) ** 2); }; // extremos redondos de la moldura
 function F(x, y, z) {
   const ax = Math.abs(x), px = ax / .85; let w = planta(z) + perfil(y); // aletas ensanchadas sobre las ruedas, nervio y molduras
   for (const zc of [ZD, ZT]) { const r = Math.hypot(z - zc, y - RR); w += .009 * Math.exp(-(((r - .352) / .034) ** 2)) * sstep(.12, .3, y); }
   { const e = sstep(1.85, 1.2, z) * sstep(-1.98, -1.80, z), n = nervio(z); w += .0055 * e * (Math.tanh((n - y) / .005) - 1) * .5 * (1 - sstep(.10, .17, y - n) * .7); }
-  if (z < .92 && z > -.79) { const m = moldura(z); w += .012 * Math.sqrt(1 - Math.min(1, Math.abs(y - m) / .026) ** 4) * Math.sqrt(sstep(0, .035, Math.min(.915 - z, z + .785))); }
-  const c = capo(z) - (z > 0 ? .050 + .11 * sstep(1.65, 2.1, z) : .035) * px * px - .03 * px ** 6 + (z > .95 ? .0075 * sstep(.026, -.020, ax - arista(z)) * sstep(.95, 1.15, z) * sstep(2.16, 2.0, z) : 0);
+  if (z < .92 && z > -.79) { const m = moldura(z); w += .012 * Math.sqrt(1 - Math.min(1, Math.abs(y - m) / .026) ** 4) * redondeo(z); }
+  const c = capo(z) - (z > 0 ? .042 + .118 * sstep(1.65, 2.1, z) : .026) * px * px - .03 * px ** 6 + (z > .95 ? .0075 * sstep(.026, -.020, ax - arista(z)) * sstep(.95, 1.15, z) * sstep(2.16, 2.0, z) : 0);
   const fm = z - (2.2 + morroY(y) - .30 * Math.pow(px, 2.7) - .035 * px * px + (y > .6 && y < .80 ? .012 * sstep(.085, .035, ax) * sstep(.60, .66, y) : 0)), fz = -z - (2.2 + zagaY(y) - .17 * Math.pow(px, 3.2) - .03 * px * px);
   let paragM = 0; { const d = Math.abs(y - (z > 0 ? .482 : .553)) / .039; if (d < 1 && Math.abs(z) > 1.6) paragM = .013 * Math.sqrt(1 - d ** 4) * sstep(z > 0 ? 1.735 : 1.61, z > 0 ? 1.775 : 1.66, Math.abs(z)); }
-  let b = smax(ax - w - paragM, y - c, .075); b = smax(b, fm - paragM, .10); b = smax(b, fz - paragM, .09); b = smax(b, .222 + (z > 0 ? .030 * sstep(1.55, 1.75, z) : .090 * sstep(1.45, 1.85, -z)) - y, .028);
-  if (y > .80) { const t = clamp((y - .93) / .42, -.4, 1.2), wg = cabW(z) - .175 * t - .028 * t * t; let g = smax(ax - wg, y - (techo(z) - .052 * (ax / .6) ** 2), .085); g = smax(g, (z - (PARA(y) - .17 * (ax / .7) ** 2)) * .50, .045); g = smax(g, (-z + (LUNA(y) + .10 * (ax / .65) ** 2)) * .52, .055); b = smin(b, g, .030); }
+  let b = smax(ax - w - paragM, y - c, .075); b = smax(b, fm - paragM, .10); b = smax(b, fz - paragM, .09); b = smax(b, bajo(z) - y, .034);
+  if (y > .80) { const t = clamp((y - .93) / .42, -.4, 1.2), wg = cabW(z) - .175 * t - .028 * t * t; let g = smax(ax - wg, y - (techo(z) - .036 * (ax / .6) ** 2), .075); g = smax(g, (z - (PARA(y) - .17 * (ax / .7) ** 2)) * .50, .045); g = smax(g, (-z + (LUNA(y) + .075 * (ax / .65) ** 2)) * .52, .055); b = smin(b, g, .030); }
   return b;
 }
 // --- malla: rayos desde una espina interior; solo medio coche y espejo
 const superficie = (x, y, d) => { let a = d * 1.2, b = d * 2.4; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (F(x, y, m) > 0) b = m; else a = m; } return a; }; // z de la chapa por delante (1) o por detrás (-1)
 const normalEn = (x, y, z) => { const e = 2e-3; return new THREE.Vector3(F(x + e, y, z) - F(x - e, y, z), F(x, y + e, z) - F(x, y - e, z), F(x, y, z + e) - F(x, y, z - e)).normalize(); };
-export { ZD, ZT, RR, tab, smax, smin, capo, planta, perfil, morroY, techo, cabW, PARA, LUNA, elev, F, superficie, normalEn, nervio, moldura };
+const bajo = z => .222 + (z > 0 ? .030 * sstep(1.55, 1.75, z) : .090 * sstep(1.45, 1.85, -z)); // altura del canto inferior
+export { ZD, ZT, RR, tab, smax, smin, capo, planta, perfil, morroY, techo, cabW, PARA, LUNA, elev, F, superficie, normalEn, nervio, moldura, bajo, redondeo };
