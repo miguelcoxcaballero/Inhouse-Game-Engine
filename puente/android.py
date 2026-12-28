@@ -60,7 +60,7 @@ class Android(Dispositivo):
         )
         if "arm64-v8a" not in abis or traduccion in ("", "0"):
             raise ErrorPaquete(
-                "Esta imagen no anuncia traducción ARM64. Prueba instalar --api 33 o --sin-play."
+                "Esta imagen no anuncia traducción ARM64. Prueba instalar --api 34 --sin-play o instalar --api 34."
             )
         if self.opciones.waze and not self.instalado:
             self.actualizar(error="Instalando el APKM de Waze")

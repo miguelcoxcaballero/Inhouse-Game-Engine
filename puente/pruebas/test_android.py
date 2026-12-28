@@ -13,6 +13,7 @@ from PIL import Image
 
 import android
 import apkm
+import instalar
 import control
 import mensajes_pb2 as pb
 
@@ -22,6 +23,26 @@ NOMBRES = [
     "split_config.xxhdpi.apk",
     "split_config.es.apk",
 ]
+
+
+class Imagen(unittest.TestCase):
+    def test_detecta_imagen_sin_traduccion(self):
+        with tempfile.TemporaryDirectory() as d:
+            carpeta = Path(d)
+            with self.assertRaisesRegex(SystemExit, "No se instaló"):
+                instalar.comprobar_imagen(carpeta)
+            (carpeta / "system.img").touch()
+            instalar.comprobar_imagen(carpeta)
+            prop = carpeta / "build.prop"
+            prop.write_text(
+                "ro.system.product.cpu.abilist=x86_64\nro.dalvik.vm.native.bridge=0\n"
+            )
+            with self.assertRaisesRegex(SystemExit, "ARM64"):
+                instalar.comprobar_imagen(carpeta)
+            prop.write_text(
+                "#ro.dalvik.vm.native.bridge=0\nro.system.product.cpu.abilist=x86_64,arm64-v8a\nro.dalvik.vm.native.bridge=libndk_translation.so\n"
+            )
+            instalar.comprobar_imagen(carpeta)
 
 
 class Paquete(unittest.IsolatedAsyncioTestCase):

@@ -151,6 +151,29 @@ def crear_avd(api, play, env):
     print(f"Dispositivo seleccionado: {nombre} ({paquete})")
 
 
+def comprobar_imagen(carpeta):
+    if not (carpeta / "system.img").is_file():
+        raise SystemExit(
+            "No se instaló la imagen. Revisa las licencias y el espacio disponible."
+        )
+    propiedades = carpeta / "build.prop"
+    if not propiedades.is_file():
+        return  # En otras revisiones solo se podrá confirmar con getprop al arrancar.
+    valores = {}
+    for linea in propiedades.read_text(encoding="utf-8").splitlines():
+        if linea and not linea.startswith("#") and "=" in linea:
+            clave, valor = linea.split("=", 1)
+            valores[clave.strip()] = valor.strip()
+    abis = valores.get("ro.system.product.cpu.abilist")
+    if valores.get("ro.dalvik.vm.native.bridge") == "0" or (
+        abis and "arm64-v8a" not in abis.split(",")
+    ):
+        raise SystemExit(
+            "La imagen descargada no anuncia traducción ARM64. No se ha cambiado el AVD seleccionado. "
+            "Prueba instalar --api 34 --sin-play o instalar --api 34."
+        )
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--api", type=int, choices=[33, 34, 35], default=34)
@@ -191,16 +214,13 @@ def main():
         check=True,
         env=env,
     )
-    if not (
-        SDK / "system-images" / f"android-{args.api}" / tipo / "x86_64" / "system.img"
-    ).is_file():
-        raise SystemExit(
-            "No se instaló la imagen. Revisa las licencias y el espacio disponible."
-        )
+    comprobar_imagen(SDK / "system-images" / f"android-{args.api}" / tipo / "x86_64")
     crear_avd(args.api, not args.sin_play, env)
     if subprocess.run([EMULADOR, "-accel-check"], env=env).returncode:
         print(
-            "Activa la virtualización y Plataforma de hipervisor de Windows. Consulta README.md."
+            "Activa la virtualización y Plataforma de hipervisor de Windows."
+            if WINDOWS
+            else "Comprueba la disponibilidad de KVM para el usuario actual."
         )
     print("Listo. Ejecuta arrancar --waze con la ruta del APKM.")
 
