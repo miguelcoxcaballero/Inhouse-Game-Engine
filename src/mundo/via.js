@@ -1,4 +1,5 @@
 // Equipamiento de la vía: biondas, señales de límite, pórticos, hitos y farolas.
+import { lote } from './senales-es.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { attribute, uv, float, vec3, mix } from 'three/tsl';
@@ -27,11 +28,8 @@ export function equipar(road, escena) {
   const Mt = (s, u, dy = 0, giro = 0, e = 1) => { const p = road.at(s, u); return new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y + dy, p.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(p.tx, p.tz) + giro), new THREE.Vector3(e, e, e)); };
   road.Mt = Mt; road.instanciar = instanciar; instanciar(new THREE.BoxGeometry(.06, 1.0, .11).translate(0, .22, 0), met, postes.map(([i, u]) => Mt(i * DS, u)));
   // --- señales de límite
-  const poste = mergeGeometries([cil(.04, .04, 3.05, 0, 0, 0, '#9aa0a4')]), dorso = pinta(new THREE.CylinderGeometry(.45, .45, .02, 32).rotateX(Math.PI / 2), '#8d9296'), mats = {};
-  for (const q of road.signs) {
-    const P = road.prof(q.s), R = P.aut > .6 ? 1.33 : 1, u = q.d * (P.sw > .5 ? P.pave + .45 : P.edge + P.sh + 1.25), giro = q.d > 0 ? Math.PI : 0; mats[q.v] ||= matNodo({ map: señalLimite(q.v), roughness: .38, transparent: false, alphaTest: .5 }); const o = new THREE.Group(), y = road.surface(...(p => [p.x, p.z])(road.at(q.s, u))).y; o.applyMatrix4(Mt(q.s, u, 0, giro)); o.position.y = y;
-    const a = new THREE.Mesh(poste, vc), d = new THREE.Mesh(new THREE.CircleGeometry(.45 * R, 40), mats[q.v]), b = new THREE.Mesh(dorso, vc); d.position.set(0, 2.55, .062); b.position.set(0, 2.55, .045); b.scale.setScalar(R); for (const m of [a, d, b]) { m.castShadow = true; o.add(m); } g.add(o); q.x = o.position.x; q.z = o.position.z;
-  }
+  // placas del catálogo con el mismo centro (2,55 m), sitio y diámetro que lee el piloto: 1,20 m en autovía y 0,90 m en el resto
+  { const L = []; for (const q of road.signs) { const P = road.prof(q.s), aut = P.aut > .6, u = q.d * (P.sw > .5 ? P.pave + .45 : P.edge + P.sh + 1.25), m = Mt(q.s, u, 0, q.d > 0 ? Math.PI : 0), p = new THREE.Vector3().setFromMatrixPosition(m); p.y = road.surface(p.x, p.z).y; m.setPosition(p); q.x = p.x; q.z = p.z; L.push({ codigo: 'R-301', datos: { velocidad: q.v }, via: aut ? 'autovia' : 'convencional', altura: 2.55 - (aut ? .6 : .45), matriz: m }); } const o = lote(L, { maximo: 2048, resolucion: 512, sombras: true }); road.faros = o.faros; g.add(o); }
   // --- paneles direccionales en el exterior de las curvas cerradas (vistos por detrás se invierten solos)
   { const A = [[], []]; for (let i = 0; i < n; i += 7) { const P = road.P[i], k = road.k[i]; if (P.kind !== 'C' || P.sw > .1 || Math.abs(k) < .0068) continue; A[k > 0 ? 0 : 1].push(Mt(i * DS, -Math.sign(k) * (P.edge + P.sh + 1.05), 0, Math.PI)); }
     const mp = matNodo({ roughness: .45, side: 2, map: lienzo(256, 128, (c, w, h) => { c.fillStyle = '#123f86'; c.fillRect(0, 0, w, h); c.strokeStyle = '#eef0ee'; c.lineWidth = 26; for (const x of [40, 150]) { c.beginPath(); c.moveTo(x, -8); c.lineTo(x + 62, 64); c.lineTo(x, 136); c.stroke(); } }) });
