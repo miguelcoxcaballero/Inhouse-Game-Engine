@@ -8,14 +8,19 @@ function detectar(cual, m) {
   if (F) { const p2 = recortar(m.px, c, libres2.pop()); D2.postMessage({ k: 'px', cual, t: m.t, px: p2, w: F.w, h: F.h, fino: true }, [p2.buffer]); }
 }
 function deDetector({ data: r }, segundo) {
-  if (r.k === 'listo') { if (++listo === 2) postMessage({ k: 'detector', ok: true }); return; } if (r.k === 'error') { ocup = false; par = null; postMessage({ k: 'detector', ok: false, e: r.e }); sigue?.(); return; }
+  if (r.k === 'listo') { if (++listo === 2) { postMessage({ k: 'detector', ok: true }); red(); } return; } if (r.k === 'error') { red(); ocup = false; par = null; postMessage({ k: 'detector', ok: false, e: r.e }); sigue?.(); return; }
   (segundo ? libres2 : libres).push(r.px); if (!par) return; par[segundo ? 'cerca' : 'todo'] = r.R; par.ms = Math.max(par.ms, r.ms); if (--par.falta) return;
   const q = par; par = null; ocup = false; alt = r.cual; tDet[r.cual] = q.ms; P.vehiculos(r.cual, r.t, q.cerca ? juntar(q.todo, q.cerca, P.cams[r.cual]) : q.todo); const f = sigue; sigue = null; f?.(); if (!sinc) turno();
 }
 function turno() { if (listo < 2 || ocup) return; const c = alt === 'del' && pend.tras ? 'tras' : pend.del ? 'del' : pend.tras ? 'tras' : null; if (c) { const m = pend[c]; pend[c] = null; detectar(c, m); } }
+// La red de líneas (opcional) solo se consulta cuando el detector de siempre no ve el carril, y su respuesta se usa en la imagen siguiente: nunca se la espera, salvo a paso fijo.
+let urlRed = null; const red = () => { if (urlRed) { const u = urlRed; urlRed = null; iniRed(u); } }; // se carga después del detector de vehículos, para no retrasarlo
+let R = null, rLista = false, rOcup = false, rPx = null, rSigue = null, rN = 0, rMs = 0;
+function iniRed(url) { R = new Worker(new URL('./detector.js', import.meta.url), { type: 'module' }); const mal = e => { R = null; rOcup = false; rSigue?.(); postMessage({ k: 'red', ok: false, e }); }; R.onerror = e => mal(String(e.message)); R.onmessage = ({ data: r }) => { if (r.k === 'listo') { rLista = true; postMessage({ k: 'red', ok: true }); return; } if (r.k === 'error') { mal(r.e); return; } rPx = r.px; rOcup = false; rN++; rMs = r.ms; P.car.sugerir(r.l); const f = rSigue; rSigue = null; f?.(); }; R.postMessage({ k: 'ini', url, hilos: 1 }); }
+function pedirRed(m) { if (!R || !rLista || rOcup || !P.car.pide) return false; rOcup = true; const n = P.cams.del.w * P.cams.del.h * 4, px = rPx || new Uint8ClampedArray(n); px.set(m.px.subarray(0, n)); rPx = null; R.postMessage({ k: 'carril', px, w: P.cams.del.w }, [px.buffer]); return true; }
 onmessage = async ({ data: m }) => {
-  if (m.k === 'ini') { P = new Piloto(m.cams); sinc = !!m.sinc; [D, D2] = [0, 1].map(i => { const o = new Worker(new URL('./detector.js', import.meta.url), { type: 'module' }); o.onmessage = e => deDetector(e, i === 1); o.onerror = e => postMessage({ k: 'detector', ok: false, e: String(e.message) }); o.postMessage({ k: 'ini', url: m.modelo }); return o; }); }
+  if (m.k === 'ini') { P = new Piloto(m.cams); sinc = !!m.sinc; [D, D2] = [0, 1].map(i => { const o = new Worker(new URL('./detector.js', import.meta.url), { type: 'module' }); o.onmessage = e => deDetector(e, i === 1); o.onerror = e => postMessage({ k: 'detector', ok: false, e: String(e.message) }); o.postMessage({ k: 'ini', url: m.modelo }); return o; }); urlRed = m.cams.del.w === 640 && m.cams.del.h === 360 ? m.red : null; }
   else if (m.k === 'gps') P.gps(m.d); else if (m.k === 'interm') P.intermitente(m.d); else if (m.k === 'fija') P.fijar(m.d); else if (m.k === 'activar') P.activar(m.si, m.motivo);
-  else if (m.k === 'del' || m.k === 'tras') { const t0 = performance.now(); if (m.k === 'del') P.imagenDel(m); const ms = performance.now() - t0; if (sinc && listo === 2) { await new Promise(r => { sigue = r; detectar(m.k, m); }); } else { pend[m.k] = { t: m.t, px: m.px.slice() }; turno(); } postMessage({ k: 'img', cual: m.k, t: m.t, ms, msDet: tDet[m.k], px: m.px }, [m.px.buffer]); }
+  else if (m.k === 'del' || m.k === 'tras') { const t0 = performance.now(); if (m.k === 'del') P.imagenDel(m); const ms = performance.now() - t0; if (m.k === 'del' && pedirRed(m) && sinc) await new Promise(r => { rSigue = r; }); if (sinc && listo === 2) { await new Promise(r => { sigue = r; detectar(m.k, m); }); } else { pend[m.k] = { t: m.t, px: m.px.slice() }; turno(); } postMessage({ k: 'img', cual: m.k, t: m.t, ms, msDet: tDet[m.k], nRed: rN, msRed: rMs, px: m.px }, [m.px.buffer]); }
   else if (m.k === 'tic') postMessage({ k: 'ord', n: m.n, ...P.tic(m.t, m.mandos) });
 };
