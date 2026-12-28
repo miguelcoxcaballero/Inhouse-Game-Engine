@@ -49,9 +49,9 @@ let C = null; const texturas = () => C ||= (() => {
   const f = campo(256, 3, [1]), k = campo(256, 4, [14, 14]), te = f.map((v, i) => v * .7 + k[i] * .6), q = campo(256, 7, [1]), w = campo(256, 8, [4, 3]), mo = q.map((v, i) => v * .8 + w[i] * .7);
   return { pl: relieve(n, pl, 1.1), te: relieve(256, te, .6), mo: relieve(256, mo, 1.5), cu: cuadros(), ro: rotulos() };
 })();
-export function materiales(yo) {
-  const t = texturas(), aux = attribute('aux', 'vec3'), col = attribute('color', 'vec3'), d = abs(aux.x), junta = smoothstep(.0007, .0019, d), cor = max(dot(normalView, positionViewDirection), 0), nz = q => { const z = q.xy.mul(2).sub(1); return vec3(q.xy, float(1).sub(dot(z, z)).max(0).sqrt().mul(.5).add(.5)); };
-  const mk = f => { const m = new THREE.MeshStandardNodeMaterial({ metalness: 0 }); f(m); m.aoNode = aux.z; return m; };
+export function materiales(yo, luz) {
+  const t = texturas(), aux = attribute('_aux', 'vec2'), L0 = texture(luz, uv(1)).r, ao = L0.mul(L0).mul(1.35).add(.012).min(1), col = attribute('color', 'vec4').rgb, d = abs(aux.x), junta = smoothstep(.0007, .0019, d), cor = max(dot(normalView, positionViewDirection), 0), nz = q => { const z = q.xy.mul(2).sub(1); return vec3(q.xy, float(1).sub(dot(z, z)).max(0).sqrt().mul(.5).add(.5)); };
+  const mk = f => { const m = new THREE.MeshStandardNodeMaterial({ metalness: 0 }); f(m); m.aoNode = ao; return m; };
   const plas = mk(m => { const g = texture(t.pl, uv().mul(19)), g2 = g.b.sub(.5); m.colorNode = col.mul(g2.mul(.22).add(1)).mul(junta.mul(.88).add(.12)); m.normalNode = normalMap(nz(g), vec2(.30)); m.roughnessNode = aux.y.sub(g2.mul(.16)); });
   // terciopelo: se aclara de refilón y tiene vetas de pelo peinado; aux.x > 0 dentro del dibujo
   const tela = mk(m => { const g = texture(t.te, uv().mul(9)), G = texture(t.te, uv().mul(1.35)).b.sub(.5), c = texture(t.cu, uv().div(.48)).rgb, s = smoothstep(-.0008, .0008, aux.x).mul(aux.y), cos = smoothstep(.0005, .0035, d); m.colorNode = mix(col, c, s).mul(G.mul(.27).add(1)).mul(g.b.sub(.5).mul(.30).add(1)).mul(cos.mul(.55).add(.45)).mul(pow(float(1).sub(cor), 2.5).mul(.85).add(.92)); m.normalNode = normalMap(nz(g), vec2(.26)); m.roughnessNode = float(.96); });

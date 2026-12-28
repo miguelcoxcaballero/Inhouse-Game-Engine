@@ -1,10 +1,10 @@
 // Guarnecidos: puertas, pilares, techo, parasoles, moqueta, alfombrillas, cinturones, bandeja y retrovisor. Todo sale de la propia chapa (F) metido hacia dentro.
 import * as THREE from 'three';
-import { clamp, lerp, sstep, curve } from '../util.js';
-import { F } from './forma.js';
-import { anchoEn, altoEn, redondo, elipse, marco } from './cabina-malla.js';
-import { ANT, NEG, GRI, GRO, uvAtl } from './cabina-mat.js';
-import { VEL, VED } from './cabina-asientos.js';
+import { clamp, lerp, sstep, curve } from '../../src/util.js';
+import { F } from '../../src/coche/forma.js';
+import { anchoEn, altoEn, redondo, elipse, marco } from './cabina-malla.mjs';
+import { ANT, NEG, GRI, GRO, uvAtl } from '../../src/coche/cabina-mat.js';
+import { VEL, VED } from './cabina-asientos.mjs';
 const sd = (x, y, w, h, r) => { const a = Math.abs(x) - w / 2 + r, b = Math.abs(y) - h / 2 + r; return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - r; };
 const antepecho = curve([[-1.25, .965], [-1.1, .952], [-.7, .944], [-.3, .946], [.2, .918], [.70, .904], [.86, .90]]); // borde inferior de las ventanillas
 const alto = curve([[-1.235, 1.0], [-1.19, 1.078], [-1.10, 1.166], [-.97, 1.243], [-.80, 1.303], [-.62, 1.338], [-.40, 1.347], [-.22, 1.350], [.02, 1.332], [.20, 1.288], [.42, 1.186], [.62, 1.066], [.74, .972], [.80, .93]]); // y superior
@@ -16,19 +16,8 @@ export function revestimiento(P, Tq, Mo, R) {
   const finTras = curve([[.25, -.862], [.45, -.878], [.60, -.945], [.725, -1.06], [.84, -1.17], [.95, -1.235]]);
   const hol = (y, z, t) => { const del = z > -.34, m = del ? sstep(-.27, -.18, z) * sstep(.50, .36, z) : sstep(-.98, -.88, z) * sstep(-.40, -.50, z), b = del ? sstep(-.22, -.12, z) * sstep(.47, .40, z) : 0; return .050 - .012 * sstep(.68, .74, y) + m * (del ? .050 : .036) * sstep(.585, .635, y) * sstep(.718, .672, y) + b * .038 * sstep(.462, .438, y); };
   for (const s of [1, -1]) {
-    for (const [za, zb] of [[.845, -.322], [-.358, 0]]) { const del = zb < 0, nz = del ? 60 : 44, Y = [.262, .27, .30, .34, .38, .41, .43, .441, .452, .47, .50, .53, .56, .59, .605, .62, .635, .65, .665, .68, .695, .71, .73, .76, .80, .84, .87, 1, 2, 3, 4]; P.tinta(GRI, .78); const g = Y.map((y0, j) => [...Array(nz + 1)].map((_, i) => { const fz = del ? zb : finTras(Math.min(.95, y0 >= 1 ? .94 : y0)), z = lerp(za, fz, i / nz), yt = antepecho(z), e = y0 >= 1 ? y0 - 1 : -1, y = e < 0 ? Math.min(y0, yt - .034) : yt - [.026, .010, -.001, .004][e], o = e < 0 ? hol(y, z) : [.043, .040, .028, .004][e], bd = del ? Math.min(Math.abs(y - .441) + (z > -.2 && z < .46 ? 0 : .1), .1) : .1; return [s * (X(y, z) - o - (j === 0 ? -.01 : 0)), y, z, bd]; })); P.loft(g);
-      // tela de la parte alta, un poco levantada y con el borde curvo delante
-      Tq.tinta(VEL, 1); const z0 = del ? .665 : -.405, z1 = del ? -.300 : -1.10, q = [], n = 12, m = 40; for (let k = 0; k <= n; k++) { const v = k / n; q.push([...Array(m + 1)].map((_, i) => { const u = i / m, z = lerp(z0, z1, u), yt = antepecho(z) - .036, a = del ? clamp((z - .46) / .205, 0, 1) : clamp((-.93 - z) / .17, 0, 1), yb = yt - (yt - .735) * Math.sqrt(1 - a * a * .985), y = lerp(yt, yb, v), bo = Math.min(v, 1 - v) * (yt - yb), bz = Math.min(z0 - z, z - z1), h = .0055 * Math.min(1, Math.max(0, Math.min(bo, bz)) / .008); return [s * (X(y, z) - hol(y, z) - h + .0005), y, z, .1, null, [z * 1.1, y * 1.1]]; })); } Tq.loft(q);
-      const en = (z, y, d = 0) => { const x = X(y, z) - hol(y, z) - .005 - d, k = (X(y + .03, z) - hol(y + .03, z) - X(y - .03, z) + hol(y - .03, z)) / .06; return marco([s * x, y, z], [0, 0, s], [s * k, 1, 0]); }, zm = del ? .455 : -.50, pl = (M, f) => { P.M = M; f(); P.M = null; };
-      pl(en(zm, .846), () => { P.tinta('#1a1b1d', .5).losa(elipse(.132, .066, 36, .86), new THREE.Matrix4(), { h: .006, r: .004, agujeros: [elipse(.108, .046, 32, .86)], hondo: .001, filete: .004 }); P.tinta('#0c0d0e', .8).geo(new THREE.PlaneGeometry(.112, .05), new THREE.Matrix4().makeTranslation(0, 0, .0005)); P.tinta('#25272a', .42).caja(.078, .022, .013, s * .010, .001, .006, .5, 0, 0, 0, 16, 10); P.caja(.018, .018, .008, -s * .040, 0, .003, .6, 0, 0, 0, 10, 8); });
-      const zt = del ? .20 : -.72; pl(en(zt, .772), () => { P.tinta('#2a2b2e', .6).losa(redondo(.185, .036, .015), new THREE.Matrix4(), { h: .012, r: .005, agujeros: [redondo(.158, .017, .008, 5, 0, .003)], hondo: .001, filete: .004 }); P.tinta('#08090a', .9).geo(new THREE.PlaneGeometry(.165, .024), new THREE.Matrix4().makeTranslation(0, .003, .0008)); });
-      if (del) {
-        pl(en(.625, .455), () => { P.tinta('#605e65', .75).losa(elipse(.196, .196, 44, .9), new THREE.Matrix4(), { h: .020, r: .010 }); P.tinta('#2a2c2f', .65).losa(elipse(.148, .148, 40), new THREE.Matrix4().makeTranslation(0, 0, .018), { h: .005, r: .003, cap: R, uv: (x, y) => uvAtl('alt', x, y) }); });
-        // botonera en el reposabrazos: elevalunas (dos en el conductor) y mando del espejo
-        const xb = X(.70, .28) - .105, M = marco([s * xb, .697, .28], [0, 0, s], [s * .80, .60, 0]); P.tinta(NEG, .6).losa(redondo(.150, .062, .016), M.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, -.012)), { h: .015, r: .004 }); P.M = M; for (const k of s > 0 ? [-.045, -.008] : [-.02]) P.tinta(ANT, .5).losa(redondo(.031, .037, .004, 4, k, 0), new THREE.Matrix4(), { h: .0075, r: .002, cap: R, uv: (x, y) => uvAtl('ele', x - k, y + .024) }); if (s > 0) P.tinta('#121315', .45).losa(elipse(.030, .030, 24, 1, .040, 0), new THREE.Matrix4(), { h: .006, r: .002 }).losa(elipse(.015, .015, 18, 1, .040, 0), new THREE.Matrix4(), { h: .013, r: .003 }); P.M = null;
-        { const g = []; for (let i = 0; i <= 6; i++) { const u = i / 6, z = lerp(.80, .645, u), yb = antepecho(z) - .004, yt = Math.min(alto(z) + .012, lerp(.935, 1.045, u)); g.push([0, .2, .5, .8, 1].map(v => { const y = lerp(yb, Math.max(yt, yb + .01), v); return [s * (X(y, z) - .010 - .016 * Math.sin(Math.PI * Math.min(1, v + .12)) * Math.min(1, u * 5, (1 - u) * 5)), y, z]; })); } P.tinta(ANT, .7).loft(g); }
-      } else pl(en(-.80, .635, 0), () => { P.tinta('#26282b', .5).losa(elipse(.050, .050, 28), new THREE.Matrix4(), { h: .012, r: .005 }); P.caja(.020, .125, .012, 0, -.052, .018, .5, 0, 0, 0, 12, 14); P.losa(elipse(.021, .021, 20, 1, 0, -.10), new THREE.Matrix4().makeTranslation(0, 0, .018), { h: .028, r: .006 }); });
-    }
+    // escuadra del retrovisor
+    { const g = []; for (let i = 0; i <= 6; i++) { const u = i / 6, z = lerp(.80, .645, u), yb = antepecho(z) - .004, yt = Math.min(alto(z) + .012, lerp(.935, 1.045, u)); g.push([0, .2, .5, .8, 1].map(v => { const y = lerp(yb, Math.max(yt, yb + .01), v); return [s * (X(y, z) - .010 - .016 * Math.sin(Math.PI * Math.min(1, v + .12)) * Math.min(1, u * 5, (1 - u) * 5)), y, z]; })); } P.tinta(ANT, .7).loft(g); }
     // costado fijo junto al respaldo y paso de rueda forrado
     { const g = []; for (let j = 0; j <= 10; j++) { const y = lerp(.62, .962, j / 10), za = finTras(Math.min(.95, y)) + .006; g.push([...Array(13)].map((_, i) => { const z = lerp(za, -1.72, i / 12); return [s * (X(y, z) - .030), y, z]; })); } P.tinta(GRI, .8).loft(g); Mo.tinta('#2a2a2d', .8).caja(.285, .44, .47, s * .667, .475, -1.09, .22, 0, 0, 0, 20, 14); }
     // costado del hueco de los pies
