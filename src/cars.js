@@ -176,7 +176,7 @@ export class Fleet { // un tipo de coche, con instancias
   constructor(kind, max, { ego = false, size = 1024, bajo = null } = {}) {
     const p = this.p = SPECS[kind]; this.kind = kind; this.max = max; const sh = shape(p), at = bajo ? bajo.at : atlas(p, sh, size, ego); this.at = at; const hi = bajo ? 'bajo' : ego, h = p.L / 2, hw = p.W / 2;
     const zf = h - p.fo, zr = zf - p.wb; this.zf = zf; this.zr = zr; const G = [bodyGeo(p, sh, at.map, hi)];
-    G.push(part(box(p.W - .64, (p.truck ? 1.1 : sh.belt(0) - .12) - sh.yb, (h - sh.end) - .7), 0, (sh.yb + (p.truck ? 1.1 : sh.belt(0) - .12)) / 2 + .02, (h + sh.end) / 2, DARK));
+    const alt = p.truck ? 1.1 : sh.belt(0) - (p.cargo ? .30 : .12); G.push(part(box(p.W - .64, alt - sh.yb, (h - sh.end) - .7), 0, (sh.yb + alt) / 2 + .02, (h + sh.end) / 2, DARK));
     const lo = hi === 'bajo', eg = (w, h, d) => lo ? egg(w, h, d, 7, 5) : egg(w, h, d);
     if (p.cls === 1 || p.cargo) for (const s of [-1, 1]) { const mz = p.cowl - (p.cargo ? .28 : .36), my = sh.belt(mz) + .085, mx = s * (sh.wid(mz) + .075), k = p.cargo ? 1.6 : 1; G.push(part(eg(.20, .135 * k, .115), mx, my + (k - 1) * .06, mz, p.cargo ? U.plast : PAINT)); G.push(part(eg(.17, .11 * k, .02), mx, my + (k - 1) * .06, mz - .053, U.espejo)); if (!lo) { G.push(part(box(.10, .03, .06), mx - s * .10, my - .05, mz + .01, U.negro)); G.push(part(box(.11, .012, .012), mx + s * .025, my + .02, mz + .056, U.ambar)); } }
     if (p.cls === 1) { G.push(part(eg(.03, .05, .16), 0, sh.top(p.roofEnd + .30) + .012, p.roofEnd + .30, PAINT)); if (!p.tailY) G.push(part(eg(sh.roofW(p.roofEnd) * 2 - .02, .028, .22), 0, p.H - .092, p.roofEnd - .07, PAINT)); }
