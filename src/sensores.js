@@ -26,7 +26,7 @@ class Ojo {
 export class GPS {
   constructor(semilla = 1) { this.r = rng(semilla * 77 + 5); this.b = [this.r.gauss() * 1.2, this.r.gauss() * 1.2]; this.cola = []; this.t = -1; this.ult = null; }
   paso(t, coche) {
-    if (t - this.t >= .0999) { this.t = t; const g = () => this.r.gauss(), [X, Z] = coche.velMundo(), v = Math.hypot(X, Z); this.b = this.b.map(b => b * .998 + g() * .08); this.cola.push({ sale: t + .15, d: { t, x: coche.x + this.b[0] + g() * .25, z: coche.z + this.b[1] + g() * .25, v: Math.abs(v + g() * .10), rumbo: v > 1 ? wrapPi(Math.atan2(Z, X) + g() * .10 / Math.max(v, 1)) : null } }); }
+    if (t - this.t >= .0999) { this.t = t; const g = () => this.r.gauss(), [X, Z] = coche.velMundo(), v = Math.hypot(X, Z); this.b = this.b.map(b => b * .998 + g() * .08); this.cola.push({ sale: t + .15, d: { t, x: coche.x + (coche.road.ox || 0) + this.b[0] + g() * .25, z: coche.z + (coche.road.oz || 0) + this.b[1] + g() * .25, v: Math.abs(v + g() * .10), rumbo: v > 1 ? wrapPi(Math.atan2(Z, X) + g() * .10 / Math.max(v, 1)) : null } }); }
     let n = null; while (this.cola.length && this.cola[0].sale <= t) n = this.cola.shift().d; if (n) this.ult = n; return n;
   }
 }
