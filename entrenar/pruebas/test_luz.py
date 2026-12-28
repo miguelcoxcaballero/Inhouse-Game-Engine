@@ -45,3 +45,27 @@ class PruebaLuz(CasoTemporal):
         b.with_suffix(".jpg").touch()
         del antes[a]
         self.assertEqual(antes, pendientes())
+
+    def test_evaluar_genera_solo_la_reserva_pendiente(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from entrenar import preparar_prueba
+
+        ruta = self.salidas / "modelo.onnx"
+        a = SimpleNamespace(destino=ruta, motor="gl", software=True)
+        lotes = list(simulador.lotes(0, 600))
+        self.assertEqual({grupo for grupo, *_ in lotes}, {"prueba"})
+        self.assertEqual({sem for _, sem, *_ in lotes}, set(simulador.PRUEBA))
+        self.assertEqual(sum(len(x[-1]) for x in lotes), 600)
+        with patch.object(simulador, "capturar") as capturar:
+            with self.assertRaises(SystemExit):
+                preparar_prueba(a)
+            capturar.assert_not_called()
+            ruta.touch()
+            with self.assertRaisesRegex(ValueError, "Prueba incompleta"):
+                preparar_prueba(a)
+            capturar.assert_called_once_with(0, 600, "gl", True)
+            capturar.reset_mock()
+            with patch.object(simulador, "lotes", side_effect=lambda *args: iter([])):
+                preparar_prueba(a)
+            capturar.assert_not_called()

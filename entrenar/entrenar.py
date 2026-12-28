@@ -178,6 +178,20 @@ def medir(a, con_video):
             print("WASM supera el objetivo de 15 ms de media en", r["origen"])
 
 
+def preparar_prueba(a):
+    """Una instalación nueva puede evaluar el ONNX sin generar el entrenamiento."""
+    from simulador import capturar, lotes
+
+    if not a.destino.is_file():
+        raise SystemExit(f"No existe {a.destino}")
+    pendientes = sum(len(lote[-1]) for lote in lotes(0, 600))
+    if pendientes:
+        print(f"Faltan {pendientes} de las 600 vistas reservadas. Generando solo la prueba.", flush=True)
+        capturar(0, 600, a.motor, a.software)
+        if next(lotes(0, 600), None) is not None:
+            raise ValueError("Prueba incompleta. Repite --evaluar para reanudar.")
+
+
 def ejecutar(a):
     if a.visor:
         from visor import abrir
@@ -189,6 +203,7 @@ def ejecutar(a):
         return calibrar(preparar(a.descargar), a.camara)
     comprobar(a)
     if a.evaluar:
+        preparar_prueba(a)
         return medir(a, not a.sin_video)
     guardar(SALIDAS / "equipo.json", equipo(a.cpu))
     con_video = not a.sin_video
