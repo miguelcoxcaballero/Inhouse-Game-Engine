@@ -36,3 +36,7 @@ Fotografías consultadas antes del modelado. Solo se enlazan, sin incluirlas en 
 - [Trocadero, cerchas y cubierta a dos aguas](https://commons.wikimedia.org/wiki/File:Naveindustrialtrocadero.JPG)
 - [Rivas, combinación de teja y ladrillo en hilera](https://commons.wikimedia.org/wiki/File:Rivas_Vaciamadrid-nevado-DavidDaguerro.JPG)
 - [Ciudad Jardín, aleros, tapias y accesos individuales](https://commons.wikimedia.org/wiki/File:Ciudad_Jardín_(3).jpg)
+
+## Texturas
+
+El material de alta resolución muestrea los mapas de estuco, ladrillo, hormigón y teja de [Poly Haven](https://polyhaven.com/textures), publicados bajo [CC0](https://polyhaven.com/license). Son los archivos que ya incluye el simulador según [su licencia de recursos](../../LICENCIAS.md). El resto del atlas se dibuja por código, incluidos los rótulos inventados y las habitaciones.
