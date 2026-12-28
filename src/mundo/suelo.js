@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { attribute, positionWorld, normalWorldGeometry, vec2, vec3, vec4, float, mix, step, smoothstep, abs, fwidth, fract, floor, max, min, sin, clamp, sign, dot, exp, uniform } from 'three/tsl';
 import { T, ruido, capa, mezcla, normalDetalle, franja, matNodo, mate, geo } from './base.js';
-import { gasta, losa, roto, firme, relativo } from './desgaste.js';
+import { gasta, losa, roto, firme, tramo, pintura, relativo } from './desgaste.js';
 import { tesela } from './teselado.js';
 import { clima, distancia, ruidosMonte, monte, rocaMonte } from './monte.js';
 import { sstep, clamp as cl, lerp } from '../util.js';
@@ -53,22 +53,21 @@ function matCalzada(s0) {
   const med = P.x, inner = P.y, div = P.z, edge = P.w, pave = Q.x, out = Q.y, city = Q.z, aut = Q.w, solida = step(.5, R.x), cebra = R.y, centro = step(med, .15), dos = smoothstep(1.2, 2.2, div.sub(inner));
   const r1 = ruido(p.div(vec2(37, 173))), r2 = ruido(p.div(vec2(11, 29))), r3 = ruido(p.div(2.1)), g1 = ruido(p.div(.52));
   // asfalto: dos mezclas, rodadas pulidas, parches y grietas selladas
-  let as = firme(p, r1, r2, step(.5, city));
+  const urb = step(.5, city), T = tramo(s, float(5), urb, step(.5, aut)); let as = firme(p, r1, r2, T);
   const c1 = div.add(edge).mul(.5), c2 = inner.add(div).mul(.5), rod = c => { const d = abs(a.sub(c)); return exp(d.sub(.78).pow(2).mul(-9)); };
-  const rodada = max(rod(c1), rod(c2).mul(dos)); as.c = as.c.mul(mix(1, .80, rodada.mul(.8))).mul(mix(.86, 1.14, r1.g)).mul(mix(.93, 1.07, r2.b)); as.r = as.r.sub(rodada.mul(.10)); as.n = as.n.mul(mix(1, .6, rodada));
+  const rodada = max(rod(c1), rod(c2).mul(dos)); as.c = as.c.mul(mix(1, T.t([1.10, 1.02, .88, .76, .86, .80, .74]), rodada.mul(.9))); as.r = as.r.sub(rodada.mul(T.t([.16, .06, .09, .13, .09, .07, .10]))); as.n = as.n.mul(mix(1, .6, rodada));
   const goteo = exp(a.sub(c1).pow(2).mul(-5)).add(exp(a.sub(c2).pow(2).mul(-5)).mul(dos)); as.c = as.c.mul(mix(1, .86, goteo.mul(r2.r)));
-  as = gasta(as, { p, s, u, e: pave.sub(a), rod: rodada, eje: abs(a.sub(c1)).min(abs(a.sub(c2)).add(float(1).sub(dos).mul(9))), urb: step(.5, city), r1, r2, r3, fu, limpio: step(.5, aut) });
+  as = gasta(as, { p, s, u, e: pave.sub(a), rod: rodada, eje: abs(a.sub(c1)).min(abs(a.sub(c2)).add(float(1).sub(dos).mul(9))), urb, T, parada: smoothstep(16, 3, abs(cebra)).mul(urb), r1, r2, r3, fu, limpio: step(.5, aut) });
   { const on = r3.r.sub(.5).mul(.10).add(r2.a.sub(.5).mul(.7)); const j = franja(a, div.add(on.mul(.4)).add(.22), .03, fu).mul(smoothstep(.52, .6, r1.b)); as.c = mix(as.c, vec3(.02), j.mul(.8)); as.r = mix(as.r, .5, j); }
   // --- marcas viales
   const trazo = (per, on, desf = 0) => { const f = fract(s.add(desf).div(per)).mul(per); return clamp(min(f, float(on).sub(f)).div(fs).add(.5), 0, 1); };
-  const dA = trazo(17, 5), dC = trazo(12.5, 3.5), dV = trazo(7.5, 2); const urb = step(.5, city), disc = mix(mix(dC, dA, step(.5, aut)), dV, urb);
+  const dA = trazo(17, 5), dC = trazo(12.5, 3.5), dV = trazo(7.5, 2); const disc = mix(mix(dC, dA, step(.5, aut)), dV, urb);
   const wB = mix(.15, .20, aut), wD = mix(.12, .15, aut); const sep = franja(a, div, wD, fu).mul(smoothstep(3.05, 3.2, div.sub(inner))).mul(disc);
   const eje = mix(franja(u, 0, .12, fu).mul(disc), franja(a, .12, .10, fu), solida).mul(centro); const izq = franja(a, inner, wB, fu).mul(float(1).sub(centro)), der = franja(a, edge, wB, fu);
   const enCalz = step(a, edge), cb = step(abs(cebra), 2).mul(enCalz).mul(step(med, a)); const ceb = cb.mul(clamp(float(.25).sub(abs(fract(u).sub(.5))).div(fu).add(.5), 0, 1)); const det = franja(abs(cebra), 3.2, .4, fs).mul(enCalz).mul(step(med.add(.2), a)).mul(step(0, sign(u).mul(cebra).negate()));
   const junto = step(abs(cebra), 3.4); let marca = max(max(sep, eje), max(izq, der)).mul(float(1).sub(junto)); marca = max(marca, max(ceb, det));
   { const t = franja(fract(s.div(5.2)).mul(5.2), .1, .10, fs).mul(step(edge.add(.35), a)).mul(step(a, pave)).mul(urb); marca = max(marca, t.mul(float(1).sub(R.z))); }
-  const gasto = smoothstep(.30, .52, g1.a.mul(.42).add(g1.b.mul(.25)).add(r3.g.mul(.22)).add(r2.r.mul(.22)).sub(rodada.mul(.05)).add(aut.mul(.05))); marca = marca.mul(mix(.50, 1, gasto)).mul(mix(.86, 1, r1.a));
-  const blanco = mix(vec3(.60, .60, .57), vec3(.78, .78, .76), r3.b); let col = mix(as.c, blanco, marca), rug = mix(as.r, .52, marca), nor = as.n.mul(mix(1, .35, marca)), ao = as.o;
+  const fan = franja(a, div.add(.10), wD, fu).mul(smoothstep(3.05, 3.2, div.sub(inner))).mul(disc).mul(float(1).sub(junto)), pin = pintura(as, marca, { T, rod: rodada, r2, r3, fantasma: fan }); let col = pin.c, rug = pin.r, nor = pin.n, ao = as.o;
   // --- fuera de la calzada
   const acera = losa(p, r1, r2, r3); const bord = tesela('hormigon_sucio', p.div(2), { peso: step(abs(a.sub(pave)), .3).max(step(abs(a.sub(med)), .4)).max(urb.mul(.01)) }); bord.c = relativo('hormigon_sucio', bord.c).mul(vec3(.36, .35, .33)).mul(mix(.8, 1.05, r3.r));
   { const q = max(abs(fract(s.sub(s0).div(10.4).add(.5)).sub(.5).mul(10.4)), abs(a.sub(pave.add(.95)))), al = step(q, .52), ma = step(q, .62); acera.c = mix(acera.c, bord.c.mul(.8), ma); acera.c = mix(acera.c, vec3(.075, .048, .030).mul(mix(.6, 1.3, g1.r)), al); } // alcorques
