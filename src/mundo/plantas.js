@@ -19,6 +19,13 @@ const E = { // celdas del atlas y forma de cada especie
   romero: { c: [11, 11], tronco: null, copa: [0, .42, 0, .62, .42, .62], n: 60, t: .5, up: .8 },
   lentisco: { c: [15, 11], tronco: null, copa: [0, .7, 0, .95, .65, .95], n: 80, t: .62, up: .7 },
 };
+// árboles de calle adultos que solo usa el mapa de España (metros reales: el plátano de sombra pasa de 14 m)
+export const DE_CALLE = {
+  platanoG: { c: [8, 9], tronco: [5.0, .33, .20], copa: [0, 9.3, 0, 4.3, 4.4, 4.3], n: 520, t: 1.75, up: .38 },
+  tilo: { c: [8, 8], tronco: [2.9, .22, .13], copa: [0, 6.6, 0, 2.7, 3.7, 2.7], n: 420, t: 1.25, up: .5, cono: .45 },
+  magnolio: { c: [15, 15], tronco: [2.0, .22, .14], copa: [0, 4.9, 0, 2.3, 2.9, 2.3], n: 380, t: 1.05, up: .5, cono: .3 },
+  jacaranda: { c: [10, 10], tronco: [3.2, .20, .13], copa: [0, 6.0, 0, 3.4, 2.1, 3.4], n: 340, t: 1.15, up: .35 },
+};
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 function hojas(list) { // tarjetas combadas -> geometría con normales de copa
   const p = [], n = [], u = [], a = [], ix = [];
@@ -79,13 +86,14 @@ export class Vegetacion {
   constructor(road, escena, cal) {
     A2C.v = cal.msaa > 0;
     this.cal = cal; const r = rng(road.seed * 7 + 5), mh = matHoja(T.follaje, 2048), mt = matNodo(), mp = matNodo(); { const c = capa('corteza', uv()); mt.colorNode = c.c.mul(vec3(.85, .82, .80)); mt.roughnessNode = float(.95); const d = capa('corteza_palmera', uv()); mp.colorNode = d.c; mp.roughnessNode = float(.9); }
-    const noms = [...Object.keys(E), 'palmera'], esp = noms.map(k => { if (k === 'palmera') { const a = palmera(r, 1); return { a, b: palmera(r, .55), L: a.L, e: { copa: [0, 7.6, 0, 2.6, 1.6, 2.6], t: 1.2, tronco: [7.4, .2, .15] } }; } const a = arbol(E[k], r, 1); return { a, b: arbol(E[k], r, .28), L: a.L, e: E[k] }; });
+    const E = this.especies(), noms = [...Object.keys(E), 'palmera'], esp = noms.map(k => { if (k === 'palmera') { const a = palmera(r, 1); return { a, b: palmera(r, .55), L: a.L, e: { copa: [0, 7.6, 0, 2.6, 1.6, 2.6], t: 1.2, tronco: [7.4, .2, .15] } }; } const a = arbol(E[k], r, 1); return { a, b: arbol(E[k], r, .28), L: a.L, e: E[k] }; });
     const im = impostores(esp), mi = matHoja(im.t, 1024, 0); this.tipos = {}; const g = this.grupo = new THREE.Group(); escena.add(g);
     const malla = (ge, m, n, som) => { const o = new THREE.InstancedMesh(ge, m, n); o.setColorAt(0, new THREE.Color(1, 1, 1)); o.count = 0; o.frustumCulled = false; o.castShadow = som; o.receiveShadow = true; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.instanceColor.setUsage(THREE.DynamicDrawUsage); g.add(o); return o; };
     noms.forEach((k, i) => { const { a, b } = esp[i], mb = k === 'palmera' ? mp : mt, arb = !!a.t; this.tipos[k] = { M: [], C: [], P: [], d: (arb ? [38, 130, 2600] : [26, 75, 240]).map(v => v * (v < 1000 ? cal.lod : 1)), n: [arb ? [malla(a.h, mh, 160, true), malla(a.t, mb, 160, true)] : [malla(a.h, mh, 400, true)], arb ? [malla(b.h, mh, 1200, true), malla(b.t, mb, 1200, true)] : [malla(b.h, mh, 2500, false)], [malla(cajaCruz(im.info[i].R, im.info[i].H, i, im.W, im.H), mi, arb ? 9000 : 4000, false)]] }; });
     // hierba cercana, por trozos a lo largo de la vía
     this.hie = [malla(mata(r, 13, 1.1, .62, 3), mh, 6000, false), malla(mata(r, 14, 1.0, .50, 3), mh, 6000, false)]; this.trozos = new Map(); this.road = road; this.sembrar(road, r); this.ult = new THREE.Vector3(1e9, 0, 0);
   }
+  especies() { return E; }
   poner(k, x, y, z, e, rot, col = 1) { const t = this.tipos[k], m = new THREE.Matrix4().compose(V3(x, y, z), new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), rot), V3(e, e * (1 + .12 * Math.sin(rot * 5)), e)); t.M.push(...m.elements); t.P.push(x, z); t.C.push(col, col, col * (.9 + .1 * Math.cos(rot * 3))); }
   sembrar(road, r) {
     const L = road.L, N = road.noise; const suelto = (k, s, u, e, c) => { const p = road.at(s, u), q = road.project(p.x, p.z); if (Math.abs(q.u) < road.P[q.i].out + 3 && q.d < road.P[q.i].out + 4 || q.d < Math.abs(u) - 6 || road.casas?.some(([x, z, d]) => Math.abs(x - p.x) < d && Math.abs(z - p.z) < d)) return; this.poner(k, p.x, road.ground(p.x, p.z, q) - .06, p.z, e, r() * TAU, c ?? r.range(.82, 1.12)); };
