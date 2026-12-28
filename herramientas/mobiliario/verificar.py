@@ -1,0 +1,91 @@
+"""Verifica los ficheros en disco sin ejecutar el generador ni inicializar el simulador."""
+import json
+import struct
+from pathlib import Path
+import numpy as np
+from PIL import Image
+
+BASE = Path(__file__).resolve().parents[2] / 'recursos' / 'modelos' / 'calle'
+NIVELES = [(1500, 6000), (400, 800), (1, 99)]
+LUGARES = {'acera', 'bordillo', 'fachada', 'terraza', 'arcen', 'campo'}
+
+
+def leer(ruta):
+    raw = ruta.read_bytes()
+    firma, v, total, largo, tipo = struct.unpack_from('<4s4I', raw)
+    assert (firma, v, total, tipo) == (b'glTF', 2, len(raw), 0x4e4f534a)
+    doc = json.loads(raw[20:20+largo])
+    tam, nombre = struct.unpack_from('<I4s', raw, 20+largo)
+    buf = raw[28+largo:]
+    assert nombre == b'BIN\0' and tam == len(buf) == doc['buffers'][0]['byteLength']
+
+    def atributo(k):
+        a = doc['accessors'][k]
+        view = doc['bufferViews'][a['bufferView']]
+        cols = {'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'SCALAR': 1}[a['type']]
+        tipo = np.dtype({5126: '<f4', 5123: '<u2'}[a['componentType']])
+        paso = view.get('byteStride', cols*tipo.itemsize)
+        assert a['count']*paso <= view['byteLength']
+        t = np.ndarray((a['count'], cols), tipo, buffer=buf, offset=view['byteOffset'],
+                       strides=(paso, tipo.itemsize))
+        if a.get('normalized'):
+            return t.astype(float) / 65535
+        return t
+    return doc, atributo
+
+
+def revisar(ficha, mapas):
+    nombre = ficha['id']
+    ruta = BASE / (nombre+'.glb')
+    assert ficha['archivo'] == ruta.name and ruta.stat().st_size == ficha['bytes']
+    assert ficha['lugar'] in LUGARES and (ficha['choque'] is None or
+            (len(ficha['choque']) == 3 and min(ficha['choque']) > 0))
+    doc, attr = leer(ruta)
+    assert len(doc['nodes']) == len(doc['meshes']) == 3 and len(doc['materials']) == 1
+    assert [t['uri'] for t in doc['images']] == mapas
+    for j, nodo in enumerate(doc['nodes']):
+        titulo = nombre+'_'+str(j)
+        mesh = doc['meshes'][nodo['mesh']]
+        assert titulo == nodo['name'] == mesh['name']
+        assert len(mesh['primitives']) == 1
+        prim = mesh['primitives'][0]
+        a = {k: attr(v) for k, v in prim['attributes'].items()}
+        p, n, t, uv, rgb = [a[k] for k in ('POSITION', 'NORMAL', 'TANGENT', 'TEXCOORD_0', 'COLOR_0')]
+        assert all(np.isfinite(v).all() and len(v) == len(p) for v in a.values())
+        assert len(p) == ficha['vertices'][j]
+        assert np.min(p[:, 1]) >= -1e-5 and abs(p[:, 1].min()) < 1e-5, titulo
+        assert np.allclose([p.min(0), p.max(0)], ficha['limites'][j], atol=.00001)
+        assert abs(np.linalg.norm(n, axis=1)-1).max() < 1e-4
+        assert abs(np.linalg.norm(t[:, :3], axis=1)-1).max() < 1e-4
+        assert abs((t[:, :3]*n).sum(1)).max() < 1e-4
+        assert 0 <= np.min(uv) <= np.max(uv) <= 1
+        assert 0 <= np.min(rgb) < np.max(rgb) <= 1
+        f = attr(prim['indices']).reshape(-1, 3)
+        assert f.max() < len(p) and len(np.unique(f)) == len(p)
+        assert len(f) == ficha['triangulos'][j]
+        lo, hi = NIVELES[j]
+        assert lo <= len(f) <= hi, (titulo, len(f))
+        x, y, z = p[f].transpose(1, 0, 2)
+        areas = np.linalg.norm(np.cross(y-x, z-x), axis=1)
+        assert np.min(areas) > 1e-12, (titulo, areas.min())
+
+
+def comprobar():
+    datos = json.loads((BASE/'catalogo.json').read_text('utf-8'))
+    mapas = list(datos['mapas'].values())
+    for ruta in mapas:
+        with Image.open(BASE/ruta) as im:
+            assert im.format == 'WEBP' and im.size in [(2048, 2048), (4096, 4096)]
+            im.verify()
+    objetos = datos['familias']
+    assert len({x['id'] for x in objetos}) == len(objetos)
+    assert {x['archivo'] for x in objetos} == {x.name for x in BASE.glob('*.glb')}
+    for ficha in objetos:
+        revisar(ficha, mapas)
+    total = sum(p.stat().st_size for p in BASE.rglob('*') if p.is_file())
+    assert total < 25_000_000, total
+    print(len(objetos), 'familias,', 3*len(objetos), 'mallas,', total, 'bytes')
+
+
+if __name__ == '__main__':
+    comprobar()
