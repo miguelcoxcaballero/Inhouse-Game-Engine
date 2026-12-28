@@ -1,9 +1,9 @@
 // Dibuja las señales que decide senales.js con las piezas de src/mundo/obras.js y via.js.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { banderola, lateral, portico, hitoKm, materiales } from '../mundo/obras.js';
-import { señalLimite, cil, caja, pinta } from '../mundo/via.js';
+import { señalLimite } from '../mundo/via.js';
 import { matNodo } from '../mundo/base.js';
+const pinta = (g, c) => { g = g.toNonIndexed(); const k = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([k.r, k.g, k.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }; // conserva uv, que el galvanizado necesita
 const disco = {}, chapa = v => disco[v] ||= matNodo({ map: señalLimite(v), roughness: .38, alphaTest: .5 }); let palo, cara, dorso, poste, placa;
 const pieza = o => { // en ejes locales: x = derecha de la marcha, y = arriba, z = hacia quien conduce, origen en el eje de la calzada
   const g = new THREE.Group();
