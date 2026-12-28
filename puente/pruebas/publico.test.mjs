@@ -5,7 +5,7 @@ import { createHash, webcrypto } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
 import { dibujar } from '../directo/cuadros.mjs';
 import { recibirImagen, recibirNucleo, recibirCompacto, disponibilidad, bajarAndroid, hacerSitio, grupos } from '../directo/recibir.mjs';
-import { puedeGuardar } from '../directo/almacen.mjs';
+import { apartar } from '../directo/almacen.mjs';
 import { Plano, posicion, segmentos } from '../directo/plano.mjs';
 import { Publico, disponible, puedeAndroid } from '../directo/publico.mjs';
 
@@ -263,9 +263,7 @@ test('la falta de espacio nunca impide arrancar: guarda lo que cabe y no da erro
   assert.equal(await bajarAndroid(i,()=>{},{reserva:1000}),false); assert.equal(cuantos(),2);
   m.clear(); cache.lleno=true; nav=sitio(1e12);
   assert.equal(await bajarAndroid(i,()=>{}),false); assert.equal(m.size,0);
-  cache.lleno=false; m.set('https://x.test/sistema/grupo/000',1); nav=sitio(10);
-  await hacerSitio(i,100); assert.equal(m.size,0);
-  assert.equal(await puedeGuardar(),false);
+  assert.equal(await apartar(1000,100),null);
 });
 
 test('el worker sirve el disco igual desde la caché, a medias o solo con la red, e insiste ante un 503',async()=>{
@@ -295,4 +293,21 @@ test('sin sitio para guardar, cada trozo se baja una sola vez aunque Android lo 
     caches:{open:async()=>{ throw new Error('sin caché'); }}});
   for (let v=0;v<4;v++) for (let a=0;a<i.largo;a+=4096) { let r; ev.fetch({request:{url:base+'image/android-bl-30fe613b.ext4',method:'GET',headers:new Headers({Range:`bytes=${a}-${a+4095}`})},respondWith:x=>r=x}); assert.equal((await r).status,206); }
   assert.equal(red,15);
+});
+
+test('el hueco del teléfono se aparta antes que Android base, aunque el navegador mienta sobre el espacio',async t=>{
+  const {i,archivos}=await baseFalsa(120), cajas=new Map(), PARTE=1000; let real=0;
+  const usado=()=>[...cajas.values()].reduce((a,m)=>a+[...m.values()].reduce((x,y)=>x+y.size,0),0), url=k=>typeof k==='string'?k:k.url;
+  simular(t,{localStorage:{setItem(){},removeItem(){}},fetch:async u=>new Response(archivos[nombreDe(u)]),caches:{
+    open:async n=>{ if (!cajas.has(n)) cajas.set(n,new Map()); const m=cajas.get(n); return {keys:async()=>[...m.keys()].map(url=>({url})),delete:async k=>m.delete(url(k)),match:async k=>m.has(url(k))?new Response(m.get(url(k))):undefined,
+      put:async(k,r)=>{ const b=await r.blob(); if (usado()+b.size>real) throw Object.assign(new Error('x'),{name:'QuotaExceededError'}); m.set(k,b); }}; },
+    delete:async n=>{ assert.equal(cajas.get(n)?.size ?? 0,0,'hay que borrar las claves antes que la caché'); return cajas.delete(n); }}});
+  Object.defineProperty(globalThis,'navigator',{configurable:true,get:()=>sitio(1e10)}); // siempre dice 10 GB
+  const grupo=i.grupos[0]; real=4*PARTE+500+grupo*3;
+  let hueco=await hacerSitio(i,()=>apartar(4*PARTE,PARTE)); assert.ok(hueco);
+  assert.equal(await bajarAndroid(i,()=>{}),false); await hueco();
+  assert.ok(real-usado()>=4*PARTE,'queda el sitio apartado'); assert.ok(usado()>0,'y algo de Android guardado');
+  hueco=await hacerSitio(i,()=>apartar(4*PARTE,PARTE)); assert.ok(hueco); await hueco();
+  real=usado()+10; hueco=await hacerSitio(i,()=>apartar(100,100)); assert.ok(hueco,'borra Android base para hacer sitio'); await hueco();
+  real=50; assert.equal(await hacerSitio(i,()=>apartar(4*PARTE,PARTE)),null); assert.equal([...cajas].some(([n])=>n.endsWith('-prueba')),false);
 });
