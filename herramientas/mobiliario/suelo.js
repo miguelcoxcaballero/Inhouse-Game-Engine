@@ -1,5 +1,6 @@
 // Base de exposición. Las marcas y el firme se fabrican aquí, en metros.
 import * as T from 'three';
+import {viviendas} from './viviendas.js';
 
 function baldosa(g,x,z,a,b,azar){
   const gris=185+Math.round(azar()*18);
@@ -108,6 +109,7 @@ export function crearBase(v){
     m.position.set(x,y,z);
     if(superficie)m.rotation.x=-Math.PI/2;
     m.receiveShadow=true;
+    if(v.id==='viviendas'&&y>0)m.castShadow=true;
     grupo.add(m);
   }
   function zona(inicio,fin,y,mat,acera=false){
@@ -137,6 +139,7 @@ export function crearBase(v){
       zona(.32,f/2,0,'arcen');
     }else zona(-f/2,f/2,0,modo);
   }
+  if(v.id==='viviendas')viviendas(bloque);
   return grupo;
 }
 

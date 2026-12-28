@@ -10,7 +10,7 @@ from atlas import BASE
 MAPAS = ('color.webp', 'normal.webp', 'rugosidad.webp')
 
 
-def sombrear(vert, caras, suelo=True):
+def sombrear(vert, caras, suelo=True, pared=False):
     """Coseno sobre el hemisferio visible. La diferencia de altura limita la sombra de contacto."""
     p, n = vert[:, :3], vert[:, 3:6]
     escena = rtcore_scene.EmbreeScene()
@@ -29,12 +29,16 @@ def sombrear(vert, caras, suelo=True):
         t = escena.run(a, np.tile(d, (len(a), 1)), query='DISTANCE')
         if y < 0 and suelo:
             t = np.minimum(t, -np.maximum(0, a[:, 1])/y)
+        if pared and d[2] < 0:
+            t = np.minimum(t, -np.maximum(0, a[:, 2])/d[2])
         oclusion[ver] += c[ver]*np.exp(-np.minimum(4, t)/.27)
         total[ver] += c[ver]
     del malla
     factor = 1-.77*oclusion/np.maximum(total, 1)
     if suelo:
         factor *= 1-.18*np.exp(-np.maximum(0, p[:, 1])/.055)
+    if pared:
+        factor *= 1-.12*np.exp(-np.maximum(0, p[:, 2])/.044)
     return factor
 
 
@@ -77,7 +81,7 @@ def cabecera():
     }
 
 
-def exportar(nombre, crear, ruta=BASE, animar=None):
+def exportar(nombre, crear, ruta=BASE, animar=None, pared=False):
     gltf, datos = cabecera(), bytearray()
     conteo, vertices, cajas = [], [], []
 
@@ -111,7 +115,7 @@ def exportar(nombre, crear, ruta=BASE, animar=None):
         assert np.min(vert[:, 6:8]) >= 0 and np.max(vert[:, 6:8]) <= 1
         p, n, uv = vert[:, :3], vert[:, 3:6], vert[:, 6:8]
         assert np.max(abs(np.linalg.norm(n, axis=1)-1)) < .00001, nombre
-        ao = sombrear(vert, caras, suelo=animar is None)
+        ao = sombrear(vert, caras, suelo=animar is None and not pared, pared=pared)
         color = np.column_stack((vert[:, 8:11]*ao[:, None], np.zeros(len(vert))))
         t = tangentes(p, n, uv, caras)
         attr = {

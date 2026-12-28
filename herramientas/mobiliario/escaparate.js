@@ -143,7 +143,7 @@ export class Escaparate {
       const semaforo=f.id==='semaforo';
       const luz=semaforo?new T.Mesh(new T.CircleGeometry(l.radio*.93,24),
         new T.MeshBasicNodeMaterial({color:0xe43721})):
-        new T.PointLight(l.color==='calido'?0xffc777:0xffefd7,0,l.centro[1]*2.05);
+        new T.PointLight(l.color==='calido'?0xffc777:0xffefd7,0,Math.max(3.2,l.centro[1]*2.05));
       luz.position.fromArray(l.centro).applyMatrix4(pose(e,0,this.matriz));
       luz.rotation.y=e.giro;
       luz.userData={semaforo,color:l.color};
@@ -180,7 +180,7 @@ export class Escaparate {
     for(const {p,f,geometrias,elementos} of this.lista){
       cuenta+=f.triangulos[n]*elementos.length;
       if(p)continue;
-      const mat=f.id.startsWith('farola')?this.farol:this.material;
+      const mat=f.id.startsWith('farol')?this.farol:this.material;
       const m=new T.InstancedMesh(geometrias[n],mat,elementos.length);
       elementos.forEach((e,i)=>m.setMatrixAt(i,pose(e,0,this.matriz)));
       m.instanceMatrix.needsUpdate=true;

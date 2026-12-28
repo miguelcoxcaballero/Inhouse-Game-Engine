@@ -10,7 +10,7 @@ python herramientas/mobiliario/servir.py
 
 El visor usa la copia de three.js de `lib/`. El servidor local no requiere instalar paquetes. Escucha en 127.0.0.1, elige un puerto libre y se detiene con Ctrl+C. Con `--webgl` fuerza WebGL2. Con `--sin-abrir --puerto 8144` puedes abrir directamente [el catálogo](http://127.0.0.1:8144/herramientas/mobiliario/), [la terraza](http://127.0.0.1:8144/herramientas/mobiliario/#terraza) o [los peatones](http://127.0.0.1:8144/herramientas/mobiliario/?pausa#grupo).
 
-- En **Escenas** hay ocho composiciones de muestra con suelo propio. En **Piezas** puedes buscar las 45 familias y comparar sus tres niveles. La altura indicada es la de la malla de referencia, antes de animarla.
+- En **Escenas** hay nueve composiciones de muestra con suelo propio. En **Piezas** puedes buscar las 66 familias y comparar sus tres niveles. La altura indicada es la de la malla de referencia, antes de animarla.
 - Arrastra para girar, usa la rueda o dos dedos para acercarte y haz doble clic para restablecer el encuadre. Las flechas izquierda y derecha cambian de vista. La cámara guarda un PNG del área 3D.
 - La barra espaciadora pausa o reanuda el paso. Arrastra la barra de tiempo para examinar una pose. En las fichas de personas y en el grupo puedes alternar entre marcha y reposo. En esas dos vistas de estudio el cuerpo no se traslada. En la calle el avance sigue la tangente de cada recorrido.
 - El selector de luz cambia entre mediodía, tarde y anochecer. Los semáforos de muestra permanecen en rojo. Las farolas tienen una fuente de luz local y cristal emisivo por la noche.
@@ -21,7 +21,7 @@ El número de triángulos incluye las instancias del catálogo en el nivel elegi
 
 ## Integrar el mobiliario
 
-El catálogo de `recursos/modelos/calle/catalogo.json` describe cada familia y sus tres mallas. En una instancia se dibuja **solo una** de las tres. Las tres están en la escena del GLB para que el cargador pueda encontrarlas con `scene.getObjectByName(id + '_' + nivel)`. El origen está al nivel del suelo, las unidades son metros, +Y apunta hacia arriba y +Z al frente. El campo `metros` da ancho, alto y fondo del modelo de cerca. `limites` incluye el mínimo y el máximo de cada nivel. `choque` propone una caja centrada en planta y apoyada en el suelo, o vale `null` en los objetos que se pueden derribar. `lugar` indica la zona de colocación sugerida. La colocación y las colisiones quedan en manos del motor.
+El catálogo de `recursos/modelos/calle/catalogo.json` describe cada familia y sus tres mallas. En una instancia se dibuja **solo una** de las tres. Las tres están en la escena del GLB para que el cargador pueda encontrarlas con `scene.getObjectByName(id + '_' + nivel)`. El origen está al nivel del suelo o en la base de montaje para las piezas de fachada. Las unidades son metros, +Y apunta hacia arriba y +Z al frente. El campo `metros` da ancho, alto y fondo del modelo de cerca. `limites` incluye el mínimo y el máximo de cada nivel. `choque` propone una caja centrada en planta y apoyada en el suelo, o vale `null` cuando se omite la colisión, por ejemplo, en las piezas adosadas. `lugar` indica la zona de colocación sugerida. La colocación y las colisiones quedan en manos del motor.
 
 Cada malla tiene un único material opaco y geometría indexada. El color del vértice ya combina albedo lineal y oclusión ambiental calculada con 88 direcciones sobre la malla final. El atlas se comparte entre los archivos y usa `EXT_texture_webp`. Los tres mapas deben estar junto a los GLB. En three.js se puede reutilizar un único material de GLTFLoader, con `vertexColors` activado. Si se cargan los mapas a mano, poner `flipY = false` en los tres y usar sRGB solo para `color.webp`. `normal.webp` está en espacio tangente y la rugosidad se lee del canal G de `rugosidad.webp`. Cada GLB se sirve por HTTP desde su directorio para resolver las tres rutas relativas.
 
@@ -46,7 +46,17 @@ python generar.py
 python verificar.py
 ```
 
-Para regenerar una familia sin recalcular el atlas se puede ejecutar `python generar.py banco --sin-atlas`. El verificador independiente lee los GLB, los índices, las tangentes, los límites y los tamaños desde disco. Exige entre 1.500 y 6.000 triángulos cerca, entre 400 y 800 a media distancia y menos de 100 lejos. También comprueba el límite de 25.000.000 bytes para todos los recursos juntos.
+Para regenerar una familia sin recalcular el atlas se puede ejecutar `python generar.py banco --sin-atlas`. El verificador independiente lee los GLB, los índices, las tangentes, los límites y los tamaños desde disco. Para objetos del suelo y peatones exige entre 1.500 y 6.000 triángulos cerca, entre 400 y 800 a media distancia y menos de 100 lejos. Las piezas de fachada tienen límites propios. También comprueba el límite de 25.000.000 bytes para todos los recursos juntos.
+
+## Piezas de fachada
+
+La escena **Casas de barrio** del visor reúne las 21 familias nuevas. El bloque de viviendas que las sostiene sirve para ver cómo se montan. La rama solo aporta modelos, metadatos y herramientas. Corresponde al motor elegir las zonas y las distancias de colocación.
+
+- Filtra por `grupo === 'fachadas'` y `anclaje === 'muro'`. Hay armarios de pie con `lugar === 'fachada'` que conservan el origen en el suelo. Las piezas nuevas se alinean con el eje X de la pared. +Z apunta hacia la calle y la base de apoyo está a Y = 0. La cara más próxima al muro conserva 4 mm de separación en los tres niveles. La oclusión ambiental de estas piezas se calcula con el muro detrás.
+- Para barandillas usa `pasoX` de 0,50 m, con el origen en el canto interior de la baranda, sobre la losa. Para el mirador usa 1 m de paso horizontal y 2,70 m de paso vertical. La bajante tiene `pasoY` de 3 m. Las piezas del tejado se apoyan a la cota de cubierta y se orientan desde el borde trasero de su espacio de montaje.
+- Los dos estados de cada toldo son alternativas. Usa un solo color y un solo estado por hueco. Para la misma cota de caja al alternar usa la altura de la caja menos el alto del estado elegido. En las contraventanas el herraje está a la izquierda, visto desde la calle.
+- Cada pieza admite hasta 900, 200 y 30 triángulos según el nivel. Los vidrios son opacos y se sombrean con el atlas. Las piezas usan el mismo material que los otros objetos. El farol de pared lleva el centro de luz en su ficha.
+- Regenera solo estas piezas con `python generar.py fachadas --sin-atlas`. El comando `python verificar.py` comprueba además la orientación de las caras, los ejes de montaje, las dimensiones de los módulos y los límites por nivel.
 
 ## Procedencia
 
@@ -54,7 +64,7 @@ Geometría, mapas, desgaste, carteles y pictogramas originales, definidos en est
 
 ## Alumbrado y semáforo
 
-Las fichas de farola y semáforo incluyen una lista `luces`. Cada elemento especifica `centro` y `radio` en metros locales y un identificador de color. En el semáforo, el eje óptico de los discos es +Z y los centros ya incluyen el pequeño desplazamiento necesario para colocar una luz delante de la lente. La placa de contraste es negra con cerco blanco. La malla lleva las ópticas apagadas. Para iluminar una de ellas, coloca un disco con la matriz de la instancia multiplicada por la traslación de su centro. Se han probado los tres colores con este procedimiento. El simulador decide el estado.
+Las fichas de farola, farol y semáforo incluyen una lista `luces`. Cada elemento especifica `centro` y `radio` en metros locales y un identificador de color. En el semáforo, el eje óptico de los discos es +Z y los centros ya incluyen el pequeño desplazamiento necesario para colocar una luz delante de la lente. La placa de contraste es negra con cerco blanco. La malla lleva las ópticas apagadas. Para iluminar una de ellas, coloca un disco con la matriz de la instancia multiplicada por la traslación de su centro. Se han probado los tres colores con este procedimiento. El simulador decide el estado.
 
 El centro de la farola de báculo se refiere a la proyección vertical del poste. Su brazo se extiende hacia +Z. Los paños de la marquesina son abiertos, con perfiles opacos y bandas de seguridad para evitar materiales transparentes que haya que ordenar por cámara. Las rutas de bus, los impresos de prensa y las tarifas de aparcamiento son decorativos y ficticios.
 

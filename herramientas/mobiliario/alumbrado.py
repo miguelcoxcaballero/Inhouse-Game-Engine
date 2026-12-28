@@ -12,6 +12,7 @@ DISCOS = [
     for nombre, y in (('rojo', 3.009), ('ambar', 2.719), ('verde', 2.429))
 ]
 LUCES = dict(
+    farol=[dict(color='calido', centro=[0,.202,.365], radio=.107)],
     farola=[dict(color='blanco', centro=[0, 8.202, 1.872], radio=.135)],
     farola_clasica=[dict(color='calido', centro=[0, 3.519, 0], radio=.16)],
     semaforo=DISCOS,

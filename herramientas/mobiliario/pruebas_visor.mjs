@@ -68,3 +68,27 @@ test('Los recorridos mantienen un margen entre personas y con el mobiliario',()=
     }
   }
 });
+
+test('Casas de barrio enseña las 21 piezas adosadas sin exceder el límite de cada nivel',()=>{
+  const muestra=vistas.find(v=>v.id==='viviendas');
+  const ids=new Set(muestra.lista.map(e=>e.id));
+  const piezas=familias.filter(f=>f.grupo==='fachadas');
+  assert.equal(piezas.length,21);
+  for(const f of piezas){
+    assert.ok(ids.has(f.id),f.id);
+    assert.equal(f.lugar,'fachada');
+    assert.equal(f.anclaje,'muro');
+    assert.equal(f.choque,null);
+    assert.deepEqual(f.triangulos.map((n,j)=>n>0&&n<=[900,200,30][j]),[true,true,true]);
+    for(const [a,b] of f.limites){
+      assert.equal(a[1],0);
+      assert.equal(a[2],.004);
+      if(f.pasoX)assert.equal(b[0]-a[0],f.pasoX);
+      if(f.pasoY)assert.equal(b[1],f.pasoY);
+    }
+  }
+  for(const [x,paso] of [[-7.91,3],[2.72,3]]){
+    const tramos=muestra.lista.filter(e=>e.id==='bajante'&&e.x===x);
+    assert.deepEqual(tramos.map(e=>e.y),[0,paso,2*paso]);
+  }
+});

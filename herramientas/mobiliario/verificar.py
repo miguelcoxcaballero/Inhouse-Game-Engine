@@ -7,6 +7,7 @@ from PIL import Image
 
 BASE = Path(__file__).resolve().parents[2] / 'recursos' / 'modelos' / 'calle'
 NIVELES = [(1500, 6000), (400, 800), (1, 99)]
+PRESUPUESTO_MURO = (900, 200, 30)
 LUGARES = {'acera', 'bordillo', 'fachada', 'terraza', 'arcen', 'campo'}
 
 
@@ -120,11 +121,26 @@ def revisar(ficha, mapas):
         f = attr(prim['indices']).reshape(-1, 3)
         assert f.max() < len(p) and len(np.unique(f)) == len(p)
         assert len(f) == ficha['triangulos'][j]
-        lo, hi = NIVELES[j]
+        if ficha['grupo'] == 'fachadas':
+            assert ficha['anclaje']=='muro' and ficha['lugar']=='fachada' and ficha['choque'] is None
+            # 4 mm delante del plano de anclaje en cada distancia de dibujo.
+            assert abs(float(p[:,2].min()) - .004) < 1e-5, titulo
+            if 'pasoX' in ficha:
+                assert np.allclose([p[:,0].min(),p[:,0].max()],
+                                   [-ficha['pasoX']/2,ficha['pasoX']/2], atol=1e-5), titulo
+            if 'pasoY' in ficha:
+                assert abs(float(p[:,1].max()) - ficha['pasoY']) < 1e-5, titulo
+            assert abs(float(p[:,1].max()) - ficha['metros'][1]) < .10, titulo
+            lo,hi = 1,PRESUPUESTO_MURO[j]
+        else:
+            lo,hi = NIVELES[j]
         assert lo <= len(f) <= hi, (titulo, len(f))
         x, y, z = p[f].transpose(1, 0, 2)
         areas = np.linalg.norm(np.cross(y-x, z-x), axis=1)
         assert np.min(areas) > 1e-12, (titulo, areas.min())
+        if ficha['grupo']=='fachadas':
+            proyeccion = np.sum(np.cross(y-x,z-x)*n[f].mean(axis=1),axis=1)
+            assert np.all(proyeccion > 0), (titulo,'normal invertida')
 
 
 def comprobar():

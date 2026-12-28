@@ -12,7 +12,7 @@ RAIZ = CARPETA.parents[1]
 VISOR = 'herramientas/mobiliario/'
 CALLE = 'recursos/modelos/calle/'
 ARCHIVOS = ('index.html', 'visor.css', 'calle.svg', 'visor.js', 'escaparate.js',
-            'vistas.js', 'suelo.js', 'peatones.js', 'iconos.js')
+            'vistas.js', 'suelo.js', 'viviendas.js', 'peatones.js', 'iconos.js')
 LIBROS = ('three.core.js', 'three.nodes.js', 'three.webgpu.js', 'three.tsl.js',
           'addons/loaders/GLTFLoader.js', 'addons/utils/BufferGeometryUtils.js',
           'addons/utils/SkeletonUtils.js', 'LICENSE-three')

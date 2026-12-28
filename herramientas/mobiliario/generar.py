@@ -15,6 +15,7 @@ from tendido import poste, torre, CABLES
 from campo import muro, caseta, paca, coto
 from personas import PERSONAS, viandante
 from caminar import Ciclo
+from fachada import FACHADAS, PASO_X, PASO_Y
 
 # Identificador, título, constructor, zona de colocación y volumen de choque en m.
 ACERA = [
@@ -64,8 +65,8 @@ CARRETERA = [
 ]
 PEATONES = [(p.id, p.nombre, partial(viandante, p=p), 'acera', None) for p in PERSONAS]
 LOTES = {'acera': ACERA, 'ciudad': CIUDAD, 'terraza': TERRAZA, 'obras': OBRAS,
-         'carretera': CARRETERA, 'peatones': PEATONES}
-PASOS = {'bionda': 4, 'valla_cinegetica': 3, 'muro': 3}
+         'carretera': CARRETERA, 'peatones': PEATONES, 'fachadas': FACHADAS}
+PASOS = {'bionda': 4, 'valla_cinegetica': 3, 'muro': 3, **PASO_X}
 
 
 def guardar(datos):
@@ -89,7 +90,8 @@ def generar(elegidos, mapas=True):
                 familias.append(anterior[nombre])
                 continue
             andar = Ciclo(fn.keywords['p']) if lote == 'peatones' else None
-            info = exportar(nombre, fn, animar=andar)
+            adosado = lote == 'fachadas'
+            info = exportar(nombre, fn, animar=andar, pared=adosado)
             info.update(titulo=titulo, grupo=lote, lugar=lugar, choque=choque)
             if andar:
                 info['andar'] = andar.guardar(BASE)
@@ -97,6 +99,10 @@ def generar(elegidos, mapas=True):
                 info['luces'] = LUCES[nombre]
             if nombre in PASOS:
                 info['pasoX'] = PASOS[nombre]
+            if nombre in PASO_Y:
+                info['pasoY'] = PASO_Y[nombre]
+            if adosado:
+                info['anclaje'] = 'muro'
             if nombre in CABLES:
                 info['cables'] = CABLES[nombre]
             familias.append(info)

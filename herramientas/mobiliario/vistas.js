@@ -16,8 +16,42 @@ const mesa = (x,z,angulo) => [
 
 export const categorias = {
   acera:'Acera y recogida', ciudad:'Ciudad', terraza:'Terraza', obras:'Obras',
-  carretera:'Carretera y campo', peatones:'Peatones'
+  carretera:'Carretera y campo', peatones:'Peatones', fachadas:'Fachadas'
 };
+
+// La pared frontal está en z = -0,43. El punto de anclaje en cada ficha
+// se sitúa en ese plano o en el canto de la losa cuando forma una barandilla.
+function viviendas(){
+  const z=-.43;
+  const muro=(id,x,y)=>sitio(id,x,z,0,y);
+  const barras=(id,x,y)=>[
+    ...Array.from({length:8},(_,i)=>sitio(id,x+(i-3.5)*.5,z+.896,0,y)),
+    ...[-1,1].flatMap(s=>[0,1].map(i=>sitio(id,x+1.978*s,z+.20+i*.5,s*PI/2,y)))
+  ];
+  return {
+    id:'viviendas',titulo:'Casas de barrio',simbolo:'edificio',
+    ancho:17.2, fondo:7.2, modo:'acera', borde:2.05, angulo:-.31, altura:.15, alto:11.5,
+    lista:[
+      muro('portal',-6.46,0),muro('garaje',-.79,0),muro('portal',1.73,0),muro('portal',5.38,0),
+      muro('contadores',-5.01,.85),muro('farol',-5.07,2.14),muro('farol',4.04,2.18),
+      muro('clima',-3.50,2.24),muro('clima_grande',7.05,2.08),
+      ...[-7.91,2.72].flatMap(x=>[0,3,6].map(y=>muro('bajante',x,y))),
+      ...barras('forja_ondas',-5.34,3.2), ...barras('forja_aros',-5.34,6.2),
+      ...barras('antepecho',.06,3.2),
+      muro('toldo_verde',-6.66,4.933),muro('toldo_verde_recogido',-4.02,5.483),
+      muro('toldo_rayas',-4.02,7.951),muro('toldo_rayas_recogido',-6.66,8.503),
+      ...[4.36,5.36,6.36].flatMap(x=>[3.29,5.99].map(y=>muro('galeria',x,y))),
+      muro('persiana',-1.20,7.054),muro('tendedero',-1.20,6.245),
+      muro('mallorquina',.342,7.053),muro('mallorquina',2.141,7.053),
+      muro('parabolica',3.31,7.70),sitio('antena',.66,-1.34,0,9.20),
+      sitio('chimenea',-5.99,-1.62,0,9.12),sitio('chimenea',6.83,-2.14,0,9.077),
+      sitio('banco',-3.66,.125),sitio('papelera',-2.49,1.52),
+      ...[-7.67,-4.40,2.91,5.82,7.48].map(x=>sitio('bolardo',x,1.896)),
+      persona(3,-5.75,.802,1.13),persona(8,1.912,.474,-2.91),
+      persona(2,4.88,1.367,-1.59)
+    ]
+  };
+}
 
 export const vistas = [
   {
@@ -114,7 +148,8 @@ export const vistas = [
       ...persona(i+1,(i-4.5)*.87,(i%3)*.33-.31,.28*Math.sin(i*1.73)-.14),
       fase:(i*.33)%1, velocidad:[1.34,1.19,0,1.25,1.05,1.31,0,1.2,1.4,1.03][i]
     }))
-  }
+  },
+  viviendas()
 ];
 
 export function individual(ficha){
