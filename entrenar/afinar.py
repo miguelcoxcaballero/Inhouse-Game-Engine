@@ -41,10 +41,23 @@ class Fuentes:
                 b, y, fin = z["jpg"], z["y"], np.cumsum(z["largo"])
                 self.sint += [(b[a:c], y[i], 1.0) for i, (a, c) in enumerate(zip(np.r_[0, fin[:-1]], fin))]
         r = DATOS / "kv" / f"auto-{self.ronda}.npz"
-        if self.ronda and not self.real:
+        if self.ronda and r.is_file() and not self.real:
             z = np.load(r)
             fin = np.cumsum(z["largo"])
             self.real = [(z["jpg"][a:c], z["y"][i], float(z["peso"][i])) for i, (a, c) in enumerate(zip(np.r_[0, fin[:-1]], fin))]
+
+        # El vídeo propio del usuario, si algún día aparece datos/video.mp4 (ver video_local.py).
+        v = DATOS / "video-entreno" / f"ronda-{max(1, min(self.ronda, 2))}.json"
+        if self.ronda and v.is_file() and not getattr(self, "con_video", False):
+            from video import es_reserva
+
+            q = leer(v)
+            for m in q["muestras"]:
+                if es_reserva(m["fotograma"], q["total"], q["fps"]):
+                    raise ValueError("Fotograma reservado dentro del entrenamiento")
+                im = imagen(DATOS / "video-entreno" / f"{m['fotograma']:08}.jpg", True)
+                self.real.append((cv2.imencode(".jpg", im, [1, 95])[1], np.array(m["etiquetas"], np.float32), float(m["peso"])))
+            self.con_video = True
 
     def lote(self, n, paso, frac_real):
         r = np.random.default_rng([31, self.ronda, paso])
@@ -89,7 +102,7 @@ def main(a):
     for k in range(ini, a.pasos):
         lr = a.lr * min(1, (k + 1) / 60) * (0.03 + 0.97 * 0.5 * (1 + np.cos(np.pi * k / a.pasos)))
         for g in opt.param_groups:
-            g["lr"] = lr
+            g["lr"] = float(lr)  # Un escalar de NumPy impediría reabrir el punto de control.
         x, y, w = F.lote(a.lote, k, a.real)
         opt.zero_grad(set_to_none=True)
         e = perdida(red, x, y, w)

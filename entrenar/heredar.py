@@ -7,6 +7,10 @@ from modelo import Red
 
 
 def desde_onnx(ruta, imagenes=None):
+    if str(ruta).endswith(".pt"):
+        red = Red()
+        red.load_state_dict(torch.load(ruta, map_location="cpu", weights_only=True)["red"])
+        return red
     import onnx
     from onnx import numpy_helper as nh
 
