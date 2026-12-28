@@ -17,6 +17,10 @@ Funciona sin instalar ni descargar Android. La posición proviene del coche del 
 
 **Red y rendimiento.** El Android de GitHub Pages funciona sin conexión de red. El sitio estático no proporciona un transporte de red para aplicaciones Android. No están disponibles el mapa de Waze en línea, las búsquedas ni el guiado en vivo. El programa no emplea servidores públicos de terceros para transportar tráfico de Waze. El indicador GPS cuenta escrituras en el receptor virtual. La imagen actual de Android limita la entrega a las aplicaciones a una posición por segundo. El contador de pantalla mide presentaciones del compositor de Android, que puede permanecer a cero con la imagen quieta. No hay garantía de 30 FPS.
 
+### Para quien prueba la rama de desarrollo por separado
+
+El botón único y las descargas automáticas están en la integración del juego. En una copia de `puente-waze` que muestre **Elegir archivos**, el selector manual requiere también Android la primera vez. Si tienes `Android16.android` (827 MiB), elígelo tal cual. También se aceptan los dos archivos originales juntos, la [imagen de Android 16](https://android-wasm.dev/image/android-bl-30fe613b.ext4) (4 GiB) y el [núcleo de Android](https://android-wasm.dev/assets/unkernel-LNvgrJy9.wasm) (16 MB). Los enlaces son descargas manuales del proyecto Android on WebAssembly. Guárdalos como datos sin ejecutarlos. Deja unos 3 GB de espacio adicional en el navegador. Elige Android y Waze juntos o por separado y pulsa **Abrir Waze**. En este selector, el botón de las siguientes visitas se llama **Continuar**.
+
 ## Cómo funciona la versión pública
 
 - `publico.mjs` exporta `disponible()` y `Publico`. El juego le pasa un contenedor, una función que devuelve la posición de su coche y una función para cambiar el estado visible. El iframe del teléfono y sus workers están aislados mediante `Document-Isolation-Policy`. El service worker controla exclusivamente `puente/directo/`. No se registra en la raíz y no recarga el simulador.

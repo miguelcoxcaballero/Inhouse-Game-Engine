@@ -2,14 +2,14 @@
 
 Abre el [simulador con el móvil visible](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/?movil=1) en Chrome o Edge de escritorio actualizado. La tecla **M** muestra u oculta el móvil. Todo se maneja dentro de esa página y el modo web no necesita comandos ni una instalación en Windows.
 
-- **Waze** ejecuta la aplicación Android original ARM64 del usuario. La primera vez, pulsa **Elegir archivos**, selecciona tu APK, APKM o XAPK junto con la base de Android y pulsa **Abrir Waze**. Puedes elegirlos por separado. [Qué archivos elegir y cómo se conservan](directo/README.md).
+- **Waze** ejecuta la aplicación Android original ARM64. La primera vez pulsa **Cargar Waze** y elige solo tu APK, APKM o XAPK completo. El archivo se lee en tu navegador. La página descarga Android automáticamente, lo verifica e instala Waze dentro del móvil. Reserva unos 3 GB de almacenamiento. [Cómo se conserva el móvil](directo/README.md).
 - **GPS del coche** muestra el trazado que ya tiene cargado el simulador, la posición, el rumbo, la altura y la velocidad. Se puede usar mientras arranca Android o sin preparar ningún archivo. Este instrumento es independiente de Waze.
 
 **Límite de GitHub Pages.** El Android de la web pública no tiene salida a internet. Puede abrir la aplicación y mostrar sus pantallas, pero no puede descargar los mapas, buscar destinos ni calcular rutas en línea de Waze. [Pruebas realizadas y límites](PRUEBAS.md).
 
-Abre la misma dirección en el mismo perfil para usar **Continuar** las siguientes veces. Cuando termines, pulsa **Apagar** en el teléfono para sincronizar los datos.
+Cuando termines, pulsa **Apagar** en el teléfono y espera a que diga **Guardado**. Al volver con el mismo perfil y los datos del sitio intactos, pulsa **Abrir Waze**. Android debe arrancar de nuevo, pero se conserva la instalación.
 
-Estas instrucciones de la web corresponden a `76660c1` y `8aa191b`. El modo local que se explica a continuación es opcional.
+Estas indicaciones corresponden al móvil integrado en GitHub Pages desde `1931056`, con las mejoras de descarga de `c5add13`. Si tenías el juego abierto en una versión anterior, recarga la página con **Ctrl + F5** sin borrar los datos del sitio. El modo local que se explica a continuación es opcional.
 
 ## Opción local en Windows 11
 
