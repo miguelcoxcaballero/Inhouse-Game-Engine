@@ -20,6 +20,7 @@ Rama independiente: no comparte historial con `main`, donde está el motor Forja
 | `?gl` | Fuerza WebGL2 en lugar de WebGPU |
 | `?mapa=es&lat=40.4968&lon=-3.6460` | España real, empezando en esas coordenadas |
 | `?carril=1` | Sale en el carril izquierdo |
+| `?medir` | Recorrido automático que mide FPS y qué parte del dibujo cuesta más |
 
 Tramos: autovía hasta 0,40; convencional hasta 0,50; avenida hasta 0,60; calle hasta 0,70; puerto de montaña hasta el final.
 
@@ -50,6 +51,7 @@ La vegetación sale del uso del suelo. El árbol de calle se elige por región (
 | G | Cambio automático o manual |
 | Z, X en manual | Bajar y subir de marcha (R, punto muerto, 1 a 5) |
 | L, N | Limpiaparabrisas (parado, lento, rápido), antiniebla |
+| O | Cambiar la hora del día |
 | K, P, Tab | Calidad, comparar percepción y realidad, ocultar la pantalla lateral |
 | M | Mostrar u ocultar el móvil |
 | J | Elegir dónde conducir: una ciudad, unas coordenadas o el circuito |
@@ -105,6 +107,8 @@ Copia el archivo a `modelos/coche.glb` y escribe `["coche.glb"]` en `modelos/lis
 | `node pruebas/mapa.mjs` | Mapa de España: nudos, gálibos, pendientes y recorridos en cinco zonas reales. Hoy da fallos conocidos en nudos muy enredados |
 | `node pruebas/mandos.mjs` | Agujas, palanca en H, pedales, volante, intermitente, testigos, espejos y cambio manual |
 | `node pruebas/trafico-mapa.mjs` | Tráfico del mapa: solapes, salidas de calzada, atascos y coste |
+| `node pruebas/biondas.mjs` | Quitamiedos: onda hacia la calzada y postes detrás, en el circuito y en diez zonas |
+| `node pruebas/suelo-mapa.cjs 40.4838,-3.6773` | La altura que pisa el coche coincide con la calzada, en un navegador |
 | `node pruebas/lugares-mapa.cjs` | Los 57 lugares del selector cargan calzada |
 | `node pruebas/movil.cjs` | Móvil contra un puente falso: GPS, toques, teclas, imágenes y reconexión |
 | `node pruebas/rapida.mjs 7 .02 90 v=100 camb=20` | Decisiones del piloto con percepción sintética |
@@ -126,7 +130,16 @@ Medido el 28-12-2026 en un ordenador sin tarjeta gráfica, calidad baja, con cá
 | Montaña | 7 | 0,11 m | 0,36 m | 0 | 0 |
 | Montaña | 21 | 0,24 m | 0,89 m | 0 | 0 |
 
-Los FPS en una tarjeta gráfica real están sin medir.
+En el mapa real de España (`pruebas/bucle-mapa.cjs`, unos 8 s simulados por sitio):
+
+| Sitio | Velocidad | Error medio | Error máximo | Salidas |
+|---|---|---|---|---|
+| A-7, Valencia | 88 km/h | 0,013 m | 0,03 m | 0 |
+| Autovía en Lerma | 100 km/h | 0,009 m | 0,03 m | 0 |
+
+Fallo conocido: a más de 60 m, la distancia al coche de delante puede salir mucho menor que la real y provocar una frenada innecesaria.
+
+Los FPS en una tarjeta gráfica real están sin medir. Para medirlos, abre la página con `?medir` y copia la tabla que sale al final.
 
 ## Licencias
 
