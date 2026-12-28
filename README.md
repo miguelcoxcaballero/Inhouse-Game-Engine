@@ -28,7 +28,7 @@ Tramos: autovía hasta 0,40; convencional hasta 0,50; avenida hasta 0,60; calle 
 
 Se abre con **J** o con el botón «Conducir por España»: hay 57 lugares en la lista y también acepta coordenadas. Las calles, los edificios y la altitud se descargan por zonas alrededor del coche. Hay tráfico (`src/mapa/trafico.js`). El piloto se activa donde ve las dos líneas del carril: autovías, nacionales y calles con marcas. En calles sin líneas se niega, y si las líneas se acaban en marcha avisa («Toma el control»). No elige ruta en los cruces ni entiende los semáforos.
 
-El trazado, los sentidos, los puentes y los túneles vienen de OpenStreetMap. El número de carriles, las anchuras, las marcas y las pendientes máximas son estimaciones por tipo de vía (`CLASES` en `src/mapa/grafo.js`), porque las teselas no los traen. Las alturas de puentes y túneles se calculan: OpenStreetMap solo dice qué vía pasa por encima.
+El trazado, los sentidos, los puentes y los túneles vienen de OpenStreetMap. El número de carriles es el de OpenStreetMap donde está anotado (`recursos/carriles/`, 630.618 vías); en el resto, y siempre en las anchuras, las marcas y las pendientes máximas, es una estimación por tipo de vía (`CLASES` en `src/mapa/grafo.js`), porque las teselas no los traen. Las alturas de puentes y túneles se calculan: OpenStreetMap solo dice qué vía pasa por encima.
 
 Los carteles usan la referencia de la vía, el número de salida y las poblaciones que hay en las teselas. El destino es la población que se encuentra siguiendo la vía y la distancia se mide sobre su traza. Los límites son los genéricos de cada tipo de vía, no los reales de cada tramo. Un ramal sin número en OpenStreetMap no lleva cartel de salida.
 
@@ -96,6 +96,8 @@ Solo recibe la imagen delantera, la trasera (640×360) y un GPS a 10 Hz con ruid
 - **Control:** IDM y MOBIL para distancia y huecos, persecución pura para la dirección. Portados de `driver.rs` de Forja.
 
 Es una simulación: no sirve para conducir un coche de verdad.
+
+La cámara 360 (tecla 3, `src/camara360/`) usa lo mismo que el piloto: las dos imágenes y el GPS con ruido. Proyecta el suelo visto por cada cámara en un mapa que se mueve con el coche, y corrige el movimiento comparando imágenes seguidas. Lo que no ha visto ninguna cámara sale rayado. Lo que tiene altura, como un coche aparcado, sale estirado. Prueba: `node pruebas/camara360.mjs grabacion`.
 
 ## Poner un modelo propio del coche
 
