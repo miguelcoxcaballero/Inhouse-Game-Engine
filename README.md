@@ -25,7 +25,7 @@ Tramos: autovía hasta 0,40; convencional hasta 0,50; avenida hasta 0,60; calle 
 
 ### Mapa real de España
 
-Se abre con **J** o con el botón «Conducir por España»: hay 57 lugares en la lista y también acepta coordenadas. Las calles, los edificios y la altitud se descargan por zonas alrededor del coche. De momento solo se conduce a mano: no hay piloto, tráfico ni semáforos.
+Se abre con **J** o con el botón «Conducir por España»: hay 57 lugares en la lista y también acepta coordenadas. Las calles, los edificios y la altitud se descargan por zonas alrededor del coche. Hay tráfico (`src/mapa/trafico.js`), pero de momento solo se conduce a mano: no hay piloto ni semáforos.
 
 El trazado, los sentidos, los puentes y los túneles vienen de OpenStreetMap. El número de carriles, las anchuras, las marcas y las pendientes máximas son estimaciones por tipo de vía (`CLASES` en `src/mapa/grafo.js`), porque las teselas no los traen. Las alturas de puentes y túneles se calculan: OpenStreetMap solo dice qué vía pasa por encima.
 
@@ -102,6 +102,8 @@ Copia el archivo a `modelos/coche.glb` y escribe `["coche.glb"]` en `modelos/lis
 | `node pruebas/fisica.mjs` | 0-100, velocidad máxima, frenada y agarre |
 | `node pruebas/mapa.mjs` | Mapa de España: nudos, gálibos, pendientes y recorridos en cinco zonas reales. Hoy da fallos conocidos en nudos muy enredados |
 | `node pruebas/mandos.mjs` | Agujas, palanca en H, pedales, volante, intermitente, testigos, espejos y cambio manual |
+| `node pruebas/trafico-mapa.mjs` | Tráfico del mapa: solapes, salidas de calzada, atascos y coste |
+| `node pruebas/lugares-mapa.cjs` | Los 57 lugares del selector cargan calzada |
 | `node pruebas/movil.cjs` | Móvil contra un puente falso: GPS, toques, teclas, imágenes y reconexión |
 | `node pruebas/rapida.mjs 7 .02 90 v=100 camb=20` | Decisiones del piloto con percepción sintética |
 | `node pruebas/bucle.cjs 7 .50 .54 v=50` | Bucle cerrado completo, con las imágenes de verdad. `graba=ruta` guarda lo que recibe el piloto para repetirlo |
@@ -114,6 +116,9 @@ Medido el 28-12-2026 en un ordenador sin tarjeta gráfica, calidad baja, con cá
 | Autovía (WebGPU) | 5 | 0,06 m | 0,17 m | 0 | 0 |
 | Convencional | 33 | 0,04 m | 0,15 m | 0 | 0 |
 | Calle | 33 | 0,01 m | 0,02 m | 0 | 0 |
+| Carril izquierdo que se acaba | 21 | 0,17 m | 0,34 m | 0 | 0 |
+| Carril izquierdo que se acaba | 7 | 0,28 m | 0,71 m | 0 | 0 |
+| De avenida a calle | 33 | 0,13 m | 0,31 m | 0 | 0 |
 | Montaña | 7 | 0,11 m | 0,36 m | 0 | 0 |
 | Montaña | 21 | 0,24 m | 0,89 m | 0 | 0 |
 
