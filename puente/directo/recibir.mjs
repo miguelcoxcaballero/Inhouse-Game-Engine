@@ -105,27 +105,27 @@ export const grupos = i => {
 };
 const espera = ms => new Promise(ok => setTimeout(ok,ms));
 
+const CORTE = 'Se ha cortado la descarga de Android. Pulsa otra vez y sigue por donde iba.';
+const DANO = 'La descarga de Android llegó dañada. Pulsa otra vez.';
+
+// un intento; si falla, descuenta lo que había sumado
 async function pedir(nombre, llega) {
-  for (let intento = 0; ; intento++) {
-    let sumado = 0;
-    const corte = new AbortController();
-    let reloj;
-    const vivo = () => { clearTimeout(reloj); reloj = setTimeout(() => corte.abort(),30000); };
-    try {
-      vivo();
-      const r = await fetch(origen + nombre, {credentials:'omit', referrerPolicy:'no-referrer', redirect:'error', signal:corte.signal});
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const cuenta = new TransformStream({transform(b,c) { vivo(); sumado += b.byteLength; llega(b.byteLength); c.enqueue(b); }});
-      return await new Response(r.body.pipeThrough(cuenta).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-    } catch {
-      llega(-sumado);
-      if (intento === 4) throw new Error('Se ha cortado la descarga de Android. Pulsa otra vez y sigue por donde iba.');
-      await espera(1000 * 2 ** intento);
-    } finally { clearTimeout(reloj); }
-  }
+  let sumado = 0, reloj;
+  const corte = new AbortController();
+  const vivo = () => { clearTimeout(reloj); reloj = setTimeout(() => corte.abort(),30000); };
+  try {
+    vivo();
+    const r = await fetch(origen + nombre, {credentials:'omit', referrerPolicy:'no-referrer', redirect:'error', signal:corte.signal});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const cuenta = new TransformStream({transform(b,c) { vivo(); sumado += b.byteLength; llega(b.byteLength); c.enqueue(b); }});
+    return await new Response(r.body.pipeThrough(cuenta).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  } catch (e) { llega(-sumado); throw e; }
+  finally { clearTimeout(reloj); }
 }
 
-export async function bajarAndroid(i, progreso) {
+// GitHub contesta 503 a ratos en un trozo suelto: ese se aparta, siguen los demás y se vuelve a él más tarde.
+// Solo se rinde si en `limite` ms no ha entrado ningún trozo.
+export async function bajarAndroid(i, progreso, {pausas = [2000,5000,15000,30000], limite = 150000} = {}) {
   const cache = await abrir(i);
   const hay = new Set((await cache.keys()).map(x => x.url));
   const g = grupos(i), tam = i.grupos;
@@ -135,25 +135,38 @@ export async function bajarAndroid(i, progreso) {
     throw new Error('No hay espacio en este navegador. Libera unos 3 GB y pulsa otra vez.');
   }
   const total = tam.reduce((a,b) => a + b,0);
-  let hecho = total - faltan.reduce((a,n) => a + tam[n],0), siguiente = 0, error;
+  let hecho = total - faltan.reduce((a,n) => a + tam[n],0), error, ultimo = Date.now();
   const llega = b => { hecho += b; progreso(Math.min(hecho,total),total); };
   progreso(hecho,total);
-  if (!hay.has(llave(i.nucleo[1]))) {
-    const b = await pedir('nucleo.gz',() => {});
-    if (!await verificarBytes(b,i.nucleo[1])) throw new Error('La descarga de Android llegó dañada. Pulsa otra vez.');
-    await cache.put(llave(i.nucleo[1]),new Response(b));
+  const cola = faltan.map(n => ({nombre:String(n).padStart(3,'0') + '.gz', hashes:g[n], cuenta:llega, fallos:0, desde:0}));
+  if (!hay.has(llave(i.nucleo[1]))) cola.unshift({nombre:'nucleo.gz', hashes:null, cuenta:() => {}, fallos:0, desde:0});
+  let quedan = cola.length;
+  async function guardar(p, b) {
+    if (!p.hashes) {
+      if (!await verificarBytes(b,i.nucleo[1])) throw new Error(DANO);
+      return cache.put(llave(i.nucleo[1]),new Response(b));
+    }
+    for (const [k,h] of p.hashes.entries()) {
+      const trozo = b.slice(k*i.paso,(k+1)*i.paso);
+      if (trozo.byteLength !== i.paso || !await verificarBytes(trozo,h)) throw new Error(DANO);
+      await cache.put(llave(h),new Response(trozo));
+    }
   }
   async function hilo() {
-    while (siguiente < faltan.length && !error) {
-      const n = faltan[siguiente++];
-      try {
-        const b = await pedir(String(n).padStart(3,'0') + '.gz',llega);
-        for (const [k,h] of g[n].entries()) {
-          const trozo = b.slice(k*i.paso,(k+1)*i.paso);
-          if (trozo.byteLength !== i.paso || !await verificarBytes(trozo,h)) throw new Error('La descarga de Android llegó dañada. Pulsa otra vez.');
-          await cache.put(llave(h),new Response(trozo));
-        }
-      } catch (e) { error ??= e; }
+    while (quedan && !error) {
+      const t = Date.now(), k = cola.findIndex(p => p.desde <= t);
+      if (k < 0) {
+        if (t - ultimo > limite) { error ??= new Error(CORTE); break; }
+        await espera(Math.min(250,limite)); continue;
+      }
+      const p = cola.splice(k,1)[0];
+      let b;
+      try { b = await pedir(p.nombre,p.cuenta); }
+      catch {
+        if (navigator.onLine === false || Date.now() - ultimo > limite) { error ??= new Error(CORTE); break; }
+        p.desde = Date.now() + pausas[Math.min(p.fallos++,pausas.length - 1)]; cola.push(p); continue;
+      }
+      try { await guardar(p,b); ultimo = Date.now(); quedan--; } catch (e) { error ??= e; }
     }
   }
   await Promise.all([hilo(),hilo(),hilo(),hilo()]);
