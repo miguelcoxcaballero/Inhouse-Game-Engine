@@ -1,4 +1,5 @@
 Texturas, hojas y cielo: Poly Haven (https://polyhaven.com), licencia CC0. Recortadas, reescaladas y combinadas para este proyecto.
+Hojas de plátano y tilo: ambientCG LeafSet027 y LeafSet004 (https://ambientcg.com), CC0, recoloreadas y montadas en ramas por `herramientas/materia/hojas.py`. Corteza de plátano y gravilla: Poly Haven bark_platanus y gravel_floor_02, CC0. Acera de baldosa hidráulica y mapa de desgaste (grietas, manchas, hojarasca): generados por `herramientas/materia/capas.py`.
 Cielo: kloofendal_48d_partly_cloudy_puresky. Follaje: pine_tree_01, island_tree_01, shrub_02, shrub_03, shrub_04.
 
 Detector de vehículos: YOLOX-nano (Megvii, https://github.com/Megvii-BaseDetection/YOLOX), licencia Apache 2.0, pesos COCO originales; solo se ha cambiado el tamaño de entrada a 512×288.
