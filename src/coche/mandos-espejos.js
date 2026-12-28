@@ -35,7 +35,7 @@ export class Espejos {
   // después de dibujar la imagen principal, para aprovechar sus sombras
   paso(dentro, camara) {
     for (const e of this.L) e.malla.visible = dentro && !!e.lista; if (!dentro || !this.L.length) { if (!dentro) for (const e of this.L) e.lista = false; return; }
-    const e = this.L[this.i = (this.i + 1) % this.L.length], t = performance.now(), R = this.R, a = R.getRenderTarget(), M = this.yo.grupo.matrix, esf = this.cielo.esf, n0 = R.info.render.drawCalls; const ojo = _c.copy(camara.position).applyMatrix4(_m.copy(M).invert()).clone(); if (ojo.distanceTo(OJO) > .5) ojo.copy(OJO);
-    for (const q of this.L) q.malla.visible = false; this.cielo.congelar(true); esf.scale.setScalar(1000); esf.updateMatrixWorld(); e.dibujar(R, this.escena, M, ojo); R.setRenderTarget(a); esf.scale.setScalar(CIELO); esf.updateMatrixWorld(); this.cielo.congelar(false); e.lista = true; for (const q of this.L) q.malla.visible = !!q.lista; this.ms = this.ms * .9 + (performance.now() - t) * .1; this.dib = R.info.render.drawCalls - n0; this.tri = R.info.render.triangles;
+    const e = this.L[this.i = (this.i + 1) % this.L.length], t = performance.now(), R = this.R, a = R.getRenderTarget(), M = this.yo.grupo.matrix, esf = this.cielo.esf, n0 = R.info.render.drawCalls, t0 = R.info.render.triangles; const ojo = _c.copy(camara.position).applyMatrix4(_m.copy(M).invert()).clone(); if (ojo.distanceTo(OJO) > .5) ojo.copy(OJO);
+    for (const q of this.L) q.malla.visible = false; this.cielo.congelar(true); esf.scale.setScalar(1000); esf.updateMatrixWorld(); e.dibujar(R, this.escena, M, ojo); R.setRenderTarget(a); esf.scale.setScalar(CIELO); esf.updateMatrixWorld(); this.cielo.congelar(false); e.lista = true; for (const q of this.L) q.malla.visible = !!q.lista; this.ms = this.ms * .9 + (performance.now() - t) * .1; this.dib = R.info.render.drawCalls - n0; this.tri = R.info.render.triangles - t0;
   }
 }

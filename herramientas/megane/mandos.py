@@ -97,7 +97,7 @@ if __name__ == '__main__':
     ap('fijo_col', f_col, [-.085, -.150, -.31], [.182, .055, -.030], .0025, 4200, liso('#17191b', .60, 0, 1), lambda p: np.minimum(f_col(p), f_vol(p)), largo=.12)
     def f_bomb(p):
         l = (p - K) @ kd; q = p - K - l[:, None] * kd; r = np.linalg.norm(q, axis=1); d = smax(r - .0140, np.abs(l + .010) - .0085, .0015); d = np.maximum(d, -(np.maximum(np.abs(r - .0088) - .0006, -.0025 - l))); return smax(d, -np.maximum(np.maximum(np.abs(q[:, 0]) - .0012, np.abs(q[:, 1]) - .0045), -.006 - l), .0005)
-    ap('fijo_col', f_bomb, K - .024, K + .022, .0007, 1500, liso('#b9bcbe', .30, .9), largo=.012)
+    ap('fijo_col', f_bomb, K - .024, K + .022, .0007, 1500, liso('#77797b', .38, .9), largo=.012)
     def f_brazo(p):
         x, y, z = p.T; zc = .150 * np.clip(x, 0, 1) * paso(0, .04, x); w = .0092 - .0022 * paso(.0, .05, x) + .0020 * paso(.06, .098, x); d = np.hypot(y / 1.0, (z - zc) * 1.28) - w * 1.14; return smax(d, np.maximum(x - .0995, -x - .002), .003)
     def f_cabeza(p): # cabeza estriada con tapa y canto
