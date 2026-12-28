@@ -49,7 +49,7 @@ panel('plastico', hue('molD', -.0004), { f: conM, lazo: LM }); panel('plastico',
 for (const pol of pc.difference([hue('cowl', -.001)], [hue('PB', .001)])) panel('lama', pol, { lazo: LM, off: .004 });
 panel('lama', hue('tri', 0), { lazo: LM, off: -.0015 });
 // ---------- burletes, lunas y cenefas
-const BUR = [[-.0014, -.006], [-.0008, -.0013], [.0014, .0003], [.0060, .0004], [.0098, -.0026], [.0112, -.0105]], BUP = [[-.0012, -.006], [-.0006, -.0008], [.0030, .0002], [.0085, -.0006], [.0110, -.009]];
+const BUR = [[-.0014, -.006], [-.0008, -.0013], [.0014, .0003], [.0060, .0004], [.0098, -.0026], [.0112, -.0105], [.0100, -.0125], [-.0014, -.0130]], BUP = [[-.0012, -.006], [-.0006, -.0008], [.0030, .0002], [.0085, -.0006], [.0110, -.009], [.0098, -.0115], [-.0012, -.0125]];
 for (const n of ['VD', 'VT']) barrido('goma', orientar(h[n]), BUR, { cerr: true, inv: true }); for (const n of ['PB', 'LT']) barrido('goma', abr(h[n]), BUP, { inv: true, tapa: false });
 const LIS = [[0, 0, 0]]; for (const n of ['VD', 'VT']) panel('cristal', hue(n, -.0085), { lazo: LIS, off: .0068, h0: .06 }); for (const n of ['PB', 'LT']) { panel('cristal', hue(n, -.0085), { lazo: LIS, off: .0062, h0: .06 }); barrido('cenefa', abr(h[n]), (n === 'PB' ? [.0095, .025, .042, .058] : [.0095, .022, .036, .046]).map(b => [b, -.0060]), { inv: true, tapa: false, paso: .02 }); }
 { const q = []; for (let i = 0; i <= 12; i++) q.push([lerp(-.8625, -.889, i / 12), lerp(.966, 1.250, i / 12)]); barrido('goma', dis('lat', q), [[-.0125, -.0075], [-.0115, -.0030], [-.0085, -.0012], [0, -.0008], [.0085, -.0012], [.0115, -.0030], [.0125, -.0075]], {}); }
