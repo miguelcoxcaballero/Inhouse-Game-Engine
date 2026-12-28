@@ -41,6 +41,9 @@ def banda(s, c, ancho, borde):
     return np.clip((ancho / 2 - np.abs(s - c)) / borde + 0.5, 0, 1)
 
 
+DURAS = 14_000  # Primera semilla de las tandas difíciles (tanda 16 en genera_sint.py).
+
+
 def via(r):
     """Límites pintados de izquierda a derecha: (posición, tipo 0 continua 1 discontinua 2 doble 3 sin pintura)."""
     clase = r.choice(["autovia", "nacional", "secundaria", "calle"], p=[0.36, 0.3, 0.17, 0.17])
@@ -70,13 +73,20 @@ def via(r):
 def generar(semilla):
     r = np.random.default_rng(semilla)
     clase, ancho, lin, arcen, vista = via(r)
+    dura = semilla >= DURAS  # Tandas con más giro, más curva y calzadas estrechas sin línea central.
+    if dura and r.random() < 0.22:
+        clase, ancho, b = "secundaria", r.uniform(4.6, 6.2), int(r.choice([0, 1, 3], p=[0.35, 0.5, 0.15]))
+        lin, arcen = [(-ancho / 2, b), (ancho / 2, b)], (r.uniform(0.05, 0.6),) * 2
+        vista = [None, lin[0], lin[1], None]
     f = r.uniform(380, 620)
     alt = r.uniform(1.05, 1.75)
     hz = 180 + r.normal(0, 11)
     gi = r.normal(0, 0.012)
     x0 = float(np.clip(r.normal(0, 0.38), -1.0, 1.0))
     yaw = r.normal(0, 0.018)
-    curva = r.normal(0, 0.0022 if clase == "autovia" else 0.006) * (r.random() < 0.72)
+    if dura:
+        x0, yaw = float(np.clip(x0 * 1.5, -1.3, 1.3)), yaw * 2.2
+    curva = (1.8 if dura else 1) * r.normal(0, 0.0022 if clase == "autovia" else 0.006) * (r.random() < 0.72)
     deriva = r.normal(0, 0.00001)
     comba = r.normal(0, 0.00035) * (r.random() < 0.6)
     px = 320 + r.normal(0, 14)
@@ -300,7 +310,7 @@ if __name__ == "__main__":
     t = time.time()
     celdas = []
     for i in range(int(sys.argv[2]) if len(sys.argv) > 2 else 24):
-        im, y = generar(1000 + i)
+        im, y = generar(int(sys.argv[3]) + i if len(sys.argv) > 3 else 1000 + i)
         g = cv2.resize(im, (640, 360))
         if i % 2:
             g = dibujar(g, y)

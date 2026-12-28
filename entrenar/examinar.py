@@ -4,6 +4,7 @@ python examinar.py informe.json nombre=modelo.onnx ... [--hoja destino.jpg nombr
 Al detector actual se le da la altura de cámara de cada viaje, deducida de las
 propias etiquetas con carriles de 3,5 m (3,2 en calle). Es una ayuda que la red no recibe.
 """
+import os
 import sys
 import numpy as np
 from autoetiquetas import ajustar_linea, centros
@@ -17,7 +18,7 @@ BIEN = 0.30  # metros de error lateral mediano para dar una línea por encontrad
 
 
 def examen():
-    hz, ex = leer(DATOS / "kv/horizontes.json"), leer(DATOS / "kv/examen.json")
+    hz, ex = leer(DATOS / "kv/horizontes.json"), leer(DATOS / f"kv/examen{os.environ.get('EXAMEN', '')}.json")
     alt = {}
     for q, e in ex.items():
         dy = fila_horizonte(*q.split("/"), hz) - 180
@@ -154,4 +155,4 @@ if __name__ == "__main__":
         paso = lambda l, k: [l[int(j)] for j in np.linspace(0, len(l) - 1, min(k, len(l)))] if l else []
         sel = g[:6] + paso(empate, 4)
         sel += paso(fallos, 16 - len(sel))
-        pegar([par(ims[i], preds["actual"][i], preds[n][i], f"Red ({n})", (v[i][0][0], v[i][1][0])) for i in sel], hoja[0], titulo="Examen con fotos reales de Espana, KartaView CC BY-SA 4.0 (no son del video de YouTube). Error lateral mediano aproximado")
+        pegar([par(ims[i], preds["actual"][i], preds[n][i], ("Red" if n not in preds or "calla" not in n else "Actual; si calla, red"), (v[i][0][0], v[i][1][0])) for i in sel], hoja[0], titulo="Examen con fotos reales de Espana, KartaView CC BY-SA 4.0 (no son del video de YouTube). Error lateral mediano aproximado")
