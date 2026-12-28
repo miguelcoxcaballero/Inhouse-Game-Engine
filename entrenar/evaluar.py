@@ -135,9 +135,12 @@ class Motor:
 
 
 class Clasico:
+    def __init__(self, guion="clasico.mjs", *args):
+        self.orden = ["node", str(AQUI / guion), *map(str, args)]
+
     def __enter__(self):
         self.p = subprocess.Popen(
-            ["node", str(AQUI / "clasico.mjs")],
+            self.orden,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
         )
@@ -148,6 +151,7 @@ class Clasico:
         self.p.stdin.write(cv2.cvtColor(img, cv2.COLOR_BGR2RGBA).tobytes())
         self.p.stdin.flush()
         resp = json.loads(self.p.stdout.readline())
+        self.usa = resp.get("usa", False)
         return np.array(resp["lineas"]), resp["ms"]
 
     def __exit__(self, *args):
