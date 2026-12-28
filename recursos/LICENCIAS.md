@@ -6,11 +6,14 @@ Hojas de plátano y tilo: ambientCG LeafSet027 y LeafSet004 (https://ambientcg.c
 Cielo: kloofendal_48d_partly_cloudy_puresky. Follaje: pine_tree_01, island_tree_01, shrub_02, shrub_03, shrub_04.
 
 Detector de vehículos: YOLOX-nano (Megvii, https://github.com/Megvii-BaseDetection/YOLOX), licencia Apache 2.0, pesos COCO originales; solo se ha cambiado el tamaño de entrada a 512×288.
+Red de líneas del carril (`recursos/modelos/carril-real.onnx`): propia, entrenada con imágenes del simulador, carretera generada y fotos de salpicadero de colaboradores de KartaView (https://kartaview.org), licencia CC BY-SA 4.0. Las fotos no se distribuyen.
 Ejecución: onnxruntime-web 1.31.1 (Microsoft), licencia MIT. three.js r188, licencia MIT.
 
 Mapa real de España (`?mapa=es`, se descarga al jugar):
 Carreteras, edificios y usos del suelo: © colaboradores de OpenStreetMap (https://www.openstreetmap.org/copyright), licencia ODbL 1.0. Esquema de teselas: © OpenMapTiles (https://openmaptiles.org), CC BY 4.0. Servidas por OpenFreeMap (https://openfreemap.org).
 Alturas: LiDAR-PNOA, CC BY 4.0 scne.es. Es el modelo digital del terreno de 2 m del Instituto Geográfico Nacional, por su servicio WCS (https://servicios.idee.es/wcs-inspire/mdt) y, de respaldo, en las teselas de Mapterhorn (https://mapterhorn.com/attribution). El relieve de fondo sale de Mapterhorn. Se modifica: se quitan tableros de puente, huecos de edificio y picos. Si falla, Terrain Tiles de Tilezen en AWS (https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
+Plantas de los edificios sin altura en OpenStreetMap: modelo digital de superficies LiDAR del Instituto Geográfico Nacional, por su servicio WMTS (https://wmts-mapa-lidar.idee.es/lidar), LiDAR-PNOA, CC BY 4.0 scne.es. Obra derivada: la altura se deduce del color del mapa y se redondea a plantas; no es una medida oficial.
+Edificios que faltan en OpenStreetMap: © colaboradores de OpenStreetMap, Overture Maps Foundation (https://overturemaps.org), tema «buildings», licencia ODbL 1.0 (https://docs.overturemaps.org/attribution/). En España reúne OpenStreetMap (ODbL), obra derivada de BTN 2024 ign.es (CC BY 4.0) y Global ML Building Footprints de Microsoft (ODbL).
 `pruebas/zonas/*` son extractos de esas mismas fuentes y conservan sus licencias (los datos de OpenStreetMap, ODbL).
 Letra de los carteles: Overpass (The Overpass Project Authors), licencia SIL Open Font License 1.1, texto en `recursos/fuentes/OFL-overpass.txt`.
 
