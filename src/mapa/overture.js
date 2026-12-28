@@ -13,10 +13,12 @@ export class Overture {
 }
 const cruces = (geo, y) => { const v = (y + .5) / N, X = []; for (const g of geo) for (let i = 0; i < g.length; i += 2) { const j = (i + 2) % g.length; if (g[i + 1] > v !== g[j + 1] > v) X.push(g[i] + (g[j] - g[i]) * (v - g[i + 1]) / (g[j + 1] - g[i + 1])); } return X.sort((a, b) => a - b); };
 function pixeles(geo, fn) { let y0 = 1e9, y1 = -1e9; for (const g of geo) for (let i = 1; i < g.length; i += 2) { y0 = Math.min(y0, g[i]); y1 = Math.max(y1, g[i]); } for (let y = Math.max(0, Math.floor(y0 * N)); y <= Math.min(N - 1, Math.floor(y1 * N)); y++) { const X = cruces(geo, y); for (let k = 0; k + 1 < X.length; k += 2) for (let x = Math.max(0, Math.round(X[k] * N)); x < Math.min(N, Math.round(X[k + 1] * N)); x++) fn(y * N + x); } }
+// un elemento de la tesela junta muchos edificios: se separan por su contorno exterior, cada uno con sus patios
+const piezas = geo => { const P = []; for (const g of geo) { let a = 0; for (let i = 0; i < g.length; i += 2) { const j = (i + 2) % g.length; a += g[i] * g[j + 1] - g[j] * g[i + 1]; } if (a > 0 || !P.length) P.push([g]); else P.at(-1).push(g); } return P; };
 export function faltan(F, rojo) { // fracción de lo construido según el LiDAR que no tiene edificio en OSM, y la máscara de lo que sí
-  const M = new Uint8Array(N * N); for (const f of F) pixeles(f.geo, i => { M[i] = 1; }); let r = 0, s = 0; for (let i = N; i < N * N - N; i++) if (rojo[i]) { r++; if (!M[i] && !M[i - 1] && !M[i + 1] && !M[i - N] && !M[i + N]) s++; } return { parte: r > 250 ? s / r : 0, r, M };
+  const M = new Uint8Array(N * N); for (const f of F) for (const P of piezas(f.geo)) pixeles(P, i => { M[i] = 1; }); let r = 0, s = 0; for (let i = N; i < N * N - N; i++) if (rojo[i]) { r++; if (!M[i] && !M[i - 1] && !M[i + 1] && !M[i - N] && !M[i + N]) s++; } return { parte: r > 250 ? s / r : 0, r, M };
 }
 export function nuevos(pbf, rojo, M) { // edificios de Overture sobre rojo del LiDAR y fuera de los de OSM, con el mismo aspecto que los de la tesela
-  const S = []; for (const f of leerMVT(pbf, ['building']).building || []) { if (f.prop.is_underground) continue; const P = []; for (const g of f.geo) { let a = 0; for (let i = 0; i < g.length; i += 2) { const j = (i + 2) % g.length; a += g[i] * g[j + 1] - g[j] * g[i + 1]; } if (a > 0 || !P.length) P.push([g]); else P.at(-1).push(g); }
+  const S = []; for (const f of leerMVT(pbf, ['building']).building || []) { if (f.prop.is_underground) continue; const P = piezas(f.geo);
     for (const geo of P) { let n = 0, o = 0, r = 0; pixeles(geo, i => { n++; if (M[i]) o++; if (rojo[i]) r++; }); if (n < 3 || o > n * .25 || r < n * .35) continue; const h = +f.prop.height || 0, k = +f.prop.num_floors || 0; S.push({ tipo: 3, prop: { render_height: h > 2.5 ? h : k ? Math.ceil(k * 3.66) : 5 }, geo }); } } return S;
 }
