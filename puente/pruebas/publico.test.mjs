@@ -5,7 +5,8 @@ import { createHash, webcrypto } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
 import { dibujar } from '../directo/cuadros.mjs';
 import { recibirImagen, recibirNucleo, recibirCompacto, disponibilidad } from '../directo/recibir.mjs';
-import { posicion, segmentos } from '../directo/plano.mjs';
+import { Plano, posicion, segmentos } from '../directo/plano.mjs';
+import { Publico, disponible, puedeAndroid } from '../directo/publico.mjs';
 
 const leer = n => readFileSync(new URL('../directo/'+n,import.meta.url),'utf8');
 const sha = b => createHash('sha256').update(b).digest('hex');
@@ -93,4 +94,98 @@ test('el worker público aísla solo el documento y sus workers dentro del móvi
   const r=await pedir('movil.html','iframe');
   assert.equal(r.headers.get('Document-Isolation-Policy'),'isolate-and-require-corp');
   assert.equal(r.headers.get('Cross-Origin-Embedder-Policy'),'require-corp');
+});
+
+function simular(t,objetos) {
+  for (const [k,v] of Object.entries(objetos)) {
+    const descriptor=Object.getOwnPropertyDescriptor(globalThis,k);
+    Object.defineProperty(globalThis,k,{configurable:true,value:v});
+    t.after(()=>{
+      if (descriptor) Object.defineProperty(globalThis,k,descriptor);
+      else delete globalThis[k];
+    });
+  }
+}
+
+test('el mapa del juego puede usarse aunque no se pueda ejecutar Android',t=>{
+  class Lienzo {transferControlToOffscreen() {}}
+  simular(t,{Worker:class{},ResizeObserver:class{},OffscreenCanvas:class{},
+    HTMLCanvasElement:Lienzo,isSecureContext:false});
+  assert.equal(disponible(),true);
+  assert.equal(puedeAndroid(),false);
+});
+
+test('el plano procesa solo la posición más reciente sin esperar al render 3D',t=>{
+  let reloj, trabajo;
+  const mensajes=[];
+  const sim={coche:{x:1,z:0},road:{x:[0,1,1],z:[0,1,0],n:3}};
+  class Trabajador {
+    constructor() {trabajo=this;}
+    postMessage(m) {if (!m.lienzo) mensajes.push(m);}
+  }
+  simular(t,{sim,Worker:Trabajador,ResizeObserver:class{observe(){}},
+    setInterval:fn=>{reloj=fn;return 5;},clearInterval:id=>{assert.equal(id,5);reloj=null;},
+    document:{hidden:false},devicePixelRatio:1,
+    requestAnimationFrame:()=>assert.fail('El plano se quedó a la espera de la escena 3D')});
+  const lienzo={clientWidth:320,clientHeight:720,transferControlToOffscreen:()=>({})};
+  const raiz={getElementById:()=>({lastElementChild:{style:{}}}),querySelector:()=>lienzo};
+  const plano=new Plano(raiz,()=>({lat:39,lon:-1,rumbo:15,vel:3,alt:0}));
+  plano.mostrar(true);
+  assert.equal(mensajes.length,1);
+  assert.equal(mensajes[0].x,1);
+  // Mientras el dibujo está pendiente, no se acumula la posición intermedia.
+  plano.ahora=0;
+  sim.coche.x=2;
+  reloj();
+  assert.equal(mensajes.length,1);
+  trabajo.onmessage({data:{dibujado:true}});
+  sim.coche.x=3;
+  reloj();
+  assert.equal(mensajes.length,2);
+  assert.equal(mensajes[1].x,3);
+  assert.equal(mensajes[1].base,undefined);
+  trabajo.onmessage({data:{dibujado:true}});
+  plano.ahora=0;
+  reloj();
+  assert.equal(mensajes.length,2,'no cuenta imágenes repetidas en reposo');
+  assert.equal(plano.cambios,2);
+  sim.coche.x=4;
+  document.hidden=true;
+  plano.ahora=0;
+  reloj();
+  assert.equal(mensajes.length,2);
+  plano.mostrar(false);
+  assert.equal(reloj,null);
+});
+
+test('no se encolan muestras al bloquearse el receptor de Android',()=>{
+  let rumbo=90;
+  const envios=[];
+  const movil=Object.create(Publico.prototype);
+  Object.assign(movil,{activo:true,gpsEnviados:0,puerto:{postMessage:g=>envios.push(g)},
+    donde:()=>({lat:39,lon:0,vel:9,alt:8,rumbo})});
+  movil.tick();
+  rumbo=91;movil.tick();
+  rumbo=92;movil.tick();
+  assert.deepEqual(envios.map(g=>g.rumbo),[90]);
+  movil.pendiente=false;
+  movil.tick();
+  assert.deepEqual(envios.map(g=>g.rumbo),[90,92]);
+  movil.activo=movil.pendiente=false;
+  movil.tick();
+  assert.equal(movil.gpsEnviados,2);
+});
+
+test('el teléfono vuelve a pedir el núcleo si falla su validación',async()=>{
+  let eliminado;
+  const ctx={
+    self:{location:new URL('https://ejemplo.test/puente/directo/publica.js')},
+    URL,Response, CATALOGO:{sha:'a'.repeat(64),nucleo:[4,'c'.repeat(64)]},
+    caches:{open:async()=>({match:async()=>new Response('otro'),delete:async k=>{eliminado=k;}})},
+    importScripts:()=>{},fetch:()=>assert.fail('No se debe buscar el núcleo privado en una CDN'),
+  };
+  runInNewContext(leer('publica.js'),ctx);
+  const r=await ctx.self.baseAndroid.archivo('assets/unkernel.wasm',{},()=>false);
+  assert.equal(r.status,409);
+  assert.equal(eliminado,'https://ejemplo.test/puente/directo/sistema/cache/'+'c'.repeat(64));
 });

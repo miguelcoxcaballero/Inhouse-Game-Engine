@@ -24,7 +24,10 @@ async function archivo(ruta, seguridad, comprobar) {
   const r = await cache.match(llave);
   let b = await r?.arrayBuffer();
   if (!b || !await comprobar(b, hash, largo)) {
-    if (clave === 'unkernel.wasm') return new Response('Falta el núcleo de Android', {status:409});
+    if (clave === 'unkernel.wasm') {
+      if (r) await cache.delete(llave);
+      return new Response('Falta el núcleo de Android', {status:409});
+    }
     b = null;
     // Solo módulos publicados por el proyecto. Nunca se envían archivos
     // del usuario, parámetros de la partida, coordenadas ni credenciales.

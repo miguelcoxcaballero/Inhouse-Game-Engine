@@ -57,10 +57,10 @@ export class Plano {
     this.$('menos').onclick = () => this.zoom(1);
     this.observador = new ResizeObserver(() => this.redimensionar());
     this.observador.observe(this.lienzo);
-    this.cuadro = t => {
-      if (!this.visible) return;
-      this.raf = requestAnimationFrame(this.cuadro);
-      this.actualizar(t);
+    // El render 3D puede esperar a la GPU. El plano solo necesita una pose
+    // nueva. Nunca se acumulan mensajes si su propio dibujo tarda más.
+    this.cuadro = () => {
+      if (this.visible && !document.hidden) this.actualizar(performance.now());
     };
   }
   zoom(paso) {
@@ -77,7 +77,7 @@ export class Plano {
   mostrar(si) {
     if (si === !!this.visible) return;
     this.visible = si;
-    if (!si) { cancelAnimationFrame(this.raf); return; }
+    if (!si) { clearInterval(this.reloj); return; }
     if (!this.worker) {
       this.worker = new Worker(new URL('./pintar-plano.mjs',import.meta.url),{type:'module',name:'GPS del coche'});
       const lienzo = this.lienzo.transferControlToOffscreen();
@@ -89,7 +89,8 @@ export class Plano {
       this.worker.postMessage({lienzo},[lienzo]);
     }
     this.redimensionar();
-    this.raf = requestAnimationFrame(this.cuadro);
+    this.cuadro();
+    this.reloj = setInterval(this.cuadro, 16);
   }
   actualizar(t) {
     if (!this.w || !this.h || this.pendiente || t-this.ahora<12) return;
