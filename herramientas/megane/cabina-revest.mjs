@@ -15,6 +15,8 @@ export function revestimiento(P, Tq, Mo, R) {
   for (const s of [1, -1]) {
     // costado fijo junto al respaldo y paso de rueda forrado
     { const g = []; for (let j = 0; j <= 10; j++) { const y0 = lerp(.62, .962, j / 10), za = finTras(Math.min(.95, y0)) + .006; g.push([...Array(17)].map((_, i) => { const z = lerp(za, -1.72, i / 16), yb = .3015 + Math.sqrt(Math.max(.3185 ** 2, .372 ** 2 - (z + 1.21) ** 2)), y = lerp(yb, .962, j / 10); return [s * (X(y, z) - .030), y, z]; })); } P.tinta(GRI, .8).loft(g); const A = [], r = .366; for (let i = 0; i <= 26; i++) { const a = -.06 + (Math.PI + .12) * i / 26, c = Math.cos(a), q = Math.sin(a); A.push([[.503, 0], [.503, r - .02], [.507, r - .006], [.520, r], [.60, r], [.70, r]].map(([x, k]) => [s * x, .3015 + q * k, -1.21 + c * k])); } Mo.tinta('#2a2a2d', .8).loft(A, { hacia: [0, 1.1, -1.21] }); }
+    // cierre entre el respaldo trasero y el costado
+    { const g = []; for (let j = 0; j <= 6; j++) { const y = lerp(.665, .955, j / 6), z = -1.135 - (y - .455) * .47, x1 = X(y, z) - .024; g.push([...Array(6)].map((_, i) => [s * lerp(.44, x1, i / 5), y, z])); } Mo.tinta('#35353a', .6).loft(g, { hacia: [0, .9, 0] }); }
     // costado del hueco de los pies
     { const g = []; for (let j = 0; j <= 8; j++) { const y = lerp(.262, .93, j / 8); g.push([...Array(6)].map((_, i) => { const z = lerp(.840, 1.035, i / 5); const yy = Math.min(y, .895); let x = X(Math.min(y, .86), z) - .052; while (x > .4 && F(x, yy, z) > -.022) x -= .004; return [s * x, yy, z]; })); } Mo.tinta('#2b2b2e', .8).loft(g); }
     // montante central y cinturón
