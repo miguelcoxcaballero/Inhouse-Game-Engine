@@ -11,7 +11,15 @@ from google.protobuf.empty_pb2 import Empty
 from apkm import ErrorPaquete, instalar
 from control import Control
 from dispositivo import Dispositivo
-from emulador import ErrorAndroid, adb, arrancar, ejecutar, es_nuestro, esperar
+from emulador import (
+    ErrorAndroid,
+    adb,
+    arrancar,
+    ejecutar,
+    es_nuestro,
+    esperar,
+    usuario_listo,
+)
 from entorno import ADB, SERIE, seleccionado
 
 
@@ -116,6 +124,13 @@ class Android(Dispositivo):
         abrir = True
         while True:
             if abrir:
+                if not await usuario_listo():
+                    self.actualizar(
+                        waze=False,
+                        error="Android está iniciando el perfil del emulador.",
+                    )
+                    await self.pausa(4)
+                    continue
                 self.actualizar(
                     waze=False,
                     error="Abriendo Waze"

@@ -15,6 +15,7 @@ import android
 import apkm
 import instalar
 import control
+import emulador
 import mensajes_pb2 as pb
 
 NOMBRES = [
@@ -216,7 +217,10 @@ class Supervision(unittest.IsolatedAsyncioTestCase):
         movil.pausa = AsyncMock(
             side_effect=[None, None, None, None, asyncio.CancelledError()]
         )
-        with patch("android.adb", side_effect=responder) as adb:
+        with (
+            patch("android.adb", side_effect=responder) as adb,
+            patch("android.usuario_listo", return_value=True),
+        ):
             with self.assertRaises(asyncio.CancelledError):
                 await movil.mantener_waze()
         self.assertEqual(len([c for c in adb.await_args_list if "start" in c.args]), 2)
@@ -224,6 +228,40 @@ class Supervision(unittest.IsolatedAsyncioTestCase):
             [e["waze"] for e in estados], [False, True, False, False, True]
         )
         self.assertIn("Nuevo intento", estados[2]["error"])
+
+    async def test_no_arranca_con_perfil_en_reinicio(self):
+        movil = self.crear()
+        movil.pausa = AsyncMock(side_effect=[None, asyncio.CancelledError()])
+        with (
+            patch("emulador.adb", side_effect=["BOOTING", "RUNNING_UNLOCKED"]),
+            patch("android.adb", return_value="Starting") as adb,
+            self.assertRaises(asyncio.CancelledError),
+        ):
+            await movil.mantener_waze()
+        self.assertEqual(adb.await_count, 1)
+        self.assertIn("start", adb.await_args.args)
+        self.assertEqual(movil.pausa.await_args_list[0].args, (4,))
+
+    async def test_boot_completed_no_basta_sin_perfil(self):
+        with (
+            patch(
+                "emulador.adb",
+                side_effect=[
+                    "1",
+                    "BOOTING",
+                    "1",
+                    "RUNNING_LOCKED",
+                    "1",
+                    "RUNNING_UNLOCKED",
+                ],
+            ),
+            patch("emulador.es_nuestro", return_value=True),
+            patch("emulador.asyncio.sleep", new=AsyncMock()) as pausa,
+            patch("emulador.descubrir", return_value=(8554, "temporal")) as canal,
+        ):
+            self.assertEqual(await emulador.esperar("AVD", None), (8554, "temporal"))
+        self.assertEqual(pausa.await_count, 2)
+        canal.assert_called_once_with("AVD")
 
     async def test_reconecta_tras_error_y_cierra_canal(self):
         movil = self.crear()
