@@ -1,5 +1,4 @@
-websockets==16.0
-Pillow==12.3.0
+-r navegador/requirements.txt
 grpcio==1.82.3
 protobuf==6.33.6
 typing_extensions==4.15.0

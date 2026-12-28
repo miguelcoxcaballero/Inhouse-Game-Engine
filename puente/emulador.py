@@ -80,14 +80,22 @@ async def arrancar(nombre, opciones):
             "3072",
             "-qemu",
             "-icount",
-            "shift=1,align=off,sleep=on",
+            "shift=0,align=off,sleep=on",
         ]
     return await asyncio.create_subprocess_exec(*args, env=entorno())
 
 
+async def usuario_listo():
+    # Tras reiniciarse system_server, sys.boot_completed puede seguir a 1
+    # aunque PackageManager aún no resuelva las actividades del usuario.
+    estado = await adb("shell", "am", "get-started-user-state", "0")
+    return estado.strip() == "RUNNING_UNLOCKED"
+
+
 async def esperar(nombre, proceso):
     inicio = monotonic()
-    while monotonic() - inicio < 900:
+    minutos = 60 if TCG else 15
+    while monotonic() - inicio < minutos * 60:
         if proceso and proceso.returncode is not None:
             raise ErrorAndroid(
                 f"El emulador terminó ({proceso.returncode}). Revisa la aceleración o usa --software."
@@ -95,6 +103,9 @@ async def esperar(nombre, proceso):
         if await adb("shell", "getprop", "sys.boot_completed") == "1":
             if not await es_nuestro(nombre):
                 raise ErrorAndroid(f"El puerto {PUERTO_AVD} pertenece a otro emulador.")
+            if not await usuario_listo():
+                await asyncio.sleep(4 if TCG else 2)
+                continue
             conexion = descubrir(nombre)
             if conexion:
                 return conexion
@@ -103,4 +114,6 @@ async def esperar(nombre, proceso):
                     "No se encontró gRPC autenticado. Cierra el AVD y reinicia el puente."
                 )
         await asyncio.sleep(2)
-    raise ErrorAndroid("Android no ha completado el arranque en 15 minutos.")
+    raise ErrorAndroid(
+        f"Android no ha terminado de iniciar el perfil en {minutos} minutos."
+    )

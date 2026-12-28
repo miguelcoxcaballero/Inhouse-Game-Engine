@@ -139,6 +139,7 @@ main{grid-template-columns:minmax(0,1fr);padding-top:20px;gap:28px}
     <button data-tecla="inicio" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>Inicio</button>
   </div>
   <figcaption id="calidad">Sin vídeo</figcaption>
+  <a id="creditoAndroid" hidden style="font-size:13px;color:inherit" href="https://codefather.dev" target="_blank" rel="noopener noreferrer">Android on WebAssembly by codefather.dev</a>
 </figure>
 </main>
 <script>
@@ -168,6 +169,7 @@ function conectar() {
       return;
     }
     const e = JSON.parse(data);
+    $('creditoAndroid').hidden = e.ancho !== 1440 || e.alto !== 3120;
     indicador('red', true, 'Conectado');
     indicador('android', e.emulador, 'Android');
     indicador('waze', e.waze, 'Waze');

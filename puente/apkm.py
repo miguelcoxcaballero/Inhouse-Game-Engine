@@ -1,10 +1,12 @@
 """Instala exclusivamente los cuatro APK seleccionados, sin modificar su contenido."""
 
 import asyncio
+from contextlib import suppress
 from pathlib import Path
 import re
 import shutil
 import tempfile
+from uuid import uuid4
 from zipfile import ZipFile, BadZipFile
 
 DENSIDADES = {
@@ -65,10 +67,69 @@ def extraer(ruta, destino, densidad):
         ) from error
 
 
-async def instalar(ruta, densidad, adb):
+async def por_etapas(archivos, adb):
+    """Alternativa para QEMU sin KVM, donde puede bloquearse el canal de instalación."""
+    carpeta = "/data/local/tmp/puente-waze-" + uuid4().hex
+    partes = [(Path(f), Path(f).stat().st_size) for f in archivos]
+    respuesta = await adb("shell", "mkdir", carpeta)
+    if respuesta:
+        raise ErrorPaquete("No se pudo preparar el directorio temporal del AVD.")
+    sesion = None
+    copias = []
+    try:
+        for ruta, n in partes:
+            # Los nombres pertenecen a la lista cerrada de elegir().
+            remoto = carpeta + "/" + ruta.name
+            copias.append(remoto)
+            await adb("push", "-Z", str(ruta), remoto, timeout=900)
+            if await adb("shell", "stat", "-c", "%s", remoto) != str(n):
+                raise ErrorPaquete("No se ha podido copiar el paquete completo al AVD.")
+        total = str(sum(n for _, n in partes))
+        salida = await adb(
+            "shell", "cmd", "package", "install-create", "-r", "-S", total
+        )
+        inicio = re.search(r"Success: created install session \[([0-9]+)\]", salida)
+        if not inicio:
+            raise ErrorPaquete("Android no ha creado la sesión de instalación.")
+        sesion = inicio[1]
+        for (ruta, n), remoto in zip(partes, copias):
+            salida = await adb(
+                "shell",
+                "cmd",
+                "package",
+                "install-write",
+                "-S",
+                str(n),
+                sesion,
+                ruta.name,
+                remoto,
+                timeout=240,
+            )
+            if not salida.startswith("Success"):
+                return salida
+        salida = await adb(
+            "shell", "cmd", "package", "install-commit", sesion, timeout=900
+        )
+        if salida.startswith("Success"):
+            sesion = None
+        return salida
+    finally:
+        if sesion:
+            with suppress(OSError, TimeoutError):
+                await adb("shell", "cmd", "package", "install-abandon", sesion)
+        with suppress(OSError, TimeoutError):
+            if copias:
+                await adb("shell", "rm", "-f", *copias)
+            await adb("shell", "rmdir", carpeta)
+
+
+async def instalar(ruta, densidad, adb, *, etapas=False):
     with tempfile.TemporaryDirectory(prefix="puente-waze-") as tmp:
         archivos = await asyncio.to_thread(extraer, ruta, Path(tmp), densidad)
-        salida = await adb("install-multiple", "-r", *archivos, timeout=240)
+        if etapas:
+            salida = await por_etapas(archivos, adb)
+        else:
+            salida = await adb("install-multiple", "-r", *archivos, timeout=240)
         if "Success" not in salida:
             motivo = re.search(r"INSTALL_[A-Z_]+", salida)
             raise ErrorPaquete(
