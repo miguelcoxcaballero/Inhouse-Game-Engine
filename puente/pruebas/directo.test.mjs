@@ -63,3 +63,113 @@ test('la ficha guarda únicamente la versión, el motor y la fecha', () => {
     assert.equal(leerFicha(), null);
   } finally { Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: previo }); }
 });
+
+test('en CPU readFrame entrega RGBA, reutiliza memoria y omite imágenes repetidas', {timeout: 3000}, async () => {
+  const fotos = [];
+  let secuencia = 0, previo, terminar;
+  const listo = new Promise(ok => { terminar = ok; });
+  const vm = {
+    get frameSeq() { return secuencia; },
+    async readFrame(salida) {
+      assert.equal(salida, previo);
+      const data = salida ?? new Uint8ClampedArray(4);
+      previo = data;
+      data.set([++secuencia > 2 ? 31 : 212,50,14,255]);
+      return { data, width:1, height:1 };
+    },
+  };
+  const ctx = {
+    createImageData: (width,height) => ({width,height,data:new Uint8ClampedArray(width*height*4)}),
+    putImageData(imagen) { fotos.push([...imagen.data]); },
+  };
+  const cerrar = dibujar(vm, {getContext:()=>ctx}, false, () => {
+    if (fotos.length === 2) terminar();
+  }, assert.fail);
+  try { await listo; } finally { cerrar(); }
+  assert.equal(secuencia,3);
+  assert.deepEqual(fotos,[[212,50,14,255],[31,50,14,255]]);
+});
+
+test('la lectura XRGB se interrumpe al cerrar antes de recibir otro fotograma', async () => {
+  let entregar;
+  const vm = { readRawFrame() { return new Promise(ok => { entregar=ok; }); } };
+  const cerrar = dibujar(vm, {getContext:()=>({})}, false, assert.fail, assert.fail);
+  cerrar();
+  entregar({ width:1,height:1,data:new Uint8ClampedArray(4) });
+  await Promise.resolve();
+});
+
+test('onFrame despierta el lienzo al llegar la imagen y agrupa señales en la misma tarea', async () => {
+  let seq=0, presentado=0, lecturas=0, cambios=0;
+  const gpu = {
+    onFrame: undefined,
+    drawFrame() {
+      lecturas++;
+      if (seq === presentado) return false;
+      presentado = seq;
+      return true;
+    },
+  };
+  const cerrar = dibujar({gl:{gpu}}, {getContext:()=>({})}, true, ()=>cambios++, assert.fail);
+  await Promise.resolve();
+  assert.equal(lecturas,1);
+  assert.equal(cambios,0);
+  seq++;
+  gpu.onFrame();
+  gpu.onFrame();
+  await Promise.resolve();
+  assert.equal(lecturas,2);
+  assert.equal(cambios,1);
+  gpu.onFrame();
+  await Promise.resolve();
+  assert.equal(cambios,1);
+  assert.equal(lecturas,3);
+  await new Promise(ok=>setTimeout(ok,35));
+  assert.equal(lecturas,3);
+  seq++;
+  gpu.onFrame();
+  cerrar();
+  await Promise.resolve();
+  assert.equal(gpu.onFrame,undefined);
+  assert.equal(cambios,1);
+  assert.equal(lecturas,3);
+});
+
+test('una pérdida del lienzo desconecta el aviso de la GPU y se comunica una vez',async()=>{
+  const errores = [];
+  const gpu = {onFrame: null,drawFrame() { throw new Error('sin lienzo'); }};
+  const cerrar = dibujar({gl:{gpu}},{getContext:()=>({})},true,assert.fail,e=>errores.push(e));
+  await Promise.resolve();
+  assert.equal(gpu.onFrame,null);
+  assert.equal(errores.length,1);
+  cerrar();
+});
+
+test('un controlador con su propio aviso conserva el control sobre la pantalla', async () => {
+  for (const conEspera of [false,true]) {
+    const previo = () => {};
+    let dibujos = 0, esperas = 0;
+    const gpu = {
+      onFrame: previo,
+      scanout: {},
+      drawFrame() { dibujos++; return true; },
+      nextFrame: conEspera ? () => { esperas++; return new Promise(() => {}); } : undefined,
+    };
+    let cuadros = 0;
+    const cerrar = dibujar({gl:{gpu}}, {getContext:()=>({})}, true, ()=>cuadros++, assert.fail);
+    cerrar();
+    await new Promise(ok=>setTimeout(ok,35));
+    assert.equal(gpu.onFrame,previo);
+    assert.deepEqual([dibujos,esperas,cuadros],[1,Number(conEspera),1]);
+  }
+});
+
+test('otro consumidor puede ocupar el aviso de imagen antes de apagar',async()=>{
+  const gpu = {onFrame: undefined,drawFrame:()=>false};
+  const cerrar = dibujar({gl:{gpu}},{getContext:()=>({})},true,assert.fail,assert.fail);
+  const nuevo = () => {};
+  gpu.onFrame = nuevo;
+  cerrar();
+  await Promise.resolve();
+  assert.equal(gpu.onFrame,nuevo);
+});
