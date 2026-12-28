@@ -14,7 +14,8 @@ FILAS = np.arange(170, 346, 5, dtype=np.float32)
 TIPOS = ("continua", "discontinua", "doble", "borde")
 DISTANCIAS = (10, 15, 20, 40)
 ENTRENO = (7, 11, 23, 41, 53, 67, 83, 91)
-PRUEBA = (109, 127, 151)
+DESARROLLO = (109,)
+PRUEBA = (127, 151, 173)
 
 
 def guardar(ruta, objeto):

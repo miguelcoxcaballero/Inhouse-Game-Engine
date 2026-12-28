@@ -9,15 +9,26 @@ from time import perf_counter_ns
 import cv2
 import numpy as np
 import onnxruntime as ort
-from comun import AQUI, DATOS, MODELO, SALIDAS, FILAS, DISTANCIAS, PRUEBA, leer, guardar
+from comun import (
+    AQUI,
+    DATOS,
+    MODELO,
+    SALIDAS,
+    FILAS,
+    DISTANCIAS,
+    DESARROLLO,
+    PRUEBA,
+    leer,
+    guardar,
+)
 from geometria import proyectar, a_filas, dibujar
 from lote import imagen, lluvia, sombra
 
 ESCENAS = ("tunel", "sombra", "lluvia", "trafico", "obras", "salida")
 
 
-def cargar_sim():
-    for sem in PRUEBA:
+def cargar_sim(semillas=PRUEBA):
+    for sem in semillas:
         d = DATOS / "sim" / "prueba" / str(sem)
         for f in sorted(d.glob("*.json")):
             m = leer(f)
@@ -201,9 +212,13 @@ def resumir(datos, metodo):
     return salida
 
 
-def evaluar(modelo=MODELO, video=False, limite=0):
-    conjunto = "video" if video else "sim"
-    lista = list(cargar_video() if video else cargar_sim())
+def evaluar(modelo=MODELO, video=False, limite=0, desarrollo=False):
+    if video and desarrollo:
+        raise ValueError("El vídeo nunca se utiliza como desarrollo")
+    conjunto = "video" if video else ("desarrollo" if desarrollo else "sim")
+    lista = list(
+        cargar_video() if video else cargar_sim(DESARROLLO if desarrollo else PRUEBA)
+    )
     if limite:
         lista = lista[:limite]
     if not lista:
@@ -298,5 +313,6 @@ if __name__ == "__main__":
     a = argparse.ArgumentParser()
     a.add_argument("--modelo", type=Path, default=MODELO)
     a.add_argument("--video", action="store_true")
+    a.add_argument("--desarrollo", action="store_true")
     a.add_argument("--limite", type=int, default=0)
     evaluar(**vars(a.parse_args()))

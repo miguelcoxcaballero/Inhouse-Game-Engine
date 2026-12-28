@@ -5,6 +5,7 @@ import base64
 import functools
 from contextlib import contextmanager
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 import shutil
 import threading
 import time
@@ -23,16 +24,23 @@ class Estatico(SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def do_GET(self):
+    def send_head(self):
         # El navegador solo necesita el motor, sus recursos y los módulos de prueba.
-        if self.path.startswith("/entrenar/") and self.path.split("?")[0] not in (
-            "/entrenar/captura.js",
-            "/entrenar/leer.js",
-            "/entrenar/banco.js",
+        f = Path(self.translate_path(self.path)).resolve()
+        if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
+            return self.send_error(403)
+        if not f.is_relative_to(RAIZ) or not f.is_file():
+            return self.send_error(404)
+        ruta = f.relative_to(RAIZ)
+        if ruta.parts[0] not in ("src", "lib", "recursos") and ruta.as_posix() not in (
+            "index.html",
+            "estilo.css",
+            "entrenar/captura.js",
+            "entrenar/leer.js",
+            "entrenar/banco.js",
         ):
-            self.send_error(404)
-            return
-        super().do_GET()
+            return self.send_error(404)
+        return super().send_head()
 
 
 @contextmanager
@@ -47,7 +55,7 @@ def navegador(motor="gl", software=False):
                 args = (
                     ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
                     if software
-                    else []
+                    else ["--enable-gpu"]
                 )
                 if motor == "gpu" and software:
                     args += [
@@ -56,8 +64,12 @@ def navegador(motor="gl", software=False):
                         "--enable-features=Vulkan,WebGPU",
                         "--use-vulkan=swiftshader",
                     ]
+                instalado = shutil.which("chromium")
                 browser = pw.chromium.launch(
-                    headless=True, executable_path=shutil.which("chromium"), args=args
+                    headless=True,
+                    executable_path=instalado,
+                    channel=None if instalado else "chromium",
+                    args=args,
                 )
                 try:
                     yield browser, f"http://127.0.0.1:{servidor.server_port}"
