@@ -102,6 +102,46 @@ class Paquete(unittest.IsolatedAsyncioTestCase):
                         await apkm.instalar(ruta, 440, adb)
                 self.assertFalse(archivos[0].parent.exists())
 
+    async def test_sesion_tcg_limpia_copias_y_abandona_si_falla(self):
+        for fallo in ["", "copia", "escritura", "commit"]:
+            with self.subTest(fallo=fallo), tempfile.TemporaryDirectory() as carpeta:
+                ruta = Path(carpeta) / "prueba.apkm"
+                with ZipFile(ruta, "w") as z:
+                    for nombre in NOMBRES + ["../otro.apk", "base;orden.apk"]:
+                        z.writestr(nombre, b"prueba")
+                llamadas = []
+
+                async def adb(*args, **kw):
+                    llamadas.append(args)
+                    if "stat" in args:
+                        return "0" if fallo == "copia" else "6"
+                    if "install-create" in args:
+                        self.assertEqual(args[-1], "24")
+                        return "Success: created install session [23]"
+                    if "install-write" in args:
+                        self.assertEqual(args[-3], "23")
+                        if fallo == "escritura":
+                            return "Failure [INSTALL_FAILED_INVALID_APK]"
+                    if "install-commit" in args and fallo == "commit":
+                        raise TimeoutError()
+                    return "" if "mkdir" in args else "Success"
+
+                if fallo:
+                    with self.assertRaises(
+                        TimeoutError if fallo == "commit" else apkm.ErrorPaquete
+                    ):
+                        await apkm.instalar(ruta, 440, adb, etapas=True)
+                else:
+                    await apkm.instalar(ruta, 440, adb, etapas=True)
+                copias = [c[-1] for c in llamadas if c[0] == "push"]
+                self.assertEqual(llamadas[-2], ("shell", "rm", "-f", *copias))
+                self.assertEqual(llamadas[-1], ("shell", "rmdir", llamadas[0][-1]))
+                self.assertEqual([Path(c).name for c in copias], NOMBRES[: len(copias)])
+                self.assertEqual(
+                    any("install-abandon" in c for c in llamadas),
+                    fallo in ("escritura", "commit"),
+                )
+
     def test_xapk_y_splits_incompletos(self):
         def elegir(nombres):
             return apkm.elegir([SimpleNamespace(filename=n) for n in nombres], 440)

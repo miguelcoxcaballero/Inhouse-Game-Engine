@@ -13,6 +13,7 @@ from control import Control
 from dispositivo import Dispositivo
 from emulador import (
     ErrorAndroid,
+    TCG,
     adb,
     arrancar,
     ejecutar,
@@ -75,7 +76,10 @@ class Android(Dispositivo):
             self.actualizar(error="Instalando el APKM de Waze")
             densidades = re.findall(r":\s*(\d+)", await adb("shell", "wm", "density"))
             await instalar(
-                self.opciones.waze, int(densidades[-1]) if densidades else 440, adb
+                self.opciones.waze,
+                int(densidades[-1]) if densidades else 440,
+                adb,
+                etapas=TCG,
             )
             self.instalado = True
         if not await self.hay_waze():
