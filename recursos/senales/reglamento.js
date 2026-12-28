@@ -17,7 +17,9 @@ export function limite(g,valor,color=N,optica=false) {
   const v=String(valor);
   if(!/^\d{1,3}$/.test(v))throw new RangeError('Límite fuera de rango');
   // Orla de 120 mm y cifras de 270 mm en el disco de 900 mm (tomo II).
-  if (optica&&v!=='110')numero(g,v,50,v.length>2?52.5:53.5,[0,26,54,65][v.length],v.length>2?30:36,color);
+  // En proyección pequeña las curvas finas se cierran por el filtrado. Se
+  // conserva la separación original en los palos verticales consecutivos.
+  if (optica&&!v.includes('11'))numero(g,v,50,v.length>2?52.5:53.5,[0,26,55,66][v.length],v.length>2?34:40,color);
   else numero(g,v,50,50,[0,26,56,68][v.length],30,color);
 }
 
