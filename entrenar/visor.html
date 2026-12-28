@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Visor de carril · Cámara delantera</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./visor.css">
+</head>
+<body>
+  <header>
+    <div class="limite barra">
+      <div class="marca">
+        <svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
+          <rect width="36" height="36" rx="10" fill="#153e35"/>
+          <path d="M7 28 14 8M29 28 22 8" stroke="#90f6c1" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M18 28V8" stroke="white" stroke-width="2.2" stroke-dasharray="5 4"/>
+        </svg>
+        <span>Carril</span><span class="division">Visor de cámara</span>
+      </div>
+      <div class="acciones">
+        <label class="sr" for="motor">Motor de inferencia</label>
+        <select id="motor" disabled><option value="wasm">WASM</option><option value="webgpu" disabled>WebGPU</option></select>
+        <button id="abrir" class="primario" type="button">
+          <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
+          Abrir archivo
+        </button>
+        <input hidden type="file" id="archivo" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm">
+      </div>
+    </div>
+  </header>
+  <main class="limite">
+    <div class="titulo">
+      <h1>Cámara delantera</h1>
+      <span id="estado" role="status">Cargando el modelo…</span>
+    </div>
+    <div class="grupo">
+      <section class="visor" aria-label="Fotograma y detecciones">
+        <div class="pantalla" id="zona">
+          <video id="video" muted playsinline hidden preload="auto"></video>
+          <canvas width="1280" height="720" id="salida" aria-label="Vista de la cámara con las líneas superpuestas"></canvas>
+          <div class="vacio" id="vacio">
+            <svg width="44" height="44" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4h4m10 0h4v4M3 16v4h4m10 0h4v-4M7 17l3-10m7 10L14 7m-2 9v-2m0-4V9"/></svg>
+            <strong>Abre o arrastra una foto o un vídeo</strong>
+            <span>El archivo permanece en tu navegador</span>
+          </div>
+          <div class="capa" id="capa" hidden><span>640 × 360</span><span id="ms">—</span></div>
+        </div>
+        <div class="reproduccion" id="reproductor" hidden>
+          <button type="button" id="play">Reproducir</button>
+          <input type="range" id="tiempo" min="0" max="1" step=".05" value="0" aria-label="Posición en el vídeo">
+          <output id="reloj" for="tiempo">00:00</output>
+        </div>
+        <div class="barra pie">
+          <strong id="fuente">Imagen o vídeo local</strong>
+          <div class="acciones">
+            <label class="check"><input type="checkbox" id="superponer" checked> Líneas</label>
+            <button type="button" id="guardar" disabled>
+              <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+              Guardar PNG
+            </button>
+          </div>
+        </div>
+      </section>
+      <aside>
+        <div class="barra">
+          <h2>Lectura de la red</h2>
+          <span id="cantidad">—</span>
+        </div>
+        <div class="ajuste">
+          <label for="fila">Fila de la imagen</label>
+          <output id="y" for="fila">220 px</output>
+          <input type="range" id="fila" min="170" max="345" step="5" value="220">
+        </div>
+        <ul id="marcas" aria-label="Líneas en la fila seleccionada"></ul>
+        <div class="ajuste">
+          <label for="umbral">Confianza mínima</label>
+          <output id="porcentaje" for="umbral">50 %</output>
+          <input type="range" id="umbral" min="5" max="95" step="5" value="50">
+        </div>
+        <label class="check"><input type="checkbox" id="laterales" checked> Mostrar líneas exteriores</label>
+      </aside>
+    </div>
+    <section class="muestras" id="muestras" hidden>
+      <h2>Ejemplos del simulador</h2>
+      <div id="ejemplos"></div>
+    </section>
+    <footer><span id="version">ONNX Runtime Web</span><span>Procesamiento local · Sin sonido</span></footer>
+  </main>
+  <script type="module" src="./visor.js"></script>
+</body>
+</html>

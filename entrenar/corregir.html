@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revisar carriles · Prueba de vídeo</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{font:15px/1.45 system-ui,sans-serif;background:#f2f5f7;color:#132f3d;--verde:#046954;--linea:#d6e0e5}
+body{max-width:1520px;padding:24px 4vw;margin:auto}
+header,.fila,nav,.marca,.control{display:flex;align-items:center;gap:12px}
+header,.fila,nav{justify-content:space-between}
+header{margin-bottom:26px;padding-bottom:18px;border-bottom:1px solid var(--linea)}
+.marca{font-size:20px;font-weight:720;letter-spacing:-.7px}
+.marca svg{color:#8ce4c4;width:39px;background:#113d3d;border-radius:11px;padding:6px}
+#estado{font-weight:600;color:var(--verde)}
+h1,p,h2{margin:0}h1{font-size:clamp(23px,2.4vw,36px);letter-spacing:-.035em;margin-bottom:4px}
+h2{font-size:16px;letter-spacing:-.02em}
+small,.gris,time{color:#58707c;font-variant-numeric:tabular-nums}
+small,.gris{font-size:13px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 278px;gap:25px;align-items:start}
+.lienzo{border-radius:14px;overflow:hidden;background:#1a303c;margin:18px 0 11px}
+canvas{display:block;width:100%;aspect-ratio:16/9;cursor:crosshair;touch-action:none}
+aside{background:white;border:1px solid var(--linea);border-radius:16px;padding:17px}
+input,select,button{accent-color:var(--verde);font:inherit;color:inherit}
+input[type=number],select,button{padding:9px 13px;border:1px solid #c8d6dd;background:white;border-radius:9px}
+input[type=number]{width:75px}
+button{font-weight:600;cursor:pointer;font-size:14px}
+button:hover{background:#e8f4f2}
+button:disabled{opacity:.5;cursor:default}
+section+section{padding-top:15px;margin-top:16px;border-top:1px solid var(--linea)}
+#lineas{display:grid;gap:6px;margin:12px 0}
+#lineas button{display:flex;align-items:center;gap:9px;text-align:left;border-color:transparent;border-radius:7px;padding:8px}
+#lineas button.act{border-color:var(--verde);background:#eff9f5}
+#lineas small{margin-left:auto}
+i{border-radius:4px;width:13px;height:13px;background:var(--c);box-shadow:inset 0 0 0 1px #0001}
+select{display:block;width:100%;margin:7px 0 9px}
+label{display:flex;align-items:center;gap:5px;font-size:14px}
+#escenas{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.guardar{background:var(--verde);color:white;border-color:transparent;padding:12px 19px}
+.guardar:hover{background:#085544}
+nav{flex-wrap:wrap;margin:15px 0}
+progress{width:100%;accent-color:var(--verde);height:8px}
+#error{color:#9e3f00;min-height:1.6em}
+@media(max-width:890px){main{grid-template-columns:1fr}header,.fila{flex-wrap:wrap}#lineas{grid-template-columns:1fr 1fr}.control{flex-wrap:wrap}}
+</style>
+<body>
+<header>
+ <div class="marca"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M4 23 10 5m8 0 6 18M14 5v3m0 4v3m0 4v4"/></svg>Revisión de carriles</div>
+ <span id="estado" aria-live="polite"></span>
+</header>
+<main>
+<article>
+ <div class="fila"><h1 id="titulo">Fotograma</h1><time id="tiempo"></time></div>
+ <p class="gris">Conjunto de prueba reservado. Estas correcciones nunca entrenan la red.</p>
+ <div class="lienzo"><canvas id="vista" width="1280" height="720" aria-label="Fotograma para marcar las líneas"></canvas></div>
+ <div class="fila"><small>Haz clic para trazar. Arrastra un punto para moverlo. Clic derecho para borrarlo.</small><button id="deshacer">Deshacer</button></div>
+ <progress id="barra" max="300" value="0"></progress>
+ <nav>
+   <div class="control"><button id="prev" aria-label="Anterior">←</button><input id="ir" type="number" min="1" max="300" value="1" aria-label="Ir al fotograma"><button id="sig" aria-label="Siguiente">→</button><button id="falta">Pendiente</button></div>
+   <button id="guardar" class="guardar">Guardar y avanzar</button>
+ </nav>
+ <p id="error" role="status"></p>
+</article>
+<aside>
+ <section>
+   <h2>Marcas de la calzada</h2>
+   <div id="lineas"></div>
+   <label for="tipo">Tipo del trazo</label>
+   <select id="tipo"><option>Continua</option><option>Discontinua</option><option>Doble</option><option>Borde sin pintar</option></select>
+   <p class="gris">Usa las teclas 1–4 para cambiar de línea. Marca dos puntos o más en cada línea visible. Deja las demás vacías.</p>
+ </section>
+ <section>
+   <h2>Condiciones</h2>
+   <div id="escenas"></div>
+   <label><input id="vacio" type="checkbox">Sin carril identificable</label>
+ </section>
+ <section><label class="fila">Horizonte (px)<input type="number" id="h" min="45" max="310" placeholder="Auto"></label><p class="gris">Opcional, en la imagen de 640 × 360.</p></section>
+</aside>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const nombres=['Izquierda lejana','Izquierda propia','Derecha propia','Derecha lejana'];
+const color=['#61dcff','#82f285','#ffd654','#ff78d3'];
+const escenas={tunel:'Túnel',sombra:'Sombra',lluvia:'Lluvia',trafico:'Tráfico',obras:'Obras',salida:'Salida'};
+const c=$('vista'),ctx=c.getContext('2d');
+const leer=async url=>{const r=await fetch(url);if(!r.ok)throw Error('No se pudo leer el fotograma');return r.json()};
+let lista,actual=-1,activo=1,datos,modificado=false,anterior=[],arrastre=null,imagen,ocupado=false;
+const tiempo=t=>new Date(Math.round(t*1000)).toISOString().slice(11,19);
+for (const [k,v] of Object.entries(escenas)) {
+ const label=document.createElement('label'), check=document.createElement('input');
+ check.type='checkbox';check.id=k;
+ check.onchange=()=>{snapshot();datos.etiquetas=Object.keys(escenas).filter(k=>$(k).checked);};
+ label.append(check,v);$('escenas').append(label);
+}
+for (const [j,n] of nombres.entries()){
+ const b=document.createElement('button');b.innerHTML='<i style="--c:'+color[j]+'"></i>'+n+'<small></small>';
+ b.onclick=()=>seleccionar(j);$('lineas').append(b);
+}
+function seleccionar(j){
+ activo=j;
+ $('tipo').selectedIndex=datos?.lineas[j][0]?.[2]??0;
+ refrescar();
+}
+function snapshot(){
+ anterior.push(structuredClone(datos));if(anterior.length>100)anterior.shift();
+ modificado=true;$('error').textContent='';
+}
+function refrescar(){
+ if(!imagen)return;
+ ctx.drawImage(imagen,0,0,1280,720);
+ if(datos.horizonte){ctx.fillStyle='#fffb';ctx.fillRect(0,datos.horizonte*2,1280,2)}
+ for(const [j,l] of datos.lineas.entries()){
+   const b=$('lineas').children[j];b.classList.toggle('act',j===activo);b.querySelector('small').textContent=l.length+' pts';
+   ctx.lineJoin='round';ctx.beginPath();
+   for(const [x,y] of [...l].sort((a,b)=>a[1]-b[1]))ctx.lineTo(x*2,y*2);
+   ctx.strokeStyle='#122531aa';ctx.lineWidth=7;ctx.stroke();
+   ctx.strokeStyle=color[j];ctx.lineWidth=4;ctx.stroke();
+   for(const [x,y] of l){ctx.fillStyle=color[j];ctx.beginPath();ctx.arc(x*2,y*2,j===activo?7:5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#10262d';ctx.lineWidth=2;ctx.stroke()}
+ }
+ for(const k in escenas)$(k).checked=datos.etiquetas.includes(k);
+ $('vacio').checked=datos.sinCarril;
+ $('h').value=datos.horizonte??'';
+ $('deshacer').disabled=!anterior.length;
+ $('estado').textContent=lista.listos.length+' de 300 revisados';
+ $('barra').value=lista.listos.length;
+}
+async function ir(i){
+ if(ocupado||i<0||i>=300||!Number.isInteger(i))return;
+ if(modificado&&!confirm('Hay cambios sin guardar. ¿Descartarlos?')){$('ir').value=actual+1;return}
+ ocupado=true;
+ try{
+  const img=new Image();img.src='/'+i+'.jpg';
+  const [m]=await Promise.all([leer('/'+i+'.json'),img.decode()]);
+  datos=m||{lineas:[[],[],[],[]],etiquetas:[],horizonte:null,sinCarril:false};
+  imagen=img;actual=i;anterior=[];arrastre=null;modificado=false;
+  $('ir').value=i+1;$('titulo').textContent='Fotograma '+(i+1)+' de 300';
+  $('tiempo').textContent=tiempo(lista.ids[i]/lista.fps)+' · '+lista.ids[i];
+  $('prev').disabled=i===0;$('sig').disabled=i===299;
+  $('error').textContent='';seleccionar(1);
+ }catch(e){$('error').textContent=e.message}
+ finally{ocupado=false}
+}
+function xy(e) {
+ const b=c.getBoundingClientRect();
+ return [Math.max(0,Math.min(639,Math.round((e.clientX-b.left)*640/b.width))),Math.max(0,Math.min(359,Math.round((e.clientY-b.top)*360/b.height)))];
+}
+c.oncontextmenu=e=>e.preventDefault();
+c.onpointerdown=e=>{
+ if(!imagen||ocupado)return;
+ const [x,y]=xy(e),l=datos.lineas[activo];
+ const i=l.findIndex(([a,b])=>Math.hypot(a-x,b-y)<7);
+ if(e.button===2){if(i>=0){snapshot();l.splice(i,1);refrescar()}return}
+ if(e.button!==0)return;
+ snapshot();datos.sinCarril=false;
+ if(i<0){const misma=l.findIndex(p=>p[1]===y);if(misma>=0)l.splice(misma,1);l.push([x,y,$('tipo').selectedIndex])}
+ arrastre=i>=0?i:l.length-1;c.setPointerCapture(e.pointerId);refrescar();
+};
+c.onpointermove=e=>{if(arrastre!==null){datos.lineas[activo][arrastre]=[...xy(e),$('tipo').selectedIndex];refrescar()}};
+c.onlostpointercapture=()=>arrastre=null;
+$('tipo').onchange=()=>{snapshot();for(const p of datos.lineas[activo])p[2]=$('tipo').selectedIndex;refrescar()};
+$('deshacer').onclick=()=>{if(anterior.length){datos=anterior.pop();seleccionar(activo)}};
+$('h').onchange=()=>{snapshot();datos.horizonte=$('h').value?+$('h').value:null;refrescar()};
+$('vacio').onchange=()=>{snapshot();datos.sinCarril=$('vacio').checked;if(datos.sinCarril)datos.lineas=[[],[],[],[]];refrescar()};
+$('ir').onchange=()=>ir(+$('ir').value-1);
+$('prev').onclick=()=>ir(actual-1);$('sig').onclick=()=>ir(actual+1);
+const pendiente=()=>lista.ids.findIndex((_,j)=>!lista.listos.includes(j));
+$('falta').onclick=()=>ir(pendiente());
+$('guardar').onclick=async()=>{
+ if(ocupado||!datos)return;
+ if(datos.lineas.some(l=>l.length===1||new Set(l.map(p=>p[1])).size!==l.length)){$('error').textContent='Marca al menos dos filas distintas por línea y un solo punto en cada fila.';return}
+ if(!datos.sinCarril&&datos.lineas.every(l=>!l.length)){$('error').textContent='Traza una línea o marca que no se identifica el carril.';return}
+ ocupado=true;
+ try{
+   const r=await fetch('/'+actual+'.json',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(datos)});
+   if(!r.ok)throw Error('No se pudo guardar. Revisa las coordenadas y el horizonte.');
+   if(!lista.listos.includes(actual))lista.listos.push(actual);
+   modificado=false;ocupado=false;refrescar();
+   if(pendiente()>=0)await ir(actual<299&&!lista.listos.includes(actual+1)?actual+1:pendiente());
+   else $('error').textContent='Las 300 correcciones están guardadas. Ya puedes ejecutar la evaluación.';
+ }catch(e){$('error').textContent=e.message}finally{ocupado=false}
+};
+window.addEventListener('keydown',e=>{if(e.target.matches('input,select')||ocupado||arrastre!==null)return;
+ if(/^[1-4]$/.test(e.key))seleccionar(+e.key-1);
+ if(e.key==='z'&&e.ctrlKey){e.preventDefault();$('deshacer').click()}
+ if(e.key==='Enter'&&e.ctrlKey)$('guardar').click();
+});
+window.addEventListener('beforeunload',e=>{if(modificado){e.preventDefault();e.returnValue=''}});
+leer('/indice').then(l=>{lista=l;ir(Math.max(0,pendiente()))}).catch(e=>$('error').textContent=e.message);
+</script>
+</body>
+</html>
