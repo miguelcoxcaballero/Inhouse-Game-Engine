@@ -1,0 +1,37 @@
+// Arranque y bucle principal del simulador.
+import * as THREE from 'three';
+import { Road } from './road.js';
+import { Fleet } from './cars.js';
+import { cargarTexturas } from './mundo/base.js';
+import { crearCielo, SOL } from './mundo/cielo.js';
+import { terreno, calzada, uCam } from './mundo/suelo.js';
+import { equipar } from './mundo/via.js';
+import { ciudad } from './mundo/ciudad.js';
+import { Vegetacion } from './mundo/plantas.js';
+import { crearRender, Imagen, CALIDAD } from './render.js';
+import { Coche } from './fisica.js';
+import { Entrada } from './entrada.js';
+import { Camara } from './camara.js';
+import { Sonido } from './sonido.js';
+const q = new URLSearchParams(location.search), $ = i => document.getElementById(i), carga = (t, f) => { $('fase').textContent = t; $('barra').style.width = f * 100 + '%'; return new Promise(r => setTimeout(r, 0)); };
+const S = window.sim = { q, listo: false }; const errores = S.errores = []; addEventListener('error', e => errores.push(String(e.message))); addEventListener('unhandledrejection', e => errores.push(String(e.reason?.stack || e.reason)));
+async function arrancar() {
+  const semilla = +(q.get('semilla') || 7), nivel = q.get('calidad') || localStorage.getItem('calidad') || 'alta', cal = { ...(CALIDAD[nivel] || CALIDAD.alta) }; if (q.has('textura')) cal.aTextura = [innerWidth, innerHeight]; for (const k of ['ao', 'brillo', 'msaa', 'sombras', 'hierba']) if (q.has(k)) cal[k] = +q.get(k); await carga('Iniciando gráficos', .02);
+  const render = S.render = await crearRender(q); const gpu = S.gpu = render.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2'; $('vista').append(render.domElement); const dpr = Math.min(q.has('dpr') ? +q.get('dpr') : Math.min(devicePixelRatio, cal.dpr), 2); render.setPixelRatio(dpr); render.setSize(innerWidth, innerHeight);
+  await cargarTexturas(f => { $('barra').style.width = 5 + f * 35 + '%'; }); await carga('Trazando carretera', .42); const road = S.road = new Road(semilla), escena = S.escena = new THREE.Scene(); const cielo = S.cielo = crearCielo(render, escena, cal);
+  await carga('Levantando terreno', .5); const mundo = new THREE.Group(); escena.add(mundo); const sin = (q.get('sin') || '').split(','); if (!sin.includes('terreno')) S.nv = terreno(road, mundo); if (!sin.includes('calzada')) calzada(road, mundo); await carga('Señales y biondas', .66); if (!sin.includes('via')) equipar(road, escena); await carga('Construyendo ciudad', .72); if (!sin.includes('ciudad')) ciudad(road, escena, cal); await carga('Plantando', .84); const veg = S.veg = sin.includes('veg') ? { actualizar() { } } : new Vegetacion(road, escena, cal);
+  const s0 = (q.has('s') ? +q.get('s') : .02) * road.L, coche = S.coche = new Coche(road, s0); if (q.has('v')) coche.vx = +q.get('v') / 3.6;
+  const yo = S.yo = new Fleet('compacto', 1, { ego: true, size: 2048 }).addTo(escena); yo.count(1); yo.setColor(0, new THREE.Color('#9aa1a6'));
+  const ent = S.ent = new Entrada(render.domElement), cam = S.cam = new Camara(innerWidth / innerHeight), son = S.son = new Sonido(), img = S.img = new Imagen(render, escena, cam.c, cal); if (q.has('cam')) cam.modo = +q.get('cam');
+  addEventListener('resize', () => { cam.c.aspect = innerWidth / innerHeight; cam.c.updateProjectionMatrix(); render.setSize(innerWidth, innerHeight); });
+  const M = S.M = new THREE.Matrix4(), susp = new THREE.Matrix4(), eu = new THREE.Euler(), luces = S.luces = { izq: 0, der: 0, on: 0, faros: 0, t: 0 }; let acum = 0; const DT = 1 / 120;
+  const eventos = () => { for (const e of ent.sacar()) { if (e === 'KeyV') { cam.modo = (cam.modo + 1) % 4; } else if (e === 'KeyH') luces.faros = luces.faros ? 0 : 1; else if (e === 'ArrowLeft') { luces.izq = !luces.izq; luces.der = 0; luces.t = 0; } else if (e === 'ArrowRight') { luces.der = !luces.der; luces.izq = 0; luces.t = 0; } else if (e === 'KeyR') { const f = road.surface(coche.x, coche.z, coche.hint); coche.colocar(f.s, 2, f.u < 0 ? -1 : 1); cam.yaw = null; } else if (e === 'KeyK') { const L = Object.keys(CALIDAD), n = L[(L.indexOf(nivel) + 1) % L.length]; localStorage.setItem('calidad', n); const u = new URL(location.href); u.searchParams.delete('calidad'); location.href = u; } } };
+  S.mover = dt => { eventos(); const o = S.orden = ent.paso(dt, coche); acum = Math.min(acum + dt, .1); while (acum >= DT) { coche.paso(DT, o); acum -= DT; } };
+  S.pintar = dt => {
+    eu.set(-coche.pit0, Math.PI / 2 - coche.yaw, -coche.rol0, 'YXZ'); M.makeRotationFromEuler(eu).setPosition(coche.x, coche.y0, coche.z); eu.set(-(coche.pit - coche.pit0), 0, -(coche.rol - coche.rol0)); susp.makeRotationFromEuler(eu); susp.setPosition(0, coche.y - coche.y0, 0); luces.t += dt; const pr = (luces.izq || luces.der) && luces.t % .72 < .38; if (pr !== luces.on) { luces.on = pr; son.tic(pr); }
+    yo.set(0, M, coche.rueda, -coche.dir, coche.freno > .02 ? 1 : 0, pr && luces.izq ? 1 : 0, pr && luces.der ? 1 : 0, luces.faros, susp); yo.commit(); S.Mc = M.clone().multiply(susp); cam.actualizar(dt, coche, ent, S.Mc, road); yo.body.visible = cam.modo !== 3; uCam.value.copy(cam.c.position); cielo.seguir(new THREE.Vector3(coche.x, coche.y, coche.z)); cielo.esf.position.copy(cam.c.position); veg.actualizar(cam.c.position, coche.info.s); son.paso(coche, ent.k('KeyE'), cam.modo === 3); coche.choque = 0; img.dibujar();
+  };
+  await carga('Compilando sombreadores', .93); S.mover(DT); S.pintar(DT); $('carga').remove(); S.listo = true; let ant = performance.now(), nf = 0, tf = ant;
+  if (!q.has('paso')) render.setAnimationLoop(() => { const t = performance.now(), dt = Math.min((t - ant) / 1000, .1); ant = t; S.mover(dt); S.pintar(dt); nf++; if (t - tf > 500) { $('fps').textContent = `${Math.round(nf * 1000 / (t - tf))} FPS · ${gpu} · ${nivel}`; $('vel').textContent = Math.round(Math.abs(coche.vx) * 3.6); $('marcha').textContent = coche.atras ? 'R' : coche.marcha; nf = 0; tf = t; } });
+}
+arrancar().catch(e => { errores.push(String(e.stack || e)); console.error(e); $('fase').textContent = 'Error: ' + e.message; });
