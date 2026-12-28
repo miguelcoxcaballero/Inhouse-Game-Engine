@@ -1,8 +1,8 @@
 <!doctype html><meta charset=utf8><style>body{margin:0;background:#888}</style><script type="importmap">{"imports":{"three":"./lib/three.webgpu.js","three/webgpu":"./lib/three.webgpu.js","three/tsl":"./lib/three.tsl.js","three/addons/":"./lib/addons/"}}</script>
-<script type=module>
+<script>window.errores=[]</script><script type=module>
 // Visor: ?v=x,y,z cámara, ?m=x,y,z objetivo, ?f=campo, ?luz, ?freno, ?todos (tráfico)
 import * as THREE from 'three';import{Megane}from'./src/megane.js';import{cargarTexturas}from'./src/mundo/base.js';import{crearCielo}from'./src/mundo/cielo.js';import{Fleet}from'./src/cars.js';
-window.errores=[];addEventListener('unhandledrejection',e=>errores.push(String(e.reason?.stack||e.reason)));addEventListener('error',e=>errores.push(e.message));
+addEventListener('unhandledrejection',e=>errores.push(String(e.reason?.stack||e.reason)));addEventListener('error',e=>errores.push(e.message));
 const q=new URLSearchParams(location.search),r=new THREE.WebGPURenderer({antialias:true,forceWebGL:!q.has('gpu')});r.setSize(innerWidth,innerHeight);document.body.append(r.domElement);r.toneMapping=THREE.AgXToneMapping;r.toneMappingExposure=.62;r.shadowMap.enabled=true;await r.init();
 const s=new THREE.Scene();await cargarTexturas(()=>{},true);const ci=crearCielo(r,s,{sombras:2048,cascadas:[5,20]});ci.seguir(new THREE.Vector3());const g=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.MeshStandardMaterial({color:'#6c6b69',roughness:.95}));g.rotation.x=-Math.PI/2;g.receiveShadow=true;s.add(g);
 if(q.has('todos')){const M=new THREE.Matrix4(),cs=['#a01c1f','#54585d','#1d3557','#e9eaea','#e9eaea','#c81e1e','#dcdcdc'];['utilitario','berlina','familiar','suv','furgoneta','autobus','camion'].forEach((k,i)=>{const f=new Fleet(k,1,{size:1024}).addTo(s);f.count(1);f.setColor(0,new THREE.Color(cs[i]));M.makeTranslation((i-3)*-3.6,0,0);f.set(0,M,0,0,0,0,0,0);f.commit()})}
