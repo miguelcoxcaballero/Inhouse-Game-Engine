@@ -26,7 +26,7 @@ export class Piloto {
   // si las líneas saltan de sitio (un carril que se acaba), no se da un volantazo: se va hacia el nuevo centro poco a poco y solo con el lado libre
   incorporar(dt, v) {
     const y = this.L?.ok ? this.Lh?.y0 : undefined; if (y !== undefined && this.yAnt !== undefined && Math.abs(y - this.yAnt) > .6) this.desvio = clamp(this.desvio - (y - this.yAnt), -3.6, 3.6); this.yAnt = y;
-    const s = -Math.sign(this.desvio), ocupado = Math.abs(this.desvio) > .3 && this.V.some(q => q.n > 2 && q.vx > -2 && q.Y * s > .8 && q.Y * s < 4.2 && Math.abs(q.X) - q.lar / 2 - 2.2 < (q.X < 0 ? 1.5 + Math.max(0, q.vx - v) * 1.5 : 1.5 + Math.max(0, v - q.vx) * 1.2));
+    const s = -Math.sign(this.desvio), ocupado = Math.abs(this.desvio) > .3 && this.V.some(q => q.n > 2 && q.vx > -2 && q.Y * s > .8 && q.Y * s < 4.2 && Math.abs(q.rel) < (Math.abs(q.vx) < 1 ? 1.2 : 2) /* en el carril al que voy; un aparcado no cuenta */ && Math.abs(q.X) - q.lar / 2 - 2.2 < (q.X < 0 ? 1.5 + Math.max(0, q.vx - v) * 1.5 : 1.5 + Math.max(0, v - q.vx) * 1.2));
     if (!ocupado) this.desvio -= Math.sign(this.desvio) * Math.min(Math.abs(this.desvio), dt * Math.min(.9, .15 + Math.abs(this.desvio) * 2)); this.esperaHueco = ocupado;
   }
   cambio(dt, v) {
