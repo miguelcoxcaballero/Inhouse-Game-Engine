@@ -91,8 +91,8 @@ def bloque(nombre, pos, fin, total):
         return datos
 
 
-def descargar(nombre, carpeta):
-    tam, esperado = ARCHIVOS[nombre]
+def descargar(nombre, carpeta, archivos=None):
+    tam, esperado = (ARCHIVOS if archivos is None else archivos)[nombre]
     destino = carpeta / nombre
     destino.parent.mkdir(parents=True, exist_ok=True)
     temporal = destino.with_name(destino.name + ".parte")
