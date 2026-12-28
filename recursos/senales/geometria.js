@@ -185,8 +185,8 @@ export function fundir(entradas) {
         acabado[u]=valores[4];acabado[u+1]=valores[5];acabado[u+2]=valores[6];
         if(a[0]) {
           const u=attr.uv.getX(i),t=attr.uv.getY(i);
-          uv[k]=tile.x+tile.s*u;uv[k+1]=tile.y+tile.s*t;
-          uvLejos[k]=lejos.x+lejos.s*u;uvLejos[k+1]=lejos.y+lejos.s*t;
+          uv[k]=tile.x+tile.sx*u;uv[k+1]=tile.y+tile.sy*t;
+          uvLejos[k]=lejos.x+lejos.sx*u;uvLejos[k+1]=lejos.y+lejos.sy*t;
         }
       }
       const ar=geo.index?.array;

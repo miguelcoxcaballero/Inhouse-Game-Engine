@@ -86,10 +86,13 @@ function caras(entradas,opciones) {
   dibujos.forEach(({celda,dibujo:trazar},i)=>{
     const x=(i%columnas)*paso+margen,y=Math.floor(i/columnas)*paso+margen;
     const d=trazar();
-    ctx.save();ctx.beginPath();ctx.rect(x,y,ancho,ancho);ctx.clip();
-    d.pintar(ctx,x,y,ancho,ancho);
+    // Respetar la proporción real de cada placa también en el mipmap.
+    // Una banda alta comprimida en un cuadrado se emborronaría en vertical.
+    const k=ancho/Math.max(d.w,d.h),w=d.w*k,h=d.h*k;
+    ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+    d.pintar(ctx,x,y,w,h);
     ctx.restore();
-    celda.x=x/lado;celda.y=1-(y+ancho)/lado;celda.s=ancho/lado;
+    celda.x=x/lado;celda.y=1-(y+h)/lado;celda.sx=w/lado;celda.sy=h/lado;
   });
   const mapa=new T.CanvasTexture(canvas);
   mapa.name='Señalización vertical';mapa.anisotropy=1;
