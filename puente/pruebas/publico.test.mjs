@@ -374,8 +374,8 @@ test('una caída queda apuntada y un cierre normal no', async t => {
   t.after(()=>antes?Object.defineProperty(globalThis,'localStorage',antes):delete globalThis.localStorage);
   const d=await import('../directo/diario.mjs');
   assert.equal(d.ultimaCaida(false),null);
-  d.empezarDiario('gpu',1000); d.apuntar('Arrancando Android',3000); d.apuntar('',4000); d.apuntar('',134000);
-  assert.deepEqual(d.ultimaCaida(false),{gpu:true,fase:'Arrancando Android'});
+  d.empezarDiario(1000); d.apuntar('Arrancando Android',3000); d.apuntar('',4000); d.apuntar('',134000);
+  assert.deepEqual(d.ultimaCaida(false),{fase:'Arrancando Android'});
   assert.equal(d.ultimaCaida(true),null);
   d.cerrarDiario(); d.apuntar('tarde'); assert.equal(d.ultimaCaida(false),null);
   m.set('diarioWaze','{'); assert.equal(d.ultimaCaida(false),null);
