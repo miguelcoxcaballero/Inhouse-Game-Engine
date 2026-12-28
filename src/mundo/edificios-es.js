@@ -455,7 +455,7 @@ export function datosEdificios(lista, opciones = {}, cache, reutilizar) {
             ocupado(cx * .72 + foco[0] * .28, cz * .72 + foco[1] * .28, e.caja);
         }
         const tapada = ocupado(x + dx * ancho * .5 - dz * .32, z + dz * ancho * .5 + dx * .32, e.caja);
-        const ciega = tapada > e.altura * .3 && tapada > 2.5; f.lote = lotes.lejos; const R = E.remonte && !ciega ? E : E.remonte ? { ...E, pisos: e.pisos, altura: e.altura, remonte: 0 } : E; if (!patio && !tapada) f.volado = vuela(R, f, ocupado); pared(R, f, lejos || ciega, patio, ciega); if (R.remonte) remonte(f, R); f.lote = lotes.obra;
+        const ciega = tapada > e.altura * .3 && tapada > 2.5; f.lote = lotes.lejos; const R = E.remonte && !ciega ? E : E.remonte ? { ...E, pisos: e.pisos, altura: e.altura, remonte: 0 } : E; if (!patio && !tapada) f.volado = vuela(R, f, ocupado); const oculta = !patio && tapada >= e.altura - .05 && [.06, .94].every(t => ocupado(x + dx * ancho * t - dz * .32, z + dz * ancho * t + dx * .32, e.caja) >= e.altura - .05); /* medianera entera tapada por la casa de al lado: no se ve nunca */ if (!oculta) pared(R, f, lejos || ciega, patio, ciega); if (R.remonte) remonte(f, R); f.lote = lotes.obra;
         // El portal permanece en el mismo frente al mover la cámara.
         if (local && !tapada && !patio && ancho > (e.acceso?.ancho ?? 0)) e.acceso = f;
         if (!lejos && !ciega && !patio && ancho >= Math.min(2.4, E.modulo * .62)) {
