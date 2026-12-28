@@ -58,7 +58,7 @@ async function arrancar() {
     S.postura(); tra.dibujar(coche, luces.faros, S.t); luces.t += dt; const pr = (luces.izq || luces.der) && luces.t % .72 < .38; if (pr !== luces.on) { luces.on = pr; son.tic(pr); }
     yo.luces(coche.freno > .02 || coche.mano > .5 ? 1 : 0, luces.faros, pr && luces.izq ? 1 : 0, pr && luces.der ? 1 : 0); mt.paso(dt); cam.actualizar(dt, coche, ent, S.Mc, road); uCam.value.copy(cam.c.position); cielo.esf.position.copy(cam.c.position); veg.mira?.(cam.c); veg.actualizar(cam.c.position, coche.info.s); rec.mat = true; son.paso(coche, ent.k('KeyE'), cam.modo === 3); coche.choque = 0; img.dibujar(); esp?.paso(cam.modo === 3, cam.c);
   };
-  await carga('Compilando sombreadores', .93); S.mover(DT); S.pintar(DT); $('carga').remove(); S.listo = true; let ant = performance.now(), nf = 0, tf = ant;
+  await carga('Compilando sombreadores', .93); S.mover(DT); S.pintar(DT); $('carga').remove(); S.listo = true; if (q.has('medir')) import('./medir.js').then(m => m.medir(S)).catch(e => errores.push('medir: ' + e.stack)); let ant = performance.now(), nf = 0, tf = ant;
   if (!q.has('paso')) render.setAnimationLoop(() => { const t = performance.now(), dt = Math.min((t - ant) / 1000, .1); ant = t; S.mover(dt); S.pintar(dt); esc.paso(dt); ui.paso(S, dt); pue.camaras(S.Mc, S.t); nf++; if (t - tf > 500) { $('fps').textContent = `${Math.round(nf * 1000 / (t - tf))} FPS · ${gpu} · ${nivel}`; nf = 0; tf = t; } });
 }
 arrancar().catch(e => { errores.push(String(e.stack || e)); console.error(e); $('fase').textContent = 'Error: ' + e.message; });
