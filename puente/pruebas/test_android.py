@@ -1,0 +1,205 @@
+"""Pruebas sin dispositivo. Todos los ZIP usan bytes sintéticos."""
+
+import asyncio
+from io import BytesIO
+from pathlib import Path
+from types import SimpleNamespace
+import tempfile
+import unittest
+from unittest.mock import patch, AsyncMock
+from zipfile import ZipFile
+
+from PIL import Image
+
+import android
+import apkm
+import control
+import mensajes_pb2 as pb
+
+NOMBRES = [
+    "base.apk",
+    "split_config.arm64_v8a.apk",
+    "split_config.xxhdpi.apk",
+    "split_config.es.apk",
+]
+
+
+class Paquete(unittest.IsolatedAsyncioTestCase):
+    async def test_apkm_seleccion_y_limpieza(self):
+        for resultado in ["Success", "Failure [INSTALL_FAILED_NO_MATCHING_ABIS]"]:
+            with tempfile.TemporaryDirectory() as carpeta:
+                ruta = Path(carpeta) / "mi paquete.apkm"
+                with ZipFile(ruta, "w") as z:
+                    for nombre in NOMBRES + [
+                        "split_config.xhdpi.apk",
+                        "split_config.en.apk",
+                        "split_config.armeabi_v7a.apk",
+                        "../no.apk",
+                    ]:
+                        z.writestr(nombre, b"contenido de prueba")
+                archivos = []
+
+                async def adb(*args, timeout):
+                    self.assertEqual(args[:2], ("install-multiple", "-r"))
+                    archivos.extend(Path(p) for p in args[2:])
+                    self.assertEqual([p.name for p in archivos], NOMBRES)
+                    for p in archivos:
+                        self.assertEqual(p.read_bytes(), b"contenido de prueba")
+                    return resultado
+
+                if resultado == "Success":
+                    await apkm.instalar(ruta, 440, adb)
+                else:
+                    with self.assertRaisesRegex(
+                        apkm.ErrorPaquete, "INSTALL_FAILED_NO_MATCHING_ABIS"
+                    ):
+                        await apkm.instalar(ruta, 440, adb)
+                self.assertFalse(archivos[0].parent.exists())
+
+    def test_xapk_y_splits_incompletos(self):
+        def elegir(nombres):
+            return apkm.elegir([SimpleNamespace(filename=n) for n in nombres], 440)
+
+        xapk = [
+            "com.waze.apk",
+            "config.arm64_v8a.apk",
+            "config.xxxhdpi.apk",
+            "config.es.apk",
+        ]
+        self.assertEqual(elegir(xapk + ["config.en.apk"]), xapk)
+        for malos in [
+            NOMBRES + ["base.apk"],
+            NOMBRES[1:],
+            NOMBRES[:-1],
+            [],
+            NOMBRES[:2],
+        ]:
+            with self.assertRaises(apkm.ErrorPaquete):
+                elegir(malos)
+
+
+class Adaptador(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.control = control.Control(1, "prueba")
+        self.control.llamar = AsyncMock()
+        self.adb = AsyncMock()
+        self.addAsyncCleanup(self.control.cerrar)
+
+    def test_descubrimiento_por_nombre_puerto_y_autenticacion(self):
+        with (
+            tempfile.TemporaryDirectory() as d,
+            patch("control.directorios", return_value=[Path(d)]),
+        ):
+            f = Path(d) / "pid_123.ini"
+            base = "avd.name=Ejemplo\nport.serial=5584\ngrpc.port=8554\n"
+            f.write_text(base)
+            self.assertIsNone(control.descubrir("Ejemplo"))
+            f.write_text(base + "grpc.token=valor=\n")
+            self.assertIsNone(control.descubrir("Otro"))
+            self.assertEqual(control.descubrir("Ejemplo"), (8554, "valor="))
+            f.write_text(base.replace("5584", "5554") + "grpc.token=valor\n")
+            self.assertIsNone(control.descubrir("Ejemplo"))
+
+    def test_jpeg_rgb_y_captura_vacia(self):
+        with self.assertRaises(ValueError):
+            control.convertir(pb.Captura())
+        foto = pb.Captura(
+            format=pb.Formato(width=16, height=32),
+            image=(b"\xff\0\0" * 256 + b"\0\0\xff" * 256),
+        )
+        with Image.open(BytesIO(control.convertir(foto))) as img:
+            self.assertGreater(img.getpixel((8, 3))[0], 240)
+            self.assertGreater(img.getpixel((8, 28))[2], 240)
+
+    async def test_coordenadas_presion_y_teclas(self):
+        for fase, presion in [("baja", 512), ("mueve", 512), ("sube", 0)]:
+            await self.control.enviar(
+                dict(k="toque", id=4, fase=fase, x=1, y=0), 1080, 2340, self.adb
+            )
+            metodo, toques = self.control.llamar.call_args.args
+            self.assertEqual(metodo, "sendTouch")
+            self.assertEqual(
+                toques.touches[0], pb.Dedo(identifier=4, x=1079, y=0, pressure=presion)
+            )
+        for tecla, nombre in [("atras", "GoBack"), ("inicio", "GoHome")]:
+            await self.control.enviar(dict(k="tecla", v=tecla), 1080, 2340, self.adb)
+            self.control.llamar.assert_awaited_with(
+                "sendKey", pb.Tecla(key=nombre, eventType=2)
+            )
+        self.adb.assert_not_called()
+
+    async def test_texto_unicode_nunca_es_un_argumento_adb(self):
+        texto = "Calle Colón, Valencia & 'áéí' $()"
+        await self.control.enviar(dict(k="texto", v=texto), 1080, 2340, self.adb)
+        self.control.llamar.assert_awaited_with(
+            "setClipboard", pb.Portapapeles(text=texto)
+        )
+        self.adb.assert_awaited_once_with("shell", "input", "keyevent", "KEYCODE_PASTE")
+
+    async def test_unidades_gps(self):
+        await self.control.gps(
+            dict(lat=39.47, lon=-0.376, alt=15, vel=27.8, rumbo=184.5)
+        )
+        metodo, gps = self.control.llamar.call_args.args
+        self.assertEqual(metodo, "setGps")
+        self.assertEqual(
+            (gps.latitude, gps.longitude, gps.altitude, gps.speed, gps.bearing),
+            (39.47, -0.376, 15, 27.8, 184.5),
+        )
+
+
+class Supervision(unittest.IsolatedAsyncioTestCase):
+    def crear(self):
+        with patch("android.seleccionado", return_value="PuenteWaze34Play"):
+            return android.Android(
+                SimpleNamespace(waze=None, play=False, ventana=False, software=False)
+            )
+
+    async def test_reabre_waze_al_perder_el_proceso(self):
+        movil = self.crear()
+        estados = []
+        movil.al_cambiar = lambda: estados.append(movil.estado)
+        respuestas = iter(["123", "", "456"])
+
+        async def responder(*args, **kwargs):
+            if "pidof" in args:
+                return next(respuestas)
+
+        movil.pausa = AsyncMock(
+            side_effect=[None, None, None, None, asyncio.CancelledError()]
+        )
+        with patch("android.adb", side_effect=responder) as adb:
+            with self.assertRaises(asyncio.CancelledError):
+                await movil.mantener_waze()
+        self.assertEqual(len([c for c in adb.await_args_list if "start" in c.args]), 2)
+        self.assertEqual(
+            [e["waze"] for e in estados], [False, True, False, False, True]
+        )
+        self.assertIn("Nuevo intento", estados[2]["error"])
+
+    async def test_reconecta_tras_error_y_cierra_canal(self):
+        movil = self.crear()
+        canal = movil.control = AsyncMock()
+        movil.ciclo = AsyncMock(
+            side_effect=[
+                android.ErrorAndroid("Caída de prueba"),
+                asyncio.CancelledError(),
+            ]
+        )
+        with (
+            patch("android.asyncio.sleep", new=AsyncMock()),
+            self.assertRaises(asyncio.CancelledError),
+        ):
+            await movil.vigilar()
+        self.assertEqual(movil.ciclo.await_count, 2)
+        self.assertFalse(movil.estado["emulador"])
+        self.assertEqual(movil.estado["error"], "Caída de prueba")
+        canal.cerrar.assert_awaited_once()
+
+    async def test_sin_traduccion_no_instala(self):
+        movil = self.crear()
+        with (
+            patch("android.adb", side_effect=["x86_64", "0"]),
+            self.assertRaisesRegex(apkm.ErrorPaquete, "ARM64"),
+        ):
+            await movil.preparar()
