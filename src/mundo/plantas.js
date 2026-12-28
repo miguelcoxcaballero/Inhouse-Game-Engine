@@ -43,17 +43,61 @@ function hojas(list) { // tarjetas combadas -> geometría con normales de copa
   }
   return geo(p, ix, { uv: [u, 2], aH: [a, 2] }, n);
 }
+function normalesCilindro(g, lados, filas) {
+  g.computeVertexNormals();
+  // Las dos columnas a cada lado de la costura UV coinciden en posición.
+  // Al sombrearlas por separado se veía una raya al girar alrededor del árbol.
+  const n = g.attributes.normal, v = V3(), w = V3();
+  for (let j = 0; j <= filas; j++) {
+    const a = j * (lados + 1), b = a + lados;
+    v.fromBufferAttribute(n, a).add(w.fromBufferAttribute(n, b)).normalize();
+    n.setXYZ(a, v.x, v.y, v.z); n.setXYZ(b, v.x, v.y, v.z);
+  }
+  return g;
+}
+
 function arbol(e, r, k) { // k = fracción de tarjetas (nivel de detalle)
   const [x0, y0, z0, rx, ry, rz] = e.copa, L = [], cen = V3(x0, y0 - ry * .25, z0), N = e.n, am = k < .6 ? 1.42 : 1; const ramas = [];
   for (let i = 0; i < N; i++) { const va = k === 1 || Math.floor((i + 1) * k) > Math.floor(i * k); // la malla sencilla usa las mismas ramas, solo que menos y mayores: el cambio no se nota
     const f = Math.acos(1 - 2 * (i + .5) / N), g = i * 2.39996, rad = Math.pow(r.range(.18, 1), .42); let d = V3(Math.sin(f) * Math.cos(g), Math.cos(f), Math.sin(f) * Math.sin(g)); let q = 1; if (e.cono) q = lerp(1, clamp(.95 - .85 * d.y, .12, 1.25), e.cono); let hueco = false; if (!(e.cono > .5) || e.cono === 1) { const b = .5 + .5 * Math.sin(3 * g + ry * 9 + 2.2 * f) * Math.sin(2.6 * f + rx * 7); q *= .80 + .34 * b; hueco = b < .22 && i % 9 < 4; } // copa a bultos, con huecos por donde se ve el cielo
     const o = V3(x0 + d.x * rx * rad * q * .72, y0 + d.y * ry * rad * .86, z0 + d.z * rz * rad * q * .72), dir = V3(d.x + r.range(-.35, .35), d.y * .55 + e.up + r.range(-.3, .3), d.z + r.range(-.35, .35)).normalize(); const der = V3(r.range(-1, 1), r.range(-.5, .5), r.range(-1, 1)).cross(dir).normalize(), nor = der.clone().cross(dir).normalize(); if (nor.dot(d) < 0) nor.negate();
-    const t = e.t * r.range(.78, 1.15) * am; const H_ = o.addScaledVector(dir, -t * .32), cc = e.c[Math.floor(r() * e.c.length)]; if (!hueco && va) L.push({ o: H_, dir, der, nor, w: t, h: t, comba: t * .22, c: cc, som: clamp(.34 + .62 * rad + .16 * d.y, .22, 1), cen });
-    if (i % Math.max(1, Math.round(N / 14)) === 0) ramas.push(o);
+    const t = e.t * r.range(.78, 1.15) * am; const H_ = o.clone().addScaledVector(dir, -t * .32), cc = e.c[Math.floor(r() * e.c.length)]; if (!hueco && va) L.push({ o: H_, dir, der, nor, w: t, h: t, comba: t * .22, c: cc, som: clamp(.34 + .62 * rad + .16 * d.y, .22, 1), cen });
+    if (e.tronco && i % Math.max(1, Math.round(N / 14)) === 0) ramas.push(o.addScaledVector(dir, -t / am * .32));
   }
   let tr = null; if (e.tronco) {
-    const [h, r0, r1] = e.tronco, P = [], seg0 = k > .6 ? 10 : 6; const tubo = (a, b, ra, rb, onda) => { const seg = a.y <= 0 ? seg0 : Math.min(seg0, 5); const c = [], n = 5; for (let i = 0; i <= n; i++) { const t = i / n; c.push(V3(lerp(a.x, b.x, t) + Math.sin(t * 5 + ra * 40) * onda * (t * (1 - t) * 4), lerp(a.y, b.y, t), lerp(a.z, b.z, t) + Math.cos(t * 4 + ra * 30) * onda * (t * (1 - t) * 4))); } const cu = new THREE.CatmullRomCurve3(c), g = new THREE.TubeGeometry(cu, n * (k > .6 ? 2 : 1), ra, seg, false); const A = g.attributes.position, U = g.attributes.uv, m = n * (k > .6 ? 2 : 1); for (let i = 0; i < A.count; i++) { const t = Math.floor(i / (seg + 1)) / m, q = cu.getPointAt(t), s = lerp(ra, rb, t) / ra * (t < .12 && a.y <= 0 ? 1 + (.12 - t) * 5 : 1); A.setXYZ(i, q.x + (A.getX(i) - q.x) * s, q.y + (A.getY(i) - q.y) * s, q.z + (A.getZ(i) - q.z) * s); U.setXY(i, U.getY(i) * (ra > .1 ? 2 : 1), U.getX(i) * b.distanceTo(a) * .8); } g.computeVertexNormals(); return g.toNonIndexed(); };
-    const top = V3(r.range(-.2, .2), h, r.range(-.2, .2)); P.push(tubo(V3(0, -.3, 0), top, r0, r1, e.tor ? .12 : .05)); if (k > .5) for (const q of ramas) { const d = q.clone().sub(top).length(); if (d > .5) P.push(tubo(V3(top.x, h * r.range(.72, .98), top.z), q, r1 * .62, .015, .06)); }
+    const [h, r0, r1] = e.tronco, P = [], cerca = k > .6;
+    const tubo = (a, b, ra, rb, onda) => {
+      // Destinar más lados al fuste. Las ramillas finas necesitan menos cortes longitudinales.
+      const pie = a.y <= 0, seg = pie ? cerca ? 14 : 7 : cerca ? 5 : 3;
+      const m = pie ? cerca ? 10 : 5 : cerca ? 6 : 2;
+      const c = [];
+      for (let i = 0; i <= 5; i++) {
+        const t = i / 5, curvatura = onda * t * (1 - t) * 4;
+        c.push(V3(lerp(a.x, b.x, t) + Math.sin(t * 5 + ra * 40) * curvatura,
+          lerp(a.y, b.y, t), lerp(a.z, b.z, t) + Math.cos(t * 4 + ra * 30) * curvatura));
+      }
+      const cu = new THREE.CatmullRomCurve3(c), g = new THREE.TubeGeometry(cu, m, ra, seg, false);
+      const A = g.attributes.position, U = g.attributes.uv, largo = b.distanceTo(a) * .8;
+      for (let j = 0; j <= m; j++) {
+        const t = j / m, q = cu.getPointAt(t), base = pie ? Math.max(0, 1 - t / .32) ** 3 : 0;
+        for (let l = 0; l <= seg; l++) {
+          const i = j * (seg + 1) + l, giro = TAU * l / seg;
+          const raiz = base * (.62 + .18 * Math.sin(giro * 3 + ra * 10) + .11 * Math.cos(giro * 5));
+          const s = lerp(ra, rb, t) / ra * (1 + raiz);
+          A.setXYZ(i, q.x + (A.getX(i) - q.x) * s, q.y + (A.getY(i) - q.y) * s, q.z + (A.getZ(i) - q.z) * s);
+          U.setXY(i, U.getY(i) * (ra > .1 ? 2 : 1), U.getX(i) * largo);
+        }
+      }
+      return normalesCilindro(g, seg, m).toNonIndexed();
+    };
+    const top = V3(r.range(-.2, .2), h, r.range(-.2, .2));
+    P.push(tubo(V3(0, -.3, 0), top, r0, r1, e.tor ? .12 : .05));
+    for (let i = 0; i < ramas.length; i++) {
+      const q = ramas[i];
+      if (q.distanceTo(top) <= .5) continue;
+      const alto = h * r.range(.72, .98);
+      if (cerca || i % 5 === 2) P.push(tubo(V3(top.x, alto, top.z), q, r1 * .62, .015, .06));
+    }
     if (k > .5) for (let i = 0; i < (e.seco || 0); i++) { const a = r() * TAU, y = h * r.range(.35, .8), l = r.range(.5, 1.3); P.push(tubo(V3(top.x * y / h, y, top.z * y / h), V3(Math.cos(a) * l, y + r.range(-.25, .3), Math.sin(a) * l), .032, .008, .10)); } // ramas secas sin hoja en la parte baja
     tr = mergeGeometries(P);
   }
@@ -143,7 +187,7 @@ function palmera(r, k, largos) {
     }
     if (i % 2 === 0) L.push({ o: V3(dir.x * .1, H, dir.z * .1), dir: V3(dir.x * Math.cos(el - .5), Math.sin(el - .5), dir.z * Math.cos(el - .5)), der: V3(-dir.z * .8, .4, dir.x * .8).normalize(), w: 1.1, h: len, c: 12, som: .8 });
   }
-  const g = new THREE.CylinderGeometry(.17, .24, H + .3, k > .6 ? 14 : 8, 12); { const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const f = 1 + .07 * Math.sin(q.getY(i) * 9) + (q.getY(i) > H / 2 - .6 ? .35 : 0); q.setX(i, q.getX(i) * f); q.setZ(i, q.getZ(i) * f); } } g.translate(0, H / 2 - .15, 0); { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * .48, u.getY(i) * 5); } g.computeVertexNormals();
+  const g = new THREE.CylinderGeometry(.17, .24, H + .3, k > .6 ? 14 : 8, 12); { const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const f = 1 + .07 * Math.sin(q.getY(i) * 9) + (q.getY(i) > H / 2 - .6 ? .35 : 0); q.setX(i, q.getX(i) * f); q.setZ(i, q.getZ(i) * f); } } g.translate(0, H / 2 - .15, 0); { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * .48, u.getY(i) * 5); } normalesCilindro(g, k > .6 ? 14 : 8, 12);
   return { h: geo(P, I, { uv: [U, 2], aH: [A, 2] }, N), t: g.toNonIndexed(), L };
 }
 const mata = (r, c, w, h, n) => { const L = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI + r.range(-.2, .2), d = V3(Math.cos(a), 0, Math.sin(a)), nor = V3(-d.z, 0, d.x); L.push({ o: nor.clone().multiplyScalar(r.range(-.1, .1)).setY(-.03), dir: V3(nor.x * .18, 1, nor.z * .18).normalize(), der: d, nor, w, h, comba: 0, c, som: 1, cen: V3(0, -1.2, 0) }); } return hojas(L); };
@@ -161,7 +205,7 @@ export function mallasPlanta(k, r, especies = E) {
     return { a, b, e: { copa: [0, 7.6, 0, 2.6, 1.6, 2.6], t: 1.2, tronco: [7.4, .2, .15] } };
   }
   const q = Math.floor(r() * 1e9), e = especies[k];
-  return { a: arbol(e, rng(q), 1), b: arbol(e, rng(q), .42), e };
+  return { a: arbol(e, rng(q), 1), b: arbol(e, rng(q), e.tronco ? .39 : .42), e };
 }
 
 export class Vegetacion {

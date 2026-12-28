@@ -22,3 +22,32 @@ test('la malla sencilla de la palmera conserva los ejes de las 25 pencas que mue
     }
   }
 });
+
+
+test('una misma línea de corteza comparte normal en ambos lados del atlas UV', () => {
+  for (const k of ['olivo', 'pino', 'platano', 'palmera']) {
+    const { a, b } = mallasPlanta(k, rng(37));
+    for (const { t } of [a, b]) {
+      const { position: p, normal: n, uv } = t.attributes;
+      const vistos = new Map();
+      let uniones = 0;
+      for (let i = 0; i < p.count; i++) {
+        const xyz = [p.getX(i), p.getY(i), p.getZ(i)];
+        const normal = [n.getX(i), n.getY(i), n.getZ(i)];
+        assert.ok(xyz.every(Number.isFinite));
+        assert.ok(Math.abs(Math.hypot(...normal) - 1) < 1e-5);
+        // En las tapas de la palmera se quiere una arista dura.
+        if (k === 'palmera' && Math.abs(normal[1]) > .99) continue;
+        const clave = xyz.map(v => Math.round(v * 1e5)).join(',');
+        const anterior = vistos.get(clave);
+        if (!anterior) vistos.set(clave, { normal, u: uv.getX(i) });
+        else if (Math.abs(uv.getX(i) - anterior.u) > .4) {
+          uniones++;
+          assert.deepEqual(normal, anterior.normal);
+        }
+      }
+      assert.ok(uniones > 5);
+    }
+    assert.ok(a.t.attributes.position.count > b.t.attributes.position.count);
+  }
+});
