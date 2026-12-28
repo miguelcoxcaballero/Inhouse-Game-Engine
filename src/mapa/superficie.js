@@ -1,5 +1,5 @@
 // Dónde pisa cada rueda. En un mismo punto puede haber varias calzadas a distinta altura: se elige la que da continuidad con la altura del coche, nunca «la de más arriba».
-import { proy, alturaVia, CANTO, TECHO } from './alturas.js';
+import { proy, tin, tramoDe, alturaVia, CANTO } from './alturas.js';
 import { Rejilla } from './grafo.js';
 import { clamp, lerp, sstep } from '../util.js';
 export class Superficie {
@@ -9,7 +9,7 @@ export class Superficie {
   meteMuro(m) { this.M.mete(m[0], m[1], m[2], m[3], m); }
   // calzadas y aceras que cubren el punto. f(v, i, y, u, ancho, enAcera)
   cubre(x, z, f, mas = 0) {
-    for (const q of this.G.en(x, z)) { const v = q.v, i = q.i, p = proy(v, i, x, z); if (p.tt < -.001 && !(i > 0 && p.d < v.pl[i] + v.pr_[i]) || p.tt > 1.001 && !(i < v.n - 2 && p.d < v.pl[i] + v.pr_[i])) continue; const t = p.t, u = p.u, W = u < 0 ? lerp(v.pl[i], v.pl[i + 1], t) : lerp(v.pr_[i], v.pr_[i + 1], t), A = u < 0 ? v.al[i] : v.ar[i], d = p.d; if (p.t === 0 || p.t === 1 ? d > W + A + mas : d > W + A + mas) continue; f(v, i, u, d, W, A); }
+    for (const q of this.G.en(x, z)) { const v = q.v, i = q.i, p = proy(v, i, x, z); if (p.d > 40) continue; const t = tin(v, i, x, z); if (t < -1e-4 && (i > 0 || p.tt < -.001) || t > 1.0001 && (i < v.n - 2 || p.tt > 1.001)) continue; const u = p.u, k = clamp(t, 0, 1), W = u < 0 ? lerp(v.pl[i], v.pl[i + 1], k) : lerp(v.pr_[i], v.pr_[i + 1], k), A = u < 0 ? v.al[i] : v.ar[i], d = p.d; if (d > W + A + mas) continue; f(v, i, u, d, W, A); }
   }
   // superficie bajo (x, z) para algo que está a la altura yr
   busca(x, z, yr, o = this.r) {
@@ -20,7 +20,7 @@ export class Superficie {
     const T = this.suelo(x, z); o.v = null; o.i = 0; o.u = 0; o.d = 0; o.W = 0; o.off = true; o.tx = 1; o.tz = 0; o.s = 0; o.y = T; // nada a su altura: terreno, o la calzada más cercana si el terreno queda por encima (túnel) o muy por debajo
     if (al < Math.abs(T - yr) && Math.abs(T - yr) > TOL) { o.y = ay; o.off = false; } return o;
   }
-  enDisco(x, z, yr) { for (const d of this.D.en(x, z)) { if ((x - d.x) ** 2 + (z - d.z) ** 2 > d.r * d.r * .92) continue; let b = -1, bd = 1e9; for (let j = Math.max(0, d.j - 4); j < Math.min(d.v.n - 1, d.j + 4); j++) { const q = proy(d.v, j, x, z).d; if (q < bd) { bd = q; b = j; } } const y = alturaVia(d.v, b, x, z); if (Math.abs(y - yr) < 1.3) return { v: d.v, i: b, y }; } return null; }
+  enDisco(x, z, yr) { for (const d of this.D.en(x, z)) { if ((x - d.x) ** 2 + (z - d.z) ** 2 > d.r * d.r * .92) continue; const b = tramoDe(d.v, Math.min(d.j, d.v.n - 2), x, z); const y = alturaVia(d.v, b, x, z); if (Math.abs(y - yr) < 1.3) return { v: d.v, i: b, y }; } return null; }
   pavimento(x, z, y, no, holg = .15) { let r = false; this.cubre(x, z, (v, i, u, d, W) => { if (r || v === no || d > W - holg) return; if (Math.abs(alturaVia(v, i, x, z) - y) < 1.6) r = true; }); return r || !!this.enDisco(x, z, y); }
   // terreno encajado con las vías en superficie: taludes donde no hay muro, y siempre por debajo del firme
   suelo(x, z, celda = 4) {

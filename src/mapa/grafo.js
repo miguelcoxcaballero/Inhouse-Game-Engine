@@ -74,7 +74,7 @@ export function vias(G, libre) { // libre(x,z,nx,nz) -> distancia a fachada
     // sección por arista: percentil bajo de la distancia a fachada a lo largo del tramo
     const S = new Map(); for (let i = 0; i < n; i++) { const e = v.e[i]; if (!S.has(e)) S.set(e, []); if (!e.br && libre) S.get(e).push(Math.min(libre(v.x[i], v.z[i], -v.tz[i], v.tx[i]), libre(v.x[i], v.z[i], v.tz[i], -v.tx[i]))); } for (const [e, l] of S) { l.sort((a, b) => a - b); S.set(e, seccion(e, l.length ? l[Math.floor(l.length * .3)] : 1e3)); }
     v.sec = v.e.map(e => S.get(e)); v.niv = Float32Array.from(v.e, e => e.niv); v.pl = new Float32Array(n); v.pr_ = new Float32Array(n); v.al = new Float32Array(n); v.ar = new Float32Array(n); for (let i = 0; i < n; i++) { v.pl[i] = v.sec[i].pl; v.pr_[i] = v.sec[i].pr; v.al[i] = v.sec[i].al; v.ar[i] = v.sec[i].ar; }
-    for (const K of ['pl', 'pr_']) for (let p = 0; p < 2; p++) { const o = v[K].slice(); for (let i = 1; i < n - 1; i++) v[K][i] = (o[i - 1] + 2 * o[i] + o[i + 1]) / 4; }
+    v.il = Float32Array.from(v.sec, s => s.il); v.ir = Float32Array.from(v.sec, s => s.ir); for (const K of ['pl', 'pr_', 'il', 'ir']) for (let p = 0; p < 8; p++) { const o = v[K].slice(); for (let i = 1; i < n - 1; i++) v[K][i] = (o[i - 1] + 2 * o[i] + o[i + 1]) / 4; }
     R.push(v);
   }
   R.forEach((v, i) => { v.id = i; }); return R;
