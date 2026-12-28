@@ -10,6 +10,9 @@ from servicios import armario, buzon, marquesina, quiosco, parquimetro
 from alumbrado import LUCES, farola, farola_clasica, semaforo
 from terraza import mesa, silla, sombrilla
 from obras import valla_obra, cono, new_jersey, contenedor_obra
+from arcen import hito, bionda, sos, panel_curva, valla_cinegetica
+from tendido import poste, torre, CABLES
+from campo import muro, caseta, paca, coto
 
 # Identificador, título, constructor, zona de colocación y volumen de choque en m.
 ACERA = [
@@ -44,7 +47,22 @@ OBRAS = [
     ('new_jersey', 'Barrera New Jersey', new_jersey, 'arcen', [2.01, .8, .57]),
     ('contenedor_obra', 'Contenedor de escombros', contenedor_obra, 'bordillo', [3.21, 1.19, 1.51]),
 ]
-LOTES = {'acera': ACERA, 'ciudad': CIUDAD, 'terraza': TERRAZA, 'obras': OBRAS}
+CARRETERA = [
+    ('hito', 'Hito de arista', hito, 'arcen', None),
+    ('bionda', 'Barrera de doble onda', bionda, 'arcen', [4, .75, .278]),
+    ('sos', 'Poste de auxilio', sos, 'arcen', [.36, 1.94, .28]),
+    ('panel_curva', 'Panel direccional de curva', panel_curva, 'arcen', None),
+    ('valla_cinegetica', 'Valla cinegética', valla_cinegetica, 'campo', [3, 2.06, .105]),
+    ('poste', 'Poste de hormigón', poste, 'campo', [.41, 9.24, .33]),
+    ('torre', 'Torre de media tensión', torre, 'campo', [1.86, 12.82, 1.86]),
+    ('muro', 'Muro de piedra seca', muro, 'campo', [3, 1.08, .457]),
+    ('caseta', 'Caseta de aperos', caseta, 'campo', [3.51, 2.37, 2.91]),
+    ('paca', 'Paca de paja', paca, 'campo', [1.25, 1.43, 1.44]),
+    ('coto', 'Señal de coto privado', coto, 'campo', None),
+]
+LOTES = {'acera': ACERA, 'ciudad': CIUDAD, 'terraza': TERRAZA, 'obras': OBRAS,
+         'carretera': CARRETERA}
+PASOS = {'bionda': 4, 'valla_cinegetica': 3, 'muro': 3}
 
 
 def guardar(datos):
@@ -71,6 +89,10 @@ def generar(elegidos, mapas=True):
             info.update(titulo=titulo, grupo=lote, lugar=lugar, choque=choque)
             if nombre in LUCES:
                 info['luces'] = LUCES[nombre]
+            if nombre in PASOS:
+                info['pasoX'] = PASOS[nombre]
+            if nombre in CABLES:
+                info['cables'] = CABLES[nombre]
             familias.append(info)
     guardar({'version': 1, 'unidad': 'm', 'arriba': '+Y', 'frente': '+Z',
              'mapas': dict(zip(['color', 'normal', 'rugosidad'], MAPAS)), 'familias': familias})

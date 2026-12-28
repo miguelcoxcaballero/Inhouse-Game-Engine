@@ -150,4 +150,37 @@ def ciudad(j, Tinta):
             x = i*245
             d.polygon([(x-123, 34), (x, 34), (x+123, 256), (x, 478), (x-123, 478),
                        (x, 256)], fill='#ca3c27')
+    if j == 38:
+        d.rectangle((0, 0, 511, 511), fill='#f7f6ec')
+        txt(256, 258, '7', 428, '#171a19')
+    if j == 39:
+        d.rectangle((0, 0, 511, 511), fill='#094192')
+        d.rounded_rectangle((24, 21, 488, 491), 36, outline='white', width=14)
+        d.rounded_rectangle((61, 58, 451, 303), 12, fill='#faf9ed')
+        d.arc((126, -104, 495, 252), 99, 167, fill=tinta, width=48)
+        d.polygon([(110, 82), (192, 83), (205, 154), (153, 170), (119, 125)], fill=tinta)
+        d.polygon([(255, 219), (270, 167), (360, 185), (366, 261), (296, 260)], fill=tinta)
+        txt(255, 386, 'SOS', 150, 'white')
+    if j == 40:
+        d.rounded_rectangle((18, 19, 493, 492), 12, outline=tinta, width=13)
+        txt(256, 100, 'AUXILIO', 81, tinta)
+        d.line((58, 173, 454, 173), fill=rojo, width=12)
+        txt(256, 238, 'PULSE EL BOTÓN', 42, tinta)
+        txt(256, 312, 'Y ESPERE', 55, tinta)
+        txt(256, 419, 'P. K.   107,7', 58, rojo)
+    if j == 41:
+        d.rectangle((0, 0, 511, 511), fill='#134780')
+        d.rectangle((19, 23, 492, 489), outline='white', width=9)
+        for i in range(3):
+            x = 56 + 150*i
+            d.polygon([(x, 54), (x+72, 54), (x+116, 255), (x+72, 458),
+                       (x, 458), (x+44, 255)], fill='#fffdf8')
+    if j == 42:
+        d.rectangle((22, 23, 489, 490), outline='#151515', width=17)
+        for s, y, h in [('COTO', 108, 121), ('PRIVADO', 244, 98), ('DE CAZA', 384, 82)]:
+            txt(256, y, s, h, '#171512', 397)
+    if j == 43:
+        d.rounded_rectangle((25, 28, 487, 485), 21, fill='#343c42', outline='#efebd9', width=7)
+        for i, frase in enumerate(['LÍNEA  20 kV', 'A · 0274', 'APOYO  19']):
+            txt(256, 119+i*133, frase, 77, '#f4e7cd', 378)
     return t.fin()

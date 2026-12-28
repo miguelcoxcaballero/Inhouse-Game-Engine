@@ -46,6 +46,14 @@ def revisar(ficha, mapas):
         assert all(0 < x['radio'] < .11 and x['centro'][2] > .25 for x in focos)
         assert all(a['centro'][1] > b['centro'][1] + a['radio'] + b['radio']
                    for a, b in zip(focos, focos[1:]))
+    if nombre in ('torre', 'poste'):
+        cables = np.asarray(ficha['cables'])
+        bajo, alto = ficha['limites'][0]
+        assert cables.shape == (3, 3) and np.isfinite(cables).all()
+        assert (cables >= bajo).all() and (cables <= alto).all()
+        assert np.all(cables[:, 1] > 8) and np.all(cables[:, 2] == 0)
+        assert min(np.linalg.norm(a-b) for i, a in enumerate(cables)
+                   for b in cables[i+1:]) > 1
     doc, attr = leer(ruta)
     assert len(doc['nodes']) == len(doc['meshes']) == 3 and len(doc['materials']) == 1
     assert [t['uri'] for t in doc['images']] == mapas
@@ -61,6 +69,13 @@ def revisar(ficha, mapas):
         assert len(p) == ficha['vertices'][j]
         assert np.min(p[:, 1]) >= -1e-5 and abs(p[:, 1].min()) < 1e-5, titulo
         assert np.allclose([p.min(0), p.max(0)], ficha['limites'][j], atol=.00001)
+        if nombre in ('muro', 'valla_cinegetica', 'bionda'):
+            paso = ficha['pasoX']
+            assert paso == (4 if nombre == 'bionda' else 3)
+            # La cimentación del primer poste puede sobresalir 6 cm.
+            zanja = .061 if nombre == 'valla_cinegetica' else 1e-5
+            assert abs(float(p[:, 0].max()) - paso/2) < 1e-5
+            assert abs(float(p[:, 0].min()) + paso/2) < zanja
         assert abs(np.linalg.norm(n, axis=1)-1).max() < 1e-4
         assert abs(np.linalg.norm(t[:, :3], axis=1)-1).max() < 1e-4
         assert abs((t[:, :3]*n).sum(1)).max() < 1e-4

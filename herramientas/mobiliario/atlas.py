@@ -9,7 +9,8 @@ N = 256
 # 0-7 plástico, chapa, neumático, listón, cinc, hormigón, hierro y pintura pulida
 # 8-15 rótulos de residuos, bandas reflectantes, ficha de servicio y perforaciones
 # 16-23 suciedad vertical, madera de testa, óxido, piedra, vidrio, rejilla y papel
-# El resto se reserva para los siguientes lotes. La posición de cada UV es estable.
+# 24-37 alumbrado, servicios, terraza y obras. 38-43 arcenes y señalización rural.
+# 44-47 mampostería, paja longitudinal, testa de la paca y cubierta de teja.
 Y, X = np.mgrid[0:N, 0:N].astype(float) / N
 CARTEL = [
     ('RESTO', 'NO RECICLABLE', '#545e67'),
@@ -83,6 +84,49 @@ def material(j):
         gris = 231 + 2*poro + 14*polvo - 58*Y
         rough = .14 + .008*poro
         relieve = .004*medio
+    elif j == 44:
+        # Hiladas irregulares con junta seca oscura. El modelo cercano usa
+        # piedras independientes con textura 19 y un núcleo de mampostería.
+        bandas = (Y + .013*polvo + .003*medio)*5
+        piso = np.floor(bandas)
+        u = (X+.01*polvo+.004*medio)*(8.3+1.12*np.cos(piso*1.6)) + piso*.57
+        distancia = np.minimum(.5-np.abs(u%1-.5), .55-1.11*np.abs(bandas%1-.5))
+        hueco = np.clip(1.02-13*distancia+.14*medio+.062*poro, 0, 1)
+        relieve = 1.4*polvo + .44*medio + .17*poro - 2.9*hueco
+        variacion = np.cos(np.floor(u)*37+piso*44)
+        gris = 208.+19*polvo+17*medio+10*poro+15*variacion-104*hueco
+        rough = .84+.034*poro+.09*hueco
+    elif j in (45, 46):
+        veta = matriz(rng, 213, 11)
+        if j == 46:
+            radio = np.hypot(X-.5, Y-.5)
+            onda = np.sin(241*radio+.8*polvo+medio*.32)
+            tiras = .8*onda+.44*poro+.27*medio + .13*veta
+        else:
+            tiras = veta + .64*matriz(rng, 241, 53) + .29*poro
+        gris = 217 + 12*polvo + 17*tiras + 16*poro + 7*medio
+        relieve = .26*tiras + .15*poro + .32*polvo
+        rough = .86+.04*poro
+    elif j == 47:
+        hilada = Y*9
+        onda = np.cos(X*2*math.pi*11)
+        labio = np.maximum(0, 1-10*(hilada%1))
+        grieta = np.clip(1.15-1.6*(1-onda), 0, 1)
+        gris = 211+11*polvo+6*medio+11*poro-67*labio+16*onda-14*grieta
+        relieve = 1.3*onda+.12*poro+.08*medio-1.26*labio
+        rough = .67+.04*polvo+.042*poro
+    elif j in (48, 49):
+        cristal = matriz(rng, 94, 135)
+        veta = matriz(rng, 9, 15)
+        cal = np.clip(veta+.32*medio+.6*polvo, -.5, .5)
+        poros = np.clip(-1.21+.8*cristal+.6*medio+.7*poro, 0, 1)
+        grieta = np.clip(1.05-np.abs(veta+.52*polvo+.087*medio)*7, 0, 1)
+        relieve = 1.05*polvo + .47*veta + .44*medio + .17*cristal - .9*poros - .56*grieta
+        gris = 224+12*polvo+18*cal+12*medio+13*poro+11*cristal-56*poros-17*grieta
+        rough = .84+.047*cristal+.094*poros
+        if j == 49:
+            musgo = np.clip((matriz(rng, 6, 9)-.98)*2.1+.37*medio+.32*poro, 0, 1)
+            gris = np.stack((gris*(1-.45*musgo), gris*(1-.34*musgo), gris*(1-.55*musgo)), axis=2)
     else:
         gris = 246 + .85*poro
     return gris, relieve, rough
@@ -171,11 +215,11 @@ def compilar():
     color, normal, rugo = [Image.new('RGB', (8*N, 8*N), p)
                            for p in ['white', (128, 128, 255), (255, 156, 0)]]
     from rotulos import ciudad
-    for j in range(38):
+    for j in range(50):
         gris, altura, rug = material(j)
         if 8 <= j <= 14:
             gris = etiqueta(j) * (gris/250)[..., None]
-        if 22 <= j <= 37:
+        if 22 <= j <= 43:
             gris = ciudad(j, Tinta) * (gris/249)[..., None]
         if gris.ndim == 2:
             gris = np.repeat(gris[:, :, None], 3, axis=2)

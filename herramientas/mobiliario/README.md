@@ -42,3 +42,13 @@ El centro de la farola de báculo se refiere a la proyección vertical del poste
 La mesa, la silla y la sombrilla son independientes. El asiento mira hacia +Z y la mesa tiene 0,73 m de diámetro. Para una mesa de cuatro se pueden situar las sillas a 0,61 m del centro mirando hacia él. La sombrilla tiene pie propio y 2,48 m de diámetro. Desplaza su pie para que no se cruce con el de la mesa.
 
 La valla de obra, el cono, la barrera y el contenedor son familias separadas. La longitud de barrera y valla sigue X. En la barrera las flechas de obra son decorativas y el juego decide la orientación. Los volúmenes del catálogo son una sugerencia conservadora de choque. Las decoraciones, por ejemplo el gancho, pueden sobresalir unos centímetros.
+
+## Carretera y campo
+
+Los tramos se enlazan desplazando la instancia en su X local. El atributo `pasoX` vale 4 m para `bionda` y 3 m para `muro` y `valla_cinegetica`. La valla tiene un poste al inicio de cada tramo. La zapata de ese poste sobresale unos 6 cm, por lo que su ancho total no se debe usar como paso. Gira sobre Y tramos alternos de muro para que aparezcan las dos caras. Una barrera larga en curva exige ajustar el giro de cada módulo y prever un pequeño solape en el lado exterior.
+
+El panel de curva indica derecha visto desde +Z. Para la izquierda se puede reflejar solo la geometría del panel en X invirtiendo también el orden de los índices de cada triángulo. En `InstancedMesh` conviene evitar escalas negativas. En el hito, la cara del reflector ámbar mira a +Z. La numeración, las placas de servicio y la señal de coto son decorativas.
+
+`poste` y `torre` contienen tres puntos de anclaje en `cables`, coordenadas locales en metros al borde superior de los aisladores. El recorrido del tendido sigue Z. Transforma los puntos por la matriz de cada apoyo antes de trazar los cables entre ellos. Los GLB no fijan una distancia entre postes.
+
+El muro se monta con piedras irregulares en los dos niveles cercanos. La caseta tiene la entrada en +Z. La paca de paja se apoya en una franja aplanada y su eje va en X.
