@@ -1,22 +1,65 @@
-# Puente local para Waze y el simulador
+# Waze en el navegador y en el simulador
 
-El navegador recibe la pantalla de Android y envía la posición del coche, toques, dos teclas y texto. El emulador oficial ejecuta la aplicación Android sin modificar. El puente se ejecuta en el mismo PC que el navegador y solo escucha en `127.0.0.1:8765`.
+La aplicación Android original de Waze se ejecuta en una pestaña de Chrome o Edge. El coche le da posición, velocidad y rumbo al GPS de Android. En el [simulador con el móvil abierto](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/?movil=1) se ve esa pantalla y se puede tocar. El programa de este directorio trabaja en el mismo PC y solo escucha en `127.0.0.1`.
 
-`prueba.html` es un cliente independiente. Esta rama deja intactos el panel del simulador, el piloto y GitHub Pages. Para ver el móvil dentro del simulador hace falta que su panel use el protocolo de abajo.
+**Estado de la prueba.** Se ha visto arrancar Waze 5.30.5.0, responder a un toque y recibir posiciones del coche según los contadores de Android. La carga del mapa y la navegación giro a giro siguen pendientes de comprobación en una red compatible. Consulta [las medidas y sus límites](PRUEBAS.md).
 
-## Windows 11 x64
+## Arranque rápido en Windows 11
 
-1. Activa la virtualización Intel VT-x o AMD-V en el firmware. En el Administrador de tareas, entra en **Rendimiento → CPU** y comprueba que la virtualización está habilitada.
-2. En **Activar o desactivar las características de Windows**, marca **Plataforma de hipervisor de Windows** (Windows Hypervisor Platform) y reinicia si Windows lo solicita. La RTX 3070 acelera el dibujo. La CPU necesita su propio hipervisor.
-3. Deja unos 15 GB libres para el SDK, la imagen y los datos. Mantén el APKM fuera del repositorio. Usa PowerShell en una carpeta donde quieras descargar el proyecto.
+Descomprime el ZIP y haz doble clic en **`puente\navegador.cmd`**. También puedes abrir PowerShell en la carpeta que contiene ese archivo y ejecutar lo siguiente.
+
+```powershell
+.\navegador.cmd
+```
+
+Si usas Git, estos comandos descargan solo la rama del puente y lo inician.
 
 ```powershell
 git clone --single-branch --branch puente-waze https://github.com/miguelcoxcaballero/Inhouse-Game-Engine.git simulador
 cd .\simulador\puente
-.\instalar.cmd
+.\navegador.cmd
 ```
 
-Si tienes el ZIP del puente, extráelo y abre PowerShell directamente en la carpeta que contiene `instalar.cmd`. En ese caso omite Git y ejecuta solo `.\instalar.cmd`.
+1. **Prepara el equipo.** Usa Chrome o Edge de escritorio actualizado, deja al menos 5 GB libres y cierra las pestañas pesadas. Recomendamos 16 GB de RAM o más. El asistente ofrece instalar [Python 3.12 x64](https://www.python.org/downloads/windows/) con WinGet si falta. Instala dos bibliotecas en `.venv`. El modo navegador funciona sin Java, Android Studio ni hipervisor.
+2. **Descarga Android una vez.** Lee las condiciones enlazadas en la consola y confirma la descarga de 4,73 GB desde [android-wasm.dev](https://android-wasm.dev/). Los archivos se guardan en `%LOCALAPPDATA%\PuenteWaze\web`. Se verifica cada SHA-256 antes de arrancar. Si la descarga se corta, vuelve a ejecutar el comando. Espera al mensaje con la URL antes de abrirla.
+3. **Elige tu archivo.** Se abre [Android en este PC](http://127.0.0.1:8766/). Si tu navegador predeterminado es otro, cierra esa pestaña y pega la dirección en Chrome o Edge. Selecciona tu `.apkm` o `.xapk` completo de confianza y pulsa **Iniciar Waze**. El navegador lee la base y los tres APK de ARM64, pantalla y español directamente en memoria. El archivo queda en tu PC. La rama y el ZIP del proyecto solo contienen código y documentación.
+4. **Configura Waze tú mismo.** El primer arranque puede llevar varios minutos, incluso con una pantalla negra entre el logotipo y la bienvenida. Si aparece «Give Waze access to your precise location», pulsa **Continue** para ver el diálogo de Android. Para que siga el coche, elige **Precisa** y **Mientras se usa la aplicación**. Los permisos, las condiciones y el acceso a la cuenta quedan en tus manos. Recomendamos usarlo sin cuenta. Desmarca **Compartir pantalla y controles** antes de introducir datos personales.
+5. **Verifica la ruta.** Con la casilla de compartir activa, pulsa **Probar ruta** y luego **Iniciar ruta** en [la prueba local](http://127.0.0.1:8765/prueba.html). La izquierda muestra un esquema de 723 m por Valencia. La pantalla de la derecha procede de Android. En la pestaña del teléfono pulsa **Comprobar GPS en Android** dos veces con unos segundos de diferencia. Si la ruta se pausa al cambiar de pestaña, deja ambas ventanas a la vista. Comprueba también que se mueve el marcador del mapa de Waze.
+6. **Conduce.** Cierra la prueba, mantén abiertos el teléfono y la consola y pulsa **Abrir simulador**. Permite el acceso a la red local solo en el sitio del simulador. Pulsa **M** si el móvil está oculto. Puedes tocarlo, deslizar el dedo, usar Atrás e Inicio o escribir una dirección después de tocar un campo en el móvil. Arranca un solo puente y usa una única fuente de GPS.
+7. **Al terminar**, cierra la pestaña de Android y pulsa Ctrl+C en la consola. La máquina virtual es temporal. Al recargar hay que volver a elegir el paquete y configurar la app. La descarga de Android se conserva.
+
+### Qué se ejecuta en cada lugar
+
+| Modo | En la pestaña | En el PC | Recursos |
+| --- | --- | --- | --- |
+| `navegador.cmd` | Linux ARM64 y Android 16 AOSP en WebAssembly, Waze y los controles | Servicio Python para archivos locales, red de Android y transporte del móvil | En Cloud el proceso de la pestaña ocupó 5–6 GiB de RAM durante el uso y varios núcleos al iniciar. |
+| `instalar.cmd` y `arrancar.cmd` | El panel interactivo del simulador o la prueba local | Emulador oficial de Android 14 con Google APIs, Waze y el puente Python | AVD configurado con 4 GiB y 4 CPU virtuales, más el consumo del proceso anfitrión. Requiere WHPX en Windows. |
+| `arrancar.cmd --falso` | El mismo panel o la prueba local | Puente Python con dibujo de diagnóstico | Sin máquina virtual. |
+
+La versión web ejecuta el código ARM64 de Waze intacto dentro de Android. El navegador necesita aislamiento de origen, `SharedArrayBuffer`, WebAssembly con JSPI y Memory64, y `OffscreenCanvas`. GitHub Pages muestra el móvil mediante el protocolo v1. El servidor local del teléfono añade los encabezados COOP y COEP y le da acceso al disco de Android. El paquete se instala mediante el gestor de Android. La consola interna usa el usuario normal `shell` con UID 2000. El GPS entra por el dispositivo GNSS virtual.
+
+**Contadores.** «Waze abierto» indica que Android conserva una actividad de la aplicación, incluso si está en segundo plano. «Enviadas al GPS» cuenta escrituras en el dispositivo virtual, incluida la posición inicial parada de Valencia. «Comprobar GPS en Android» consulta la última posición que ve el sistema y el mayor contador acumulado de entregas a `com.waze` entre sus proveedores. Las posiciones pueden repetirse o tener retraso. El contador puede seguir mostrando entregas anteriores al cerrar la app. Solo el mapa permite comprobar la navegación.
+
+**Opciones.** Puedes usar `.\navegador.cmd --preparar` para dejar los recursos listos, `.\navegador.cmd --sin-abrir` para abrir la dirección a mano y `.\navegador.cmd --sin-red` para aislar Android de Internet tras preparar los recursos. Sin red, el mapa no se puede descargar. Define `$env:PUENTE_HOME` antes de arrancar si prefieres otra carpeta.
+
+### Si falla la pestaña
+
+- **No aparece la página.** Espera a que termine la verificación. Comprueba que están libres los puertos 8765, 8766 y 8767. Usa exactamente `http://127.0.0.1:8766/`. Cierra otras pestañas del teléfono. Si tu navegador no admite JSPI, actualiza Chrome o Edge.
+- **No carga el mapa.** Comprueba la red y los permisos. AOSP carece de Google Play Services. Un proxy que sustituya certificados, servicios de Google obligatorios o cambios en los servidores de Waze pueden impedir la carga. No desactives la validación TLS. Si ocurre, prueba el emulador oficial del apartado siguiente.
+- **Pantalla negra o congelada.** Espera unos minutos tras el primer arranque, sobre todo al abrir permisos. Si Android responde, pulsa **Abrir Waze**. Si la pestaña se ha cerrado, vuelve a abrir la URL local y selecciona el paquete. Revisa el ahorro de memoria del navegador si descarta la pestaña al conducir. Si se detuvo el servicio, prueba `.\navegador.cmd --sin-abrir` con el teléfono aún abierto.
+- **El móvil roba rendimiento al juego.** Baja la calidad del simulador y compara el rendimiento con y sin móvil. El emulador oficial aprovecha la virtualización de la CPU del PC y puede ser preferible para jugar con una RTX 3070. El consumo en tu equipo depende también de la CPU, del controlador y de la RAM. No se han medido 60 FPS en esa tarjeta.
+
+## Alternativa con el emulador oficial en Windows 11 x64
+
+Cierra el modo navegador antes de pasar al emulador oficial. El panel del simulador y la prueba local funcionan igual en ambos modos.
+
+1. Activa la virtualización Intel VT-x o AMD-V en el firmware. En el Administrador de tareas, entra en **Rendimiento → CPU** y comprueba que la virtualización está habilitada.
+2. En **Activar o desactivar las características de Windows**, marca **Plataforma de hipervisor de Windows** (Windows Hypervisor Platform) y reinicia si Windows lo solicita. La RTX 3070 acelera el dibujo. La CPU necesita su propio hipervisor.
+3. Deja unos 15 GB libres para el SDK, la imagen y los datos. Mantén el APKM fuera del repositorio. Abre PowerShell en la carpeta `puente` que descargaste al principio.
+
+```powershell
+.\instalar.cmd
+```
 
 El instalador usa Python 3.12 x64 y Java (recomendado JDK 21). Si faltan, ofrece instalarlos con WinGet. Si no tienes WinGet, instala [Python 3.12 con su lanzador](https://www.python.org/downloads/windows/) y [Temurin 21](https://adoptium.net/temurin/releases/?version=21), y abre una consola nueva. Si tienes varias versiones de Java, apunta `JAVA_HOME` al JDK 21.
 
@@ -24,7 +67,7 @@ Lee la [licencia del SDK](https://developer.android.com/studio/terms) antes de r
 
 La selección inicial es Android 14 x86_64 con Google APIs. El instalador comprueba la traducción ARM64 cuando la imagen publica esa información. El puente vuelve a comprobarla al arrancar.
 
-## Abrir Waze
+### Abrir Waze en el emulador oficial
 
 Si conservas el nombre original en Descargas, usa este comando en la misma carpeta.
 
@@ -41,7 +84,7 @@ También vale `.\arrancar.cmd --waze "C:\ruta\al\archivo.apkm"`. Las comillas pe
 
 En la página de prueba, el dibujo de la izquierda es un esquema del recorrido. A la derecha se ve la pantalla enviada por el puente. Para enviar una dirección, toca el campo de búsqueda de Android y luego usa **Enviar texto**. La app puede bloquear capturas de pantallas sensibles.
 
-### Probar sin Android
+## Probar sin Android
 
 ```powershell
 .\instalar.cmd --falso
@@ -55,9 +98,12 @@ Abre la misma [página local](http://127.0.0.1:8765/prueba.html). La pantalla ll
 Al conectar desde [GitHub Pages](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/), Chrome o Edge pueden pedir permiso para buscar dispositivos o conectarse a la **red local**. Comprueba el origen y permite ese acceso solo para el sitio del simulador. Si lo denegaste, abre el icono de permisos junto a la dirección, cambia **Acceso a la red local** y recarga. Si una política de empresa bloquea el acceso, usa la prueba local. No desactives la seguridad del navegador ni abras puertos del router.
 
 - Solo se aceptan los orígenes `https://miguelcoxcaballero.github.io`, `http://localhost` y `http://127.0.0.1` (HTTP local con puerto opcional). Abre la página por HTTP. Un archivo `file://` carece del origen necesario.
-- El origen incluye todo el dominio, sin distinguir rutas. Mientras el puente está activo, otras páginas de esos orígenes pueden ver la pantalla e interactuar con el AVD. Usa un dispositivo dedicado y cierra las pestañas innecesarias, especialmente al iniciar sesión. Detén el puente al terminar.
-- La página no necesita la ubicación del PC. Waze y Google pueden recibir las coordenadas del emulador según sus propias condiciones. No publiques avisos de tráfico ficticios. El puente no guarda el vídeo ni registra textos o credenciales. El envío de texto utiliza el portapapeles de Android y la tecla fija de pegar. El emulador puede sincronizar el portapapeles con el PC.
-- El cliente web no puede mandar órdenes de consola ni ADB. El puente verifica el nombre y el puerto del AVD y toma el token local de gRPC de su registro de ejecución. No expongas ADB ni gRPC a otras máquinas.
+- El origen incluye todo el dominio, sin distinguir rutas. Mientras el puente está activo, otras páginas de esos orígenes pueden ver la pantalla e interactuar con Android si estás compartiendo. Usa un dispositivo dedicado y cierra las pestañas innecesarias, especialmente al iniciar sesión. Detén el puente al terminar.
+- La página no necesita la ubicación del PC. Waze y Google pueden recibir las coordenadas del emulador según sus propias condiciones. No publiques avisos de tráfico ficticios. El puente no guarda el vídeo ni registra textos o credenciales. En el navegador el texto se convierte a pulsaciones de teclado. Si un carácter no es compatible, utiliza el teclado de Android. En el AVD se utiliza el portapapeles de Android y la tecla fija de pegar. El emulador puede sincronizar el portapapeles con el PC.
+- El cliente web no puede mandar órdenes de consola ni ADB. En el modo oficial, el puente verifica el nombre y el puerto del AVD y toma el token local de gRPC de su registro de ejecución. No expongas ADB ni gRPC a otras máquinas.
+
+- La página del teléfono se sirve en `127.0.0.1:8766`. El canal privado de vídeo, controles y red en `127.0.0.1:8767` requiere el origen del teléfono y una clave temporal. La red virtual usa Wisp v1 y limita los destinos TCP a servicios de Waze, Google y comprobaciones de conectividad de Android. La lista se encuentra en [red.py](navegador/red.py). El puente deja el cifrado TLS entre Android y el servidor. Si el equipo utiliza un proxy, debe admitir CONNECT sin credenciales.
+- La casilla **Compartir** afecta al panel y a la prueba local. Al desactivarla se interrumpen el vídeo y las entradas remotas, se sueltan los dedos y el móvil queda parado en la última posición. No desconecta de Internet a las aplicaciones de Android.
 
 ## Integración del panel
 
@@ -80,10 +126,10 @@ El puente contesta al conectar y cuando cambia el estado.
 {"k":"estado","emulador":true,"waze":true,"ancho":1080,"alto":2340,"error":null}
 ```
 
-- **Vídeo.** Cada mensaje binario contiene un JPEG completo, normalmente de 540 × 1170 píxeles. La resolución del estado corresponde al móvil. El objetivo es 25 fps. El ritmo real depende de la GPU, el hipervisor y la carga. Hay como máximo un envío pendiente de pong y una imagen reemplazable por cliente. El navegador gestiona el pong de WebSocket sin mensajes JSON adicionales. El cliente de prueba conserva solo la última imagen pendiente de decodificar.
-- **GPS.** Envía unas diez muestras por segundo en grados decimales, altitud en metros, velocidad en m/s, rumbo horario desde el norte y tiempo en ms. Se entrega la última posición a `setGps` hasta cuatro veces por segundo. Tras desconectar o pasar 1,5 s sin datos, se mantiene esa posición con velocidad cero. La última pestaña que envía GPS tiene el control. Cierra la prueba al conducir en el simulador.
+- **Vídeo.** Cada mensaje binario contiene un JPEG completo, normalmente de 540 × 1170 píxeles. La resolución del estado corresponde al móvil. El objetivo es de 20 a 30 imágenes por segundo. El estado del Android web indica 1440 × 3120 y el del AVD 1080 × 2340. El ritmo real depende de la GPU, el hipervisor y la carga. Hay como máximo un envío pendiente de pong y una imagen reemplazable por cliente. El navegador gestiona el pong de WebSocket sin mensajes JSON adicionales. El cliente de prueba conserva solo la última imagen pendiente de decodificar.
+- **GPS.** Envía unas diez muestras por segundo en grados decimales, altitud en metros, velocidad en m/s, rumbo horario desde el norte y tiempo en ms. El puente entrega la última posición al GNSS de Android web o a `setGps` del AVD hasta cuatro veces por segundo. Tras desconectar o pasar 1,5 s sin datos, se mantiene esa posición con velocidad cero. La última pestaña que envía GPS tiene el control. Cierra la prueba al conducir en el simulador.
 - **Entrada.** Normaliza `x,y` de 0 a 1 desde la esquina superior izquierda del vídeo, excluyendo los márgenes. Mantén el mismo identificador desde `baja` hasta `sube`. Se admiten hasta diez dedos. El texto se limita a 1024 bytes UTF-8 imprimibles. Una secuencia inválida o un mensaje desconocido cierra la conexión con 1008. Al reconectar vuelve a mandar el saludo.
-- **Trayecto de prueba.** Unos 724 m por Carrer del Taquígraf Martí y Gran Via del Marqués del Túria. El cliente calcula distancias y rumbos sobre la polilínea y reduce velocidad antes del giro y de la llegada. Geometría de [OSRM](https://project-osrm.org/) con datos [© OpenStreetMap contributors, ODbL](https://www.openstreetmap.org/copyright). La prueba no descarga mapas para el esquema.
+- **Trayecto de prueba.** Unos 723 m por Carrer del Taquígraf Martí y Gran Via del Marqués del Túria. El cliente calcula distancias y rumbos sobre la polilínea y reduce velocidad antes del giro y de la llegada. Geometría de [OSRM](https://project-osrm.org/) con datos [© OpenStreetMap contributors, ODbL](https://www.openstreetmap.org/copyright). La prueba no descarga mapas para el esquema.
 
 ### GPS del circuito ficticio
 
@@ -102,7 +148,7 @@ function actualizarPanel(ws, sim) {
 
 Usa esta función después del saludo. El conversor ancla la primera muestra a Valencia. Por defecto +x apunta al este y +z al sur. El parámetro `giro` rota el plano en grados horarios. Sin rumbo nuevo se conserva el anterior. Esta proyección no convierte el circuito procedural en calles reales. Waze puede ajustar el coche a otra vía. Si el simulador ya proporciona latitud y longitud, envía sus datos directamente.
 
-## Diagnóstico
+## Diagnóstico del emulador oficial
 
 | Síntoma | Qué comprobar |
 | --- | --- |
@@ -117,15 +163,16 @@ Usa esta función después del saludo. El conversor ancla la primera muestra a V
 
 ## Pruebas reproducibles
 
-Ejecuta la batería de pruebas desde esta carpeta. Funciona incluso si solo instalaste el modo falso.
+Ejecuta la batería de pruebas desde esta carpeta. Si usas el modo web, instala también las dependencias del emulador oficial para sus pruebas unitarias. No hace falta descargar el SDK.
 
 ```powershell
+.\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements.txt
 .\.venv\Scripts\python.exe -m unittest discover -s pruebas -v
 ```
 
-Las pruebas usan sockets reales de loopback y dispositivos de prueba. Para el adaptador opcional puedes ejecutar `node --test pruebas/gps.test.mjs` con Node 22 o superior. Node no es necesario para arrancar el puente.
+Las pruebas usan sockets reales de loopback y dispositivos de prueba. Para las pruebas del navegador y el adaptador GPS ejecuta `node --test pruebas/gps.test.mjs pruebas/navegador.test.mjs` con Node 24. Node no es necesario para arrancar el puente.
 
-Para comprobar un móvil real del puente, deja la ruta en marcha con la pestaña visible y ejecuta en otra consola de PowerShell desde `puente` lo siguiente.
+En el modo web usa **Comprobar GPS en Android**. Para comprobar el emulador oficial, deja la ruta en marcha con la pestaña visible y ejecuta en otra consola de PowerShell desde `puente` lo siguiente.
 
 ```powershell
 .\.venv\Scripts\python.exe comprobar.py
