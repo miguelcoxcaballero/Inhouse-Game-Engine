@@ -3,7 +3,7 @@
 import * as THREE from '../../../lib/three.webgpu.js';
 import {
   attribute, uv, float, vec2, vec3, mix, cameraPosition, positionWorld,
-  normalWorldGeometry, dot, min, max, abs, sign, texture, uniform, step
+  normalWorldGeometry, dot, min, max, abs, sign, texture, uniform, step, smoothstep
 } from '../../../lib/three.tsl.js';
 
 export const CAPA = Object.freeze({
@@ -191,16 +191,27 @@ function atlas(imagenes = {}) {
   return t;
 }
 
-function materiales(imagenes) {
+function materiales(imagenes, ruido) {
   const mapa = atlas(imagenes), noche = uniform(0);
   const rasgo = attribute('rasgo', 'vec2'), tinte = attribute('tinte', 'vec3');
   const muestra = texture(mapa, uv()).depth(rasgo.x.round());
+  // Chorretones que bajan de cornisas y balcones, polvo a manchas y paños con distinto tono.
+  // Periodos divisores de 2048 m: al mover el origen del mapa no salta nada.
+  const suciedad = () => {
+    if (!ruido) return float(1);
+    const N = normalWorldGeometry, x = dot(positionWorld, vec3(N.z, 0, N.x.negate())), y = positionWorld.y, muro = step(abs(N.y), .5);
+    const a = texture(ruido, vec2(x.div(4), y.div(128))), b = texture(ruido, vec2(x.div(32), y.div(16))), c = texture(ruido, vec2(x.div(8).add(.37), y.div(64)));
+    const chorro = smoothstep(.50, .78, a.b.mul(.6).add(c.a.mul(.4))).mul(smoothstep(.34, .62, b.r));
+    const mancha = smoothstep(.45, .80, b.g.mul(.6).add(c.r.mul(.4)));
+    const t = float(1).sub(chorro.mul(.38)).mul(float(1).sub(mancha.mul(.22))).mul(b.b.mul(.16).add(.94));
+    return mix(vec3(b.r.mul(.3).add(.68)), mix(vec3(.93, .88, .80), vec3(1), t).mul(t), muro);
+  };
   const obra = new THREE.MeshStandardNodeMaterial({ roughness: .8 });
-  obra.colorNode = muestra.rgb.mul(tinte);
+  obra.colorNode = muestra.rgb.mul(tinte).mul(suciedad());
   obra.emissiveNode = muestra.rgb.mul(tinte).mul(rasgo.y).mul(noche);
 
   const lejos = new THREE.MeshStandardNodeMaterial({ roughness: .92 }); // recibe la luz del cielo: con Lambert las fachadas en sombra salían negras
-  lejos.colorNode = muestra.rgb.mul(tinte);
+  lejos.colorNode = muestra.rgb.mul(tinte).mul(suciedad());
   lejos.emissiveNode = vec3(.83, .51, .23).mul(muestra.a).mul(noche);
 
   // Interior mapping. El rayo continúa tras el vidrio en la base tangente de
@@ -241,6 +252,7 @@ export async function cargarMaterialesEdificios() {
     if (!respuesta.ok) throw new Error('No se pudo cargar ' + url);
     fotos[CAPA[nombre]] = await createImageBitmap(await respuesta.blob());
   }));
-  try { return materiales(fotos); }
+  const { T } = await import('../../../src/mundo/base.js'); // aquí y no arriba: el obrero no tiene importmap
+  try { return materiales(fotos, T.ruido); }
   finally { for (const imagen of Object.values(fotos)) imagen.close(); }
 }
