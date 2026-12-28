@@ -410,7 +410,15 @@ function pared(e, f, lejos, patio, tapada) {
 }
 
 const VUELO = 1.05, CERRADA = .26; // terrazas: lo que sobresalen y cuántas están cerradas con cristal (los mismos números que en fachada.js)
-const CERCA = 52; // metros con cornisas, balcones, toldos y bajos de verdad
+// Los frentes de una calle no cambian de golpe al cruzar el mismo plano.
+// Al retroceder se conservan unos metros los detalles ya generados.
+const CERCA = 72;
+const nivelesPorForma = new WeakMap();
+function nivelFrente(distancia, k, llave, previo) {
+  const margen = (llave >>> 10 & 255) / 42.5 - 3;
+  const entra = (n, metros) => distancia < k * (metros + margen + (previo >= n ? 5 : 0));
+  return entra(3, 27) ? 3 : entra(2, 46) ? 2 : entra(1, 63) ? 1 : 0;
+}
 // Parte transferible. Sin escena, materiales, imágenes ni dependencias del DOM.
 export function datosEdificios(lista, opciones = {}, cache, reutilizar) {
   const z = String(opciones.zona ?? 'madrid').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -423,7 +431,19 @@ export function datosEdificios(lista, opciones = {}, cache, reutilizar) {
   for (const edificio of lista) {
     if (!edificio) continue;
     const e = preparar(edificio, zona, semilla, foco, cache);
-    if (e) { bloques.push(e); cajas.push(e.caja); }
+    if (e) {
+      if (k > 0 && (opciones.historial || cache)) {
+        const historial = opciones.historial || nivelesPorForma;
+        const clave = opciones.historial ? edificio : e.forma;
+        e.niveles = historial.get(clave);
+        if (!e.niveles) {
+          e.niveles = new Map(); // por parcela: una fachada larga son varias casas
+          historial.set(clave, e.niveles);
+        }
+      }
+      bloques.push(e);
+      cajas.push(e.caja);
+    }
   }
   const ocupado = medianeras(cajas), cercanas = [];
   const lotes = {
@@ -448,18 +468,20 @@ export function datosEdificios(lista, opciones = {}, cache, reutilizar) {
         // Las traseras y las fachadas detrás de la primera manzana apenas
         // proyectan detalle en la calle. Mantener el volumen y el atlas barato.
         const frente = dx * (foco[1] - z) - dz * (foco[0] - x);
-        let lejos = !local || distancia >= (CERCA - 3) * k || (frente < -2 && distancia > 22 * k);
-        if (!lejos && distancia > 28 * k) {
+        const llave = marca(i, E.llave), previo = e.niveles?.get(llave) || 0;
+        const nivel = local && !patio ? nivelFrente(distancia, k, llave, previo) : 0;
+        let lejos = !nivel || (frente < -2 && distancia > 27 * k);
+        if (!lejos && distancia > (previo ? 37 : 32) * k) {
           const cx = x + ancho * .5 * dx, cz = z + ancho * .5 * dz;
           lejos = ocupado((cx + foco[0]) * .5, (cz + foco[1]) * .5, e.caja) &&
             ocupado(cx * .72 + foco[0] * .28, cz * .72 + foco[1] * .28, e.caja);
         }
         const tapada = ocupado(x + dx * ancho * .5 - dz * .32, z + dz * ancho * .5 + dx * .32, e.caja);
-        const ciega = tapada > e.altura * .3 && tapada > 2.5; f.lote = lotes.lejos; const R = E.remonte && !ciega ? E : E.remonte ? { ...E, pisos: e.pisos, altura: e.altura, remonte: 0 } : E; if (!patio && !tapada) f.volado = vuela(R, f, ocupado); const oculta = !patio && tapada >= e.altura - .05 && [.06, .94].every(t => ocupado(x + dx * ancho * t - dz * .32, z + dz * ancho * t + dx * .32, e.caja) >= e.altura - .05); /* medianera entera tapada por la casa de al lado: no se ve nunca */ if (!oculta) pared(R, f, lejos || ciega, patio, ciega); if (R.remonte) remonte(f, R); f.lote = lotes.obra;
+        const ciega = tapada > e.altura * .3 && tapada > 2.5; f.lote = lotes.lejos; const R = E.remonte && !ciega ? E : E.remonte ? { ...E, pisos: e.pisos, altura: e.altura, remonte: 0 } : E; if (!patio && !tapada) f.volado = vuela(R, f, ocupado); const oculta = !patio && tapada >= e.altura - .05 && [.06, .94].every(t => ocupado(x + dx * ancho * t - dz * .32, z + dz * ancho * t + dx * .32, e.caja) >= e.altura - .05); /* medianera entera tapada por la casa de al lado: no se ve nunca */ const inicio = lotes.lejos.n; if (e.niveles && !patio) e.niveles.set(llave, lejos || ciega ? 0 : nivel); /* el muro lleva el relieve dibujado hasta que de verdad se modela */ if (!oculta) pared(R, f, true, patio, ciega); const fin = lotes.lejos.n; if (R.remonte) remonte(f, R); f.lote = lotes.obra;
         // El portal permanece en el mismo frente al mover la cámara.
         if (local && !tapada && !patio && ancho > (e.acceso?.ancho ?? 0)) e.acceso = f;
         if (!lejos && !ciega && !patio && ancho >= Math.min(2.4, E.modulo * .62)) {
-          cercanas.push({ f, e: R, patio, distancia, tapada, llave: marca(i, E.llave) });
+          cercanas.push({ f, e: R, patio, distancia, tapada, llave, nivel, inicio, fin });
         }
        }
       }
@@ -469,7 +491,9 @@ export function datosEdificios(lista, opciones = {}, cache, reutilizar) {
   for (const frente of cercanas) {
     if (lotes.obra.usados + lotes.vidrio.usados + lotes.lejos.usados > 3 * 320000) break;
     lotes.obra.suelo = lotes.vidrio.suelo = frente.e.suelo; if (lotes.letrero) lotes.letrero.suelo = frente.e.suelo;
-    fachada(frente, lotes.vidrio, k, lotes.letrero, opciones.letreros);
+    fachada(frente, lotes.vidrio, lotes.letrero, opciones.letreros);
+    // El signo de la segunda componente de «rasgo» indica relieve modelado; un cuerpo volado son varios paños.
+    const { v } = lotes.lejos; for (let j = frente.inicio; j < frente.fin; ++j) v[j * PASO + 12] *= -1;
   }
   let triangulos = 0, llamadas = 0;
   for (const nombre of Object.keys(lotes)) {
@@ -527,13 +551,14 @@ function ventana(f, vidrio, u, y, w, h, p, marco, r, detalle, hojas = 2, filas =
   f.caja(u - .1, y - .12, p - .02, w + .2, .095, .15, marco);
 }
 
-function toldo(f, u, y, w, p, color, abierto) {
+function toldo(f, u, y, w, p, color, abierto, detalle = true) {
   const salida = abierto ? .82 : .22, caida = abierto ? .86 : .34;
   const p1 = p + salida, y1 = y - caida;
   f.alero(u, y1, p1, w, salida, caida, color, C.lona, w / .84);
   f.alero(u + w, y1, p1, -w, salida, caida, color, C.lona, w / .84);
   f.paño(u, y1 - .16, p1, w, .16, color, C.lona, w / .84);
   f.paño(u + w, y1 - .16, p1, -w, .16, color, C.lona, w / .84);
+  if (!detalle) return;
   f.caja(u, y1 - .018, p1 - .045, w, .036, .05, BLANCO);
   for (const pos of [u + .05, u + w - .05]) {
     f.alero(pos, y1 - .05, p1, .035, salida, .025, 0xababab);
@@ -558,7 +583,7 @@ function baranda(f, u, y, w, p, c, costa, cerca) {
     }
   } else f.paño(u, y + h - .06, p + .028, w, .064, c);
   f.paño(u, y + .12, p + .025, w, .04, c);
-  const barras = Math.max(2, Math.round(w / (costa ? 1.17 : cerca ? .142 : .255)));
+  const barras = Math.max(2, Math.round(w / (costa ? 1.17 : .156)));
   for (let j = 0; j <= barras; j++) {
     const grosor = j === 0 || j === barras || costa ? .047 : .025;
     const pos = u + (w - grosor) * j / barras;
@@ -606,7 +631,7 @@ function terraza(f, e, vidrio, i, j, paso, base, h, r, detalle, cerca, estilo) {
   if (q < .8) { f.paño(u, base + .04, F, w, P, c, capa, w * m, P * m, 0, .92, 1); f.lado(u, base + .04, 0, F, P, c, capa); f.lado(u + w, base + .04, F, -F, P, c, capa); f.alero(u, base + .04 + P, F + .02, w, .14, 0, e.moldura); if (detalle) f.paño(u + w, base + .04, F - .12, -w, P, c, capa, w * m, P * m, 0, .7); }
   else baranda(f, u + .02, base + .04, w - .04, F - .02, HIERRO, false, cerca);
   if (azarN(i + 91, j - 1, e.semilla) < CERRADA && q < .8) { const y = base + .06 + P, a = h - P - .24, marco = elegirN([0xe9e9e4, 0x8d9091, 0x6b4a34], azarN(e.semilla, 25)); ventana(f, vidrio, u + .05, y, w - .1, a, F - .07, marco, r, detalle, Math.max(3, Math.round(w / .95)), 1); for (const [x, d] of [[u, 1], [u + w, -1]]) f.lado(x, y, d > 0 ? 0 : F - .06, d * (F - .06), a, 0x5b6468); }
-  else if (detalle && azarN(i + 23, j - 1, e.semilla) < estilo.toldos) toldo(f, u + .06, base + h - .22, w - .12, F - .25, estilo.lona, r() > .4);
+  else if (azarN(i + 23, j - 1, e.semilla) < estilo.toldos) toldo(f, u + .06, base + h - .22, w - .12, F - .25, estilo.lona, azarN(i + 89, j, e.semilla) > .4, true); /* también a media distancia: si no, aparecía de golpe al acercarse */
 }
 function plantaAlta(f, e, vidrio, i, j, paso, h, r, estilo, nivel) {
   const { zona, moldura, pb } = e;
@@ -636,11 +661,19 @@ function plantaAlta(f, e, vidrio, i, j, paso, h, r, estilo, nivel) {
         f.caja(a - .026, base + .89, fondo - .025, .78, .135, .245, BLANCO, C.flor);
       }
     } else {
-      f.paño(b, base + .44, fondo, w, .61, costa ? 0x8db4bf : HIERRO, C.lisa, 1, 1, 0, .6, .9);
+      // Los balcones de forja siguen siendo calados a media distancia.
+      if (costa) f.paño(b, base + .22, fondo, w, .88, 0x8db4bf, C.lisa, 1, 1, 0, .6, .9);
+      else {
+        f.paño(b, base + 1.03, fondo, w, .064, HIERRO);
+        f.paño(b, base + .25, fondo, w, .048, HIERRO);
+        const n = Math.max(2, Math.round(w / .315));
+        for (let k = 0; k <= n; k++) f.paño(b + (w - .042) * k / n, base + .13, fondo - .012, .042, .94, HIERRO);
+      }
     }
   }
-  if (detalle && azarN(i + 23, j - 1, e.semilla) < estilo.toldos) {
-    toldo(f, u - .16, y + alto + .12, ancho + .32, .03, estilo.lona, r() > .25);
+  if (azarN(i + 23, j - 1, e.semilla) < estilo.toldos) {
+    // Abrir el toldo no depende de si se modelaron antes las macetas.
+    toldo(f, u - .16, y + alto + .12, ancho + .32, .03, estilo.lona, azarN(i + 89, j, e.semilla) > .25, detalle);
   } else if (detalle && !costa && (paso - ancho) / 2 + .35 > 1.25 && azarN(i + 61, j - 1, e.semilla) < .13) aire(f, centro + paso / 2 - .8, base + h * .42 - .24, .02);
 }
 function portal(f, vidrio, centro, paso, altura, e, r, detalle) {
@@ -688,7 +721,7 @@ function local(f, e, vidrio, i, paso, r, marca, detalle, real, letrero) {
   }
   if (real) nombre(f, letrero, u - .07, h + .1, .074, w + .14, Math.min(.61, e.pb * .146), real); else if (e.vecinas || e.tiendas) f.caja(u - .07, h + .1, .074, w + .14, Math.min(.5, e.pb * .12), .06, elegir([0x6d6a63, 0x8d8a82, 0x4a4b4c, 0xb8b3a6], r)); /* local sin nombre conocido: el paño liso */
   else rotulo(f, u - .07, h + .1, .074, w + .14, Math.min(.61, e.pb * .146), marca);
-  if (detalle && r() < .32) toldo(f, u - .031, h + .047, w + .062, .12, e.contraste, true);
+  if (r() < .32) toldo(f, u - .031, h + .047, w + .062, .12, e.contraste, true, detalle);
 }
 
 function porton(f, e, vidrio, i, paso, r, detalle) {
@@ -712,9 +745,9 @@ function porton(f, e, vidrio, i, paso, r, detalle) {
   if (y - h > 1.83) ventana(f, vidrio, u, y - 1.75, w, 1, .055, 0xdfe4df, r, detalle, 6);
 }
 
-function fachada({ f, e, patio, distancia, llave, tapada }, vidrio, k, letrero, lamina) {
+function fachada({ f, e, patio, nivel, llave, tapada }, vidrio, letrero, lamina) {
   const r = azar(llave), w = f.ancho, n = Math.max(1, Math.round(w / e.modulo)), paso = w / n;
-  const cerca = distancia < 23 * k && !patio, media = distancia < 42 * k && !patio;
+  const cerca = nivel === 3, media = nivel >= 2;
   const { zona, altura, pb, moldura, pisos, nave } = e, g = f.volado ? f.fuera(f.volado) : f; // g: el plano de las plantas altas
   const h = (altura - pb) / Math.max(1, pisos - 1);
   const ensanche = !e.moderno && (zona === 'barcelona' || zona === 'valencia');
@@ -732,7 +765,7 @@ function fachada({ f, e, patio, distancia, llave, tapada }, vidrio, k, letrero, 
   if (pisos > 1 && !rural && !nave && !f.volado) f.caja(0, pb - .1, 0, w, .17, .17, moldura);
   if (nave) {
     f.caja(0, altura - .59, 0, w, .53, .24, e.contraste);
-    for (let i = 0; i < n; i++) porton(f, e, vidrio, i, paso, r, media);
+    for (let i = 0; i < n; i++) porton(f, e, vidrio, i, paso, azar(marca(i, llave)), media);
     return;
   }
   const marco = rural ? elegir([MADERA, e.contraste, 0x44332a], r) : elegir([moldura, BLANCO, HIERRO, 0x554539], r);
@@ -766,17 +799,20 @@ toldos: [0, 6].includes(e.tipo) ? .37 : e.tipo === TIPO.terrazas ? .19 : e.tipo 
       plantaAlta(g, e, vidrio, i, j, paso, h, azar(marca(j, tramo)), estilo, nivel);
     }
     if (tapada) continue;
+    // Un flujo aleatorio por local. Las molduras opcionales de un comercio
+    // no cambian la persiana, las cortinas ni el escaparate de su vecino.
+    const bajoR = azar(marca('bajo', tramo));
     if (i % 5 === puerta % Math.min(5, n) && !patio && pb > 1.85) {
-      portal(f, vidrio, centro, paso, pb, e, r, media);
+      portal(f, vidrio, centro, paso, pb, e, bajoR, media);
       if (rural && media && paso > 2.45) farol(f, centro - paso * .426, pb - .52);
     }
-    else if (comercio && pb > 2.45) local(f, e, vidrio, i, paso, r, comercios[(rotacion + i * (zona === 'costa' ? 5 : 3)) % comercios.length], media, reales[i], letrero);
+    else if (comercio && pb > 2.45) local(f, e, vidrio, i, paso, bajoR, comercios[(rotacion + i * (zona === 'costa' ? 5 : 3)) % comercios.length], media, reales[i], letrero);
     else if (zona === 'urbanizacion' && i === 0 && paso > 2.64) {
       f.paño(centro - paso * .415, 0, .064, paso * .83, pb * .78, moldura, C.persiana, 1, .89);
     } else if (e.moderno && !patio) bajoSinTienda(f, e, vidrio, i, paso, marco, r, media, cerca);
     else {
       const a = paso * .45, u = centro - a / 2;
-      ventana(f, vidrio, u, pb * .26, a, pb * .49, .08, marco, r, media, 2, 2);
+      ventana(f, vidrio, u, pb * .26, a, pb * .49, .08, marco, bajoR, media, 2, 2);
       if (castellano && cerca) {
         f.caja(u - .15, pb * .756, .087, a + .3, .185, .19, MADERA);
         for (const lado of [u - .16, u + a + .055]) f.caja(lado, pb * .21, .051, .112, pb * .55, .091, 0xc3ac8f);

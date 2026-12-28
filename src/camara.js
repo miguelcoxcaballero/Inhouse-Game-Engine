@@ -11,7 +11,20 @@ export class Camara {
       const a = this.yaw + this.oy + (mira ? Math.PI : 0), pi = .10 + this.op, D = lejos + clamp(coche.ax, -8, 6) * .05 + v * .012; const px = coche.x - Math.cos(a) * D * Math.cos(pi), pz = coche.z - Math.sin(a) * D * Math.cos(pi); this.y = this.y === null ? coche.y : lerp(this.y, coche.y, 1 - Math.exp(-dt * 9)); let py = this.y + alt + Math.sin(pi) * D * .75; const s = road.surface(px, pz, coche.hint); py = Math.max(py, s.y + .45);
       c.position.set(px, py, pz); c.up.set(0, 1, 0); c.lookAt(coche.x + Math.cos(a) * 1.2, this.y + 1.05, coche.z + Math.sin(a) * 1.2); const f = 52 + clamp(v / 50, 0, 1) * 17; this.fov = lerp(this.fov, f, 1 - Math.exp(-dt * 3));
     } else if (this.modo === 3) this.dentro(dt, coche, mira, mat); else { const p = [.95, 1.18, 0], q = new THREE.Vector3(p[2], p[1], p[0]); if (mira) q.set(0, 1.2, -1.9); q.applyMatrix4(mat); c.position.copy(q); const m = new THREE.Matrix4().extractRotation(mat); const a = -this.oy * .9 + (mira ? Math.PI : 0), d = new THREE.Vector3(Math.sin(a), -this.op * .8 - .045, Math.cos(a)).applyMatrix4(m); c.up.set(0, 1, 0).applyMatrix4(m).lerp(new THREE.Vector3(0, 1, 0), .3); c.lookAt(q.add(d)); this.fov = lerp(this.fov, 60, .2); }
-    if (Math.abs(c.fov - this.fov) > .01) { c.fov = this.fov; c.updateProjectionMatrix(); } c.updateMatrixWorld();
+    // En las vistas exteriores el primer plano puede estar más lejos. Se
+    // aprovecha mejor la profundidad al separar pintura, asfalto y fachadas.
+    // Los ojos conservan el espacio necesario para el volante y los espejos.
+    const cerca = this.modo === 3 ? .08 : this.modo === 2 ? .28 : .42;
+    if (this.anterior !== this.modo) {
+      this.anterior = this.modo;
+      this.fov = this.modo === 3 ? 58 : this.modo === 2 ? 60 : 52 + clamp(v / 50, 0, 1) * 17;
+    }
+    if (c.near !== cerca || Math.abs(c.fov - this.fov) > .01) {
+      c.near = cerca;
+      c.fov = this.fov;
+      c.updateProjectionMatrix();
+    }
+    c.updateMatrixWorld();
   }
   // Ojos del conductor a 1,16 m del suelo. El cuello cede con la aceleración y, al mirar atrás, la cabeza se asoma hacia el hueco entre los asientos o hacia la ventanilla.
   dentro(dt, coche, mira, mat) {
