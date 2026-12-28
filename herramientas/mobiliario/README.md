@@ -1,5 +1,26 @@
 # Objetos de calle
 
+## Abrir el visor
+
+En Windows haz doble clic en `herramientas\mobiliario\abrir.cmd` dentro de la rama completa. También puedes ejecutar este comando desde la raíz con Python 3.10 o posterior.
+
+```sh
+python herramientas/mobiliario/servir.py
+```
+
+El visor usa la copia de three.js de `lib/`. El servidor local no requiere instalar paquetes. Escucha en 127.0.0.1, elige un puerto libre y se detiene con Ctrl+C. Con `--webgl` fuerza WebGL2. Con `--sin-abrir --puerto 8144` puedes abrir directamente [el catálogo](http://127.0.0.1:8144/herramientas/mobiliario/), [la terraza](http://127.0.0.1:8144/herramientas/mobiliario/#terraza) o [los peatones](http://127.0.0.1:8144/herramientas/mobiliario/?pausa#grupo).
+
+- En **Escenas** hay ocho composiciones de muestra con suelo propio. En **Piezas** puedes buscar las 45 familias y comparar sus tres niveles. La altura indicada es la de la malla de referencia, antes de animarla.
+- Arrastra para girar, usa la rueda o dos dedos para acercarte y haz doble clic para restablecer el encuadre. Las flechas izquierda y derecha cambian de vista. La cámara guarda un PNG del área 3D.
+- La barra espaciadora pausa o reanuda el paso. Arrastra la barra de tiempo para examinar una pose. En las fichas de personas y en el grupo puedes alternar entre marcha y reposo. En esas dos vistas de estudio el cuerpo no se traslada. En la calle el avance sigue la tangente de cada recorrido.
+- El selector de luz cambia entre mediodía, tarde y anochecer. Los semáforos de muestra permanecen en rojo. Las farolas tienen una fuente de luz local y cristal emisivo por la noche.
+
+El número de triángulos incluye las instancias del catálogo en el nivel elegido. Excluye el suelo de exposición y las luces. Las escenas sirven para revisar el material. La colocación en el juego se gestiona por separado.
+
+`node --test herramientas/mobiliario/pruebas_visor.mjs` comprueba la correspondencia con el catálogo, los recorridos y la separación de los centros de los peatones al caminar. Muestrea 512 posiciones por vuelta y usa las cajas de las piezas para estimar la distancia. No sustituye a la prueba de colisión de mallas del juego.
+
+## Integrar el mobiliario
+
 El catálogo de `recursos/modelos/calle/catalogo.json` describe cada familia y sus tres mallas. En una instancia se dibuja **solo una** de las tres. Las tres están en la escena del GLB para que el cargador pueda encontrarlas con `scene.getObjectByName(id + '_' + nivel)`. El origen está al nivel del suelo, las unidades son metros, +Y apunta hacia arriba y +Z al frente. El campo `metros` da ancho, alto y fondo del modelo de cerca. `limites` incluye el mínimo y el máximo de cada nivel. `choque` propone una caja centrada en planta y apoyada en el suelo, o vale `null` en los objetos que se pueden derribar. `lugar` indica la zona de colocación sugerida. La colocación y las colisiones quedan en manos del motor.
 
 Cada malla tiene un único material opaco y geometría indexada. El color del vértice ya combina albedo lineal y oclusión ambiental calculada con 88 direcciones sobre la malla final. El atlas se comparte entre los archivos y usa `EXT_texture_webp`. Los tres mapas deben estar junto a los GLB. En three.js se puede reutilizar un único material de GLTFLoader, con `vertexColors` activado. Si se cargan los mapas a mano, poner `flipY = false` en los tres y usar sRGB solo para `color.webp`. `normal.webp` está en espacio tangente y la rugosidad se lee del canal G de `rugosidad.webp`. Cada GLB se sirve por HTTP desde su directorio para resolver las tres rutas relativas.

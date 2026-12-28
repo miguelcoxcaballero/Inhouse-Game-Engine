@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f4f0">
+  <title>Calle · Mobiliario y peatones</title>
+  <link rel="icon" type="image/svg+xml" href="./calle.svg">
+  <link rel="stylesheet" href="./visor.css">
+  <script type="importmap">{"imports":{"three":"../../lib/three.webgpu.js","three/webgpu":"../../lib/three.webgpu.js","three/tsl":"../../lib/three.tsl.js","three/addons/":"../../lib/addons/"}}</script>
+</head>
+<body>
+  <header>
+    <a class="marca" href="./" aria-label="Calle, volver a la parada"><img src="calle.svg" width="32" height="32" alt="">Calle</a>
+    <span class="subtitulo">Mobiliario y peatones</span>
+    <div class="relleno"></div>
+    <span id="motor" aria-live="polite">Cargando 3D</span>
+    <button class="solo-icono" id="foto" title="Guardar imagen" aria-label="Guardar imagen" data-icono="foto" disabled></button>
+    <button class="solo-icono" id="ampliar" title="Pantalla completa" aria-label="Pantalla completa" data-icono="ampliar"></button>
+  </header>
+  <button id="abrir" data-icono="catalogo" aria-controls="biblioteca" aria-expanded="false">Catálogo</button>
+  <div id="velo" hidden></div>
+  <aside id="biblioteca" aria-label="Biblioteca 3D">
+    <div class="modos" role="group" aria-label="Contenido del catálogo">
+      <button id="escenas" aria-pressed="true">Escenas <span></span></button>
+      <button id="piezas" aria-pressed="false">Piezas <span></span></button>
+    </div>
+    <label class="busqueda" data-icono="lupa" hidden>
+      <input id="buscar" type="search" autocomplete="off" placeholder="Buscar pieza" aria-label="Buscar pieza">
+    </label>
+    <nav id="lista" aria-label="Elegir vista"></nav>
+    <div class="atajos"><kbd>←</kbd><kbd>→</kbd> Cambiar de vista</div>
+  </aside>
+  <main>
+    <div id="escenario">
+      <canvas id="vista" tabindex="0" aria-label="Vista 3D. Arrastra para girar y usa la rueda para acercarte. Teclas más y menos para ampliar."></canvas>
+      <section id="titulo">
+        <div id="indice"></div><h1>Cargando catálogo</h1>
+      </section>
+      <div id="punto" role="group" aria-label="Cámara">
+        <button id="centrar" data-icono="centrar" title="Restablecer vista" aria-label="Restablecer vista"></button>
+        <button id="acercar" data-icono="mas" title="Acercar" aria-label="Acercar"></button>
+        <button id="alejar" data-icono="menos" title="Alejar" aria-label="Alejar"></button>
+      </div>
+      <div id="espera" role="status">Abriendo la escena…</div>
+      <div id="error" role="alert" hidden><strong>No se pudo abrir la vista</strong><p></p><button>Reintentar</button></div>
+      <div id="pie">
+        <div id="datos"></div>
+        <span id="girar" data-icono="orbita">Arrastra para girar</span>
+      </div>
+    </div>
+    <div id="barra">
+      <div id="animacion">
+        <button class="solo-icono" id="reproducir" data-icono="pausa" title="Pausar" aria-label="Pausar"></button>
+        <label id="avance"><input id="tiempo" type="range" min="0" max="2000" value="0" step="1" aria-label="Tiempo de la animación"><output for="tiempo" id="segundos">0,0 s</output></label>
+        <button id="quieto" aria-pressed="false" hidden>En reposo</button>
+      </div>
+      <div class="relleno"></div>
+      <div id="luz" class="selector" role="group" aria-label="Luz">
+        <button data-icono="sol" aria-pressed="true" value="dia" title="Mediodía" aria-label="Mediodía"></button>
+        <button data-icono="tarde" aria-pressed="false" value="tarde" title="Última hora de la tarde" aria-label="Última hora de la tarde"></button>
+        <button data-icono="luna" aria-pressed="false" value="noche" title="Anochecer" aria-label="Anochecer"></button>
+      </div>
+      <div id="detalle" class="selector" role="group" aria-label="Nivel de detalle">
+        <button value="0" aria-pressed="true" title="Nivel 0, cerca">Alto</button>
+        <button value="1" aria-pressed="false" title="Nivel 1, media distancia">Medio</button>
+        <button value="2" aria-pressed="false" title="Nivel 2, lejos">Bajo</button>
+      </div>
+    </div>
+  </main>
+  <noscript>Activa JavaScript para ver los modelos en 3D.</noscript>
+  <script type="module" src="./visor.js"></script>
+</body>
+</html>
