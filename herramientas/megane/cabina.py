@@ -119,7 +119,7 @@ for s in (1, -1):
         return o + .004 * np.sin(np.clip((y - .80) / .10, 0, 1) * np.pi)
     def hazS(del_, ex=None):
         def S(q):
-            z = s * q[:, 0]; y = q[:, 1]; yt = ytop(z); t = np.maximum(0, y - yt); an = np.minimum(t / R0, np.pi / 2); y1 = np.minimum(y, yt) + R0 * np.sin(an); o = off(z, np.minimum(y, yt), del_); o = o - (o - .0155) * (1 - np.cos(an)) + (ex(z, y, q) if ex else 0); return np.stack([s * (X(y1, z) - o), y1, z], 1)
+            z = s * q[:, 0]; y = q[:, 1]; yt = ytop(z); t = np.maximum(0, y - yt); an = np.minimum(t / R0, np.pi / 2); y1 = np.minimum(y, yt) + R0 * np.sin(an); o = off(z, np.minimum(y, yt), del_); o = o - (o - .0155) * (1 - np.cos(an)) + (ex(z, y, q) if ex else 0); return np.stack([s * (np.maximum(X(y1, z), np.minimum(X(np.maximum(y1, .40), z), X(y1, z) + .028)) - o), y1, z], 1)
         return S
     esp = lambda P: ext(np.array(P, float) * A(s, 1))
     for del_ in (True, False):
