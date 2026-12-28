@@ -95,3 +95,68 @@ export async function recibirCompacto(f, i, progreso, signal) {
     slice:inicio => parte('base/' + inicio/i.paso, i.paso),
   }, i, progreso, signal);
 }
+
+// Android 16 sin modificar, troceado en una rama de este mismo repositorio.
+// Cada archivo lleva ocho bloques seguidos del catálogo, comprimidos con gzip.
+const origen = 'https://raw.githubusercontent.com/miguelcoxcaballero/Inhouse-Game-Engine/android-base/';
+export const grupos = i => {
+  const l = i.bloques.filter(Boolean);
+  return Array.from({length:Math.ceil(l.length/8)}, (_,n) => l.slice(n*8,n*8+8));
+};
+const espera = ms => new Promise(ok => setTimeout(ok,ms));
+
+async function pedir(nombre, llega) {
+  for (let intento = 0; ; intento++) {
+    let sumado = 0;
+    const corte = new AbortController();
+    let reloj;
+    const vivo = () => { clearTimeout(reloj); reloj = setTimeout(() => corte.abort(),30000); };
+    try {
+      vivo();
+      const r = await fetch(origen + nombre, {credentials:'omit', referrerPolicy:'no-referrer', redirect:'error', signal:corte.signal});
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const cuenta = new TransformStream({transform(b,c) { vivo(); sumado += b.byteLength; llega(b.byteLength); c.enqueue(b); }});
+      return await new Response(r.body.pipeThrough(cuenta).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    } catch {
+      llega(-sumado);
+      if (intento === 4) throw new Error('Se ha cortado la descarga de Android. Pulsa otra vez y sigue por donde iba.');
+      await espera(1000 * 2 ** intento);
+    } finally { clearTimeout(reloj); }
+  }
+}
+
+export async function bajarAndroid(i, progreso) {
+  const cache = await abrir(i);
+  const hay = new Set((await cache.keys()).map(x => x.url));
+  const g = grupos(i), tam = i.grupos;
+  const faltan = g.map((l,n) => n).filter(n => g[n].some(h => !hay.has(llave(h))));
+  const {usage, quota} = await navigator.storage.estimate();
+  if (quota - usage < faltan.length * 8 * i.paso + 384 * 1024 ** 2) {
+    throw new Error('No hay espacio en este navegador. Libera unos 3 GB y pulsa otra vez.');
+  }
+  const total = tam.reduce((a,b) => a + b,0);
+  let hecho = total - faltan.reduce((a,n) => a + tam[n],0), siguiente = 0, error;
+  const llega = b => { hecho += b; progreso(Math.min(hecho,total),total); };
+  progreso(hecho,total);
+  if (!hay.has(llave(i.nucleo[1]))) {
+    const b = await pedir('nucleo.gz',() => {});
+    if (!await verificarBytes(b,i.nucleo[1])) throw new Error('La descarga de Android llegó dañada. Pulsa otra vez.');
+    await cache.put(llave(i.nucleo[1]),new Response(b));
+  }
+  async function hilo() {
+    while (siguiente < faltan.length && !error) {
+      const n = faltan[siguiente++];
+      try {
+        const b = await pedir(String(n).padStart(3,'0') + '.gz',llega);
+        for (const [k,h] of g[n].entries()) {
+          const trozo = b.slice(k*i.paso,(k+1)*i.paso);
+          if (trozo.byteLength !== i.paso || !await verificarBytes(trozo,h)) throw new Error('La descarga de Android llegó dañada. Pulsa otra vez.');
+          await cache.put(llave(h),new Response(trozo));
+        }
+      } catch (e) { error ??= e; }
+    }
+  }
+  await Promise.all([hilo(),hilo(),hilo(),hilo()]);
+  if (error) throw error;
+  await cache.put(marca(i),new Response('1'));
+}

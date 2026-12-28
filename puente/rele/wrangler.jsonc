@@ -1,0 +1,8 @@
+{
+  "name": "internet-waze",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "vars": { "ORIGENES": "https://miguelcoxcaballero.github.io" },
+  "durable_objects": { "bindings": [{ "name": "TELEFONO", "class_name": "Telefono" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Telefono"] }]
+}
