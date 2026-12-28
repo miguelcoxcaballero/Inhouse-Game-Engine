@@ -8,7 +8,7 @@ export const ZONAS = ['nudo', 'tunel', 'valencia', 'guadarrama', 'montabliz', 'n
 class Etiquetado extends Constructor {
   con(q, v, f) { const a = this.et, b = this.ev; this.et = q; this.ev = v ?? b; const r = f(); this.et = a; this.ev = b; return r; }
   marca(t, k) { const g = t.M[k]; if (!g) return; const T = g.et ||= []; while (T.length < g.i.length / 3) T.push([this.et, this.ev]); }
-  cara(t, k, ...r) { const m = super.cara(t, k, ...r); this.marca(t, k); return m; }
+  cara(t, k, ...r) { const m = super.cara(t, k, ...r); this.marca(t, k); if (this.et === 'pila') this.apoya(this.ev, r[0][0], r[0][2]); return m; }
   poli(t, k, ...r) { super.poli(t, k, ...r); this.marca(t, k); }
   fuste(t, x, z, ...r) { super.fuste(t, x, z, ...r); this.marca(t, 'hormigon'); this.apoya(this.ev, x, z); }
   apoya(v, x, z) { if (v) (v.apo ||= []).push([x, z]); }
