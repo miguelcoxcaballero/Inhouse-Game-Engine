@@ -26,7 +26,7 @@ export class Mapa {
     // nudos ya resueltos que caen en el borde de lo nuevo: quedan fijos
     const prev = this.nudos.filter(n => n.y !== undefined && borde(n.x0 ?? n.x, n.z0 ?? n.z) && ts.some(t => n.x > t.x0 - 2 && n.z > t.z0 - 2 && n.x < t.x0 + this.L + 2 && n.z < t.z0 + this.L + 2)).map(n => n);
     const g = grafo(ts.flatMap(t => t.lin), prev, borde), R = vias(g, this.libre); for (const n of g.N) { if (n.fijo) continue; n.x0 = n.x; n.z0 = n.z; }
-    const cerca = new Set(); for (const v of R) { indexa(this.G, v); } for (const v of R) { v.id = this.nid++; for (let i = 0; i < v.n; i += 3) for (const q of this.G.en(v.x[i], v.z[i])) if (q.v.y) cerca.add(q.v); } this.estrecha(R);
+    const cerca = new Set(); for (const v of R) { indexa(this.G, v); } for (const v of R) { v.id = this.nid++; if (this.vias.length) for (let i = 0; i < v.n; i += 3) for (const q of this.G.en(v.x[i], v.z[i])) if (q.v.y) cerca.add(q.v); } this.estrecha(R);
     const t1 = performance.now(), a = alturas(R, this.terreno, [...cerca], this.G, this.bajoPuente); for (const n of g.N) { if (n.fijo) { n.fijo.a.push(...n.a); } else { n.id = this.nudos.length; this.nudos.push(n); } } this.vias.push(...R); this.nuevas = R; this.est = { ...g.est, ...a, vias: R.length, nudos: g.N.length, km: R.reduce((s, v) => s + v.L, 0) / 1000, msGrafo: t1 - t0, msAlturas: performance.now() - t1 }; return R;
   }
   estrecha(R) { // calzadas paralelas del mismo nivel que no se tocan: se reparten el hueco en vez de pisarse
