@@ -9,8 +9,8 @@ function detectar(cual, m) {
 }
 function deDetector({ data: r }, segundo) {
   if (r.k === 'listo') { if (++listo === 2) { postMessage({ k: 'detector', ok: true }); red(); } return; } if (r.k === 'error') { red(); ocup = false; par = null; postMessage({ k: 'detector', ok: false, e: r.e }); sigue?.(); return; }
-  (segundo ? libres2 : libres).push(r.px); if (!par) return; par[segundo ? 'cerca' : 'todo'] = r.R; par.ms = Math.max(par.ms, r.ms); if (--par.falta) return;
-  const q = par; par = null; ocup = false; alt = r.cual; tDet[r.cual] = q.ms; P.vehiculos(r.cual, r.t, q.cerca ? juntar(q.todo, q.cerca, P.cams[r.cual]) : q.todo); const f = sigue; sigue = null; f?.(); if (!sinc) turno();
+  (segundo ? libres2 : libres).push(r.px); if (!par) return; par[segundo ? 'cerca' : 'todo'] = r.R; par[segundo ? 'gCerca' : 'gTodo'] = r.G; par.ms = Math.max(par.ms, r.ms); if (--par.falta) return;
+  const q = par; par = null; ocup = false; alt = r.cual; tDet[r.cual] = q.ms; P.vehiculos(r.cual, r.t, q.cerca ? juntar(q.todo, q.cerca, P.cams[r.cual]) : q.todo); P.gente(r.cual, r.t, q.gCerca ? juntar(q.gTodo, q.gCerca, P.cams[r.cual]) : q.gTodo); const f = sigue; sigue = null; f?.(); if (!sinc) turno();
 }
 function turno() { if (listo < 2 || ocup) return; const c = alt === 'del' && pend.tras ? 'tras' : pend.del ? 'del' : pend.tras ? 'tras' : null; if (c) { const m = pend[c]; pend[c] = null; detectar(c, m); } }
 // La red de líneas (opcional) solo se consulta cuando el detector de siempre no ve el carril, y su respuesta se usa en la imagen siguiente: nunca se la espera, salvo a paso fijo.
