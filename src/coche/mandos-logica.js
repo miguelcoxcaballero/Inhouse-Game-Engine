@@ -16,7 +16,7 @@ export class Logica {
   }
   // e: coche de fisica.js; x: { izq, der, on, faros, claxon, limpia }
   paso(e, dt, x = {}) {
-    this.t += dt; const v = Math.abs(e.vx || 0), k = v * 3.6 * ADELANTO, motor = this.t > 1.7, rpm = motor ? e.rpm : 0; this.marca = k;
+    if (this.t < .01 && Math.abs(e.vx || 0) > 1) { this.t = 5; this.aVel.x = ANGULO.vel(Math.abs(e.vx) * 3.6 * ADELANTO); this.aRpm.x = ANGULO.rpm(e.rpm); this.aGas.x = ANGULO.gasolina(this.litros / 60); this.temp = .52; this.aTemp.x = ANGULO.temp(.52); } /* si la partida empieza en marcha, el motor ya estaba caliente y arrancado */ this.t += dt; const v = Math.abs(e.vx || 0), k = v * 3.6 * ADELANTO, motor = this.t > 1.7, rpm = motor ? e.rpm : 0; this.marca = k;
     this.angVel = this.aVel.paso(ANGULO.vel(k), dt); this.angRpm = this.aRpm.paso(ANGULO.rpm(rpm), dt); const km = v * dt / 1000; this.total += km; this.parcial = (this.parcial + km) % 10000;
     const kW = motor ? Math.max(0, e.gas) * e.rpm / 6000 * 79 : 0, corta = e.gas < .02 && e.rpm > 1500, lh = !motor || corta ? 0 : .8 + kW * .30; this.litros = Math.max(3, this.litros - lh * dt / 3600); this.consumo = lerp(this.consumo, v > 1.5 ? Math.min(99.9, lh / (v * 3.6) * 100) : 0, 1 - Math.exp(-dt * 2)); this.temp += (.52 - this.temp) * (1 - Math.exp(-dt / 90)) * (motor ? 1 : 0);
     this.angGas = this.aGas.paso(ANGULO.gasolina(this.litros / 60), dt); this.angTemp = this.aTemp.paso(ANGULO.temp(this.temp), dt);
