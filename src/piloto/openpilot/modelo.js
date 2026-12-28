@@ -5,7 +5,7 @@ import { leer, TRAMOS } from './salidas.js';
 import { Memoria } from './memoria.js';
 const LIB = new URL('../../../lib/ort/', import.meta.url).href, LENTO = 185; let ort = null, ses = null, motor = '', M = null, mem = null, base = null, q = null, iq = null, med = [], prueba = false;
 async function conGPU(datos, prueba) { // «prueba» acepta también un adaptador por programa, para comprobar que da lo mismo
-  const a = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' }); if (!a || !a.features.has('shader-f16') || (a.info?.isFallbackAdapter || a.isFallbackAdapter) && !prueba) return null;
+  const a = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' }); if (!a || !prueba && (!a.features.has('shader-f16') || a.info?.isFallbackAdapter || a.isFallbackAdapter)) return null;
   const o = await import('../../../lib/ort/ort.webgpu.min.mjs'); o.env.logLevel = 'error'; o.env.wasm.wasmPaths = LIB; o.env.wasm.numThreads = 1; const s = await o.InferenceSession.create(datos, { executionProviders: ['webgpu'], logSeverityLevel: 3 }); return [o, s];
 }
 async function conWASM(datos) { const o = await import('../../../lib/ort/ort.wasm.min.mjs'); o.env.logLevel = 'error'; o.env.wasm.wasmPaths = LIB; o.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1; return [o, await o.InferenceSession.create(datos, { executionProviders: ['wasm'], logSeverityLevel: 3 })]; }
