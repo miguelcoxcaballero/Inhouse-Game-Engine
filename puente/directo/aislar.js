@@ -1,13 +1,23 @@
 // Solo Android base. No se guarda aquí el APK, ningún dato del conductor,
 // página del juego, vídeo ni respuesta de autenticación.
 'use strict';
+<<<<<<< HEAD
 const disco = '/image/android-bl-30fe613b.ext4';
+=======
+const raizWeb = new URL('./', self.location.href);
+const disco = new URL('image/android-bl-30fe613b.ext4', raizWeb).pathname;
+const publico = self.baseAndroid;
+>>>>>>> b32a754465d0ffaabfa02c99d9929b8daa503ef4
 const raiz = '30fe613ba91c4621942dfc2faf7cf4d0b60efe16914aab913e1b4456abdd8383';
 const nombre = 'android-base-' + raiz.slice(0, 8);
 const cola = new Map(), memoria = new Map();
 let datos, almacen;
 const aislamiento = {
   'Cross-Origin-Opener-Policy': 'same-origin',
+<<<<<<< HEAD
+=======
+  ...(publico ? { 'Document-Isolation-Policy': 'isolate-and-require-corp' } : {}),
+>>>>>>> b32a754465d0ffaabfa02c99d9929b8daa503ef4
   'Cross-Origin-Embedder-Policy': 'require-corp',
   'Cross-Origin-Resource-Policy': 'same-origin',
 };
@@ -15,9 +25,18 @@ self.addEventListener('install', e => e.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
 async function indice() {
+<<<<<<< HEAD
   const r = await fetch('/sistema/indice.json', { cache: 'no-store', redirect: 'error' });
   if (!r.ok) throw new Error('No se puede leer el índice.');
   const i = await r.json();
+=======
+  let i = publico?.indice;
+  if (!i) {
+    const r = await fetch('/sistema/indice.json', { cache: 'no-store', redirect: 'error' });
+    if (!r.ok) throw new Error('No se puede leer el índice.');
+    i = await r.json();
+  }
+>>>>>>> b32a754465d0ffaabfa02c99d9929b8daa503ef4
   if (i.sha !== raiz || i.largo !== 4294967296 || i.paso !== 2097152 ||
       i.bloques.length !== 2048 || i.bloques.some(h => h !== null && !/^[a-f0-9]{64}$/.test(h))) {
     throw new Error('La base de Android ha cambiado.');
@@ -35,7 +54,11 @@ async function leer(n, i, avisar) {
   const h = i.bloques[n];
   if (!h) return null;
   const cache = await (almacen ??= caches.open(nombre).catch(() => null));
+<<<<<<< HEAD
   const llave = '/sistema/cache/' + h;
+=======
+  const llave = new URL('sistema/cache/' + h, raizWeb).href;
+>>>>>>> b32a754465d0ffaabfa02c99d9929b8daa503ef4
   const local = await cache?.match(llave).catch(() => null);
   if (local) {
     const b = await local.arrayBuffer().catch(() => null);
@@ -45,6 +68,10 @@ async function leer(n, i, avisar) {
     }
     await cache.delete(llave).catch(() => {});
   }
+<<<<<<< HEAD
+=======
+  if (publico) throw new Error('Vuelve a elegir la imagen base de Android en este navegador.');
+>>>>>>> b32a754465d0ffaabfa02c99d9929b8daa503ef4
   for (let intento = 0; intento < 3; intento++) {
     try {
       const r = await fetch('/sistema/' + n, { cache: 'no-store', redirect: 'error',
@@ -110,7 +137,11 @@ async function rango(evento) {
     await Promise.all(tareas);
     if (descargado || cache) {
       for (const ventana of await self.clients.matchAll({ type: 'window' })) {
+<<<<<<< HEAD
         if (new URL(ventana.url).pathname === '/') ventana.postMessage({ k: 'lectura', descargado, cache });
+=======
+        if (new URL(ventana.url).pathname === raizWeb.pathname + (publico ? 'movil.html' : '')) ventana.postMessage({ k: 'lectura', descargado, cache });
+>>>>>>> b32a754465d0ffaabfa02c99d9929b8daa503ef4
       }
     }
     headers.set('Content-Range', 'bytes ' + a + '-' + b + '/' + i.largo);
@@ -132,6 +163,14 @@ async function aislado(r) {
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   if (u.origin !== self.location.origin || !['HEAD', 'GET'].includes(r.method)) return;
+<<<<<<< HEAD
   if (u.pathname === disco) e.respondWith(rango(e));
+=======
+  if (publico && !u.pathname.startsWith(raizWeb.pathname)) return;
+  if (u.pathname === disco) e.respondWith(rango(e));
+  else if (publico && u.pathname.startsWith(raizWeb.pathname + 'assets/')) {
+    e.respondWith(publico.archivo(u.pathname.slice(raizWeb.pathname.length), aislamiento, esBloque));
+  }
+>>>>>>> b32a754465d0ffaabfa02c99d9929b8daa503ef4
   else if (['document', 'iframe', 'worker'].includes(r.destination)) e.respondWith(aislado(r));
 });

@@ -1,5 +1,166 @@
-// Waze dentro del propio juego, sin instalar nada. Punto de entrada que usa src/movil.js al abrir el móvil (tecla M).
-// Mientras `disponible` sea false, el juego enseña el panel del puente de siempre.
-export const disponible = () => false;
-// new Publico({ sitio, donde, aviso }): `sitio` es un div vacío que ocupa la pantalla del móvil; donde() da { lat, lon, alt, vel, rumbo } del coche en ese instante; aviso(texto, 'bien' | 'medio' | 'mal') cambia el letrero de arriba.
-export class Publico { constructor(o) { Object.assign(this, o); } mostrar() { } }
+// Entrada de src/movil.js. El juego permanece en su URL y sin aislamiento.
+// Solo el documento del teléfono obtiene memoria compartida y los workers.
+import { Plano } from './plano.mjs';
+const carpeta = new URL('./',import.meta.url);
+const recurso = n => new URL(n,carpeta);
+export function disponible() {
+  return !!(isSecureContext && navigator.serviceWorker && navigator.storage &&
+    navigator.locks && globalThis.indexedDB?.databases && WebAssembly.Suspending &&
+    globalThis.OffscreenCanvas && HTMLCanvasElement.prototype.transferControlToOffscreen &&
+    globalThis.DecompressionStream && globalThis.MessageChannel);
+}
+
+async function activar() {
+  const registro = await navigator.serviceWorker.register(recurso('publica.js'),{
+    scope:carpeta.href, updateViaCache:'none',
+  });
+  if (registro.scope !== carpeta.href) throw new Error('No se pudo aislar el móvil.');
+  if (registro.active?.state === 'activated') return;
+  await new Promise((ok,error) => {
+    const sw = registro.installing || registro.waiting || registro.active;
+    if (!sw) return error(new Error('No se pudo activar el móvil.'));
+    const espera = setTimeout(() => error(new Error('La preparación del móvil tarda demasiado.')),25000);
+    function sigue() {
+      if (!['activated','redundant'].includes(sw.state)) return;
+      clearTimeout(espera);
+      sw.removeEventListener('statechange',sigue);
+      if (sw.state === 'activated') ok();
+      else error(new Error('No se pudo activar el móvil en el navegador.'));
+    }
+    sw.addEventListener('statechange',sigue);
+    sigue();
+  });
+}
+
+export class Publico {
+  constructor({sitio,donde,aviso}) {
+    this.donde = donde;
+    this.aviso = aviso;
+    this.activo = false;
+    this.estado = ['Preparando','medio'];
+    this.reloj = null;
+    this.puerto = null;
+    this.gpsEnviados = 0;
+    const raiz = sitio.attachShadow({mode:'open'});
+    raiz.innerHTML = `
+      <div class="modos" role="group" aria-label="Pantalla del móvil">
+        <button id="waze" type="button">Waze</button>
+        <button id="gps" type="button">GPS del coche</button>
+      </div>
+      <section id="android" aria-label="Waze en Android">
+        <p id="aviso" role="status">Preparando el móvil…</p>
+        <button id="retry" hidden>Reintentar</button>
+      </section>
+      <section id="mapa" aria-label="GPS del simulador" hidden>
+        <canvas aria-label="Trazado de las vías presentes en el juego"></canvas>
+        <div class="datos">
+          <div class="estado"><span class="punto"></span> GPS del simulador</div>
+          <strong id="zona"></strong>
+          <div id="coords"></div>
+        </div>
+        <button type="button" id="orientar" title="Cambiar orientación" aria-label="Cambiar orientación al norte"><span>N</span><i></i></button>
+        <div class="zoom"><button type="button" id="mas" aria-label="Acercar">+</button><button type="button" id="menos" aria-label="Alejar">−</button></div>
+        <div class="pie">
+          <div class="velocidad"><strong id="vel">0</strong><small>km/h</small></div>
+          <div class="info"><span id="curso"></span><span id="elevacion"></span></div>
+        </div>
+        <small id="credito">Circuito del simulador</small>
+      </section>`;
+    const css = document.createElement('link');
+    css.rel = 'stylesheet'; css.href = recurso('publico.css').href;
+    raiz.prepend(css);
+    const $ = id => raiz.getElementById(id);
+    this.$ = $;
+    this.plano = new Plano(raiz,donde);
+    $('gps').onclick = () => this.modo(true);
+    $('waze').onclick = () => this.modo(false);
+    $('retry').onclick = () => this.cargar();
+    for (const b of raiz.querySelectorAll('button')) {
+      b.addEventListener('pointerdown', e => e.preventDefault());
+      b.addEventListener('keydown',e => e.stopPropagation());
+    }
+    addEventListener('message',e => {
+      if (e.origin !== location.origin || e.source !== this.marco?.contentWindow || !e.data) return;
+      const m = e.data;
+      if (m.k === 'android.coche' && e.ports.length === 1) {
+        this.cerrarPuerto();
+        this.puerto = e.ports[0];
+        this.puerto.onmessage = () => { this.pendiente = false; };
+        this.reloj = setInterval(() => this.tick(),30);
+        this.tick();
+      } else if (m.k === 'android.estado' && typeof m.texto === 'string') {
+        this.estado = [m.texto, m.color];
+        this.informar();
+      } else if (m.k === 'android.fin') this.cerrarPuerto();
+      else if (m.k === 'android.foco') {
+        window.focus();
+        if (m.ocultar) window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyM',key:'m'}));
+      }
+    });
+    this.modo(new URLSearchParams(location.search).get('movil') === 'gps');
+    addEventListener('pagehide',() => {
+      this.cerrarPuerto();
+      this.plano.mostrar(false);
+    });
+    addEventListener('pageshow',e => { if (e.persisted) this.plano.mostrar(this.activo && this.gps); });
+  }
+  async cargar() {
+    this.$('retry').hidden = true;
+    const texto = this.$('aviso');
+    texto.hidden = false;
+    texto.textContent = 'Preparando el móvil…';
+    this.cargando = true;
+    try {
+      await activar();
+      const f = this.marco = document.createElement('iframe');
+      f.allow = 'cross-origin-isolated';
+      f.title = 'Waze en Android';
+      f.src = recurso('movil.html').href;
+      f.referrerPolicy = 'no-referrer';
+      f.onload = () => { texto.hidden = true; };
+      this.$('android').appendChild(f);
+    } catch (e) {
+      this.estado = ['No disponible','mal'];
+      this.informar();
+      texto.textContent = 'No se pudo preparar Android. Usa Chrome o Edge actualizado con los datos del sitio activados.';
+      this.$('retry').hidden = false;
+    } finally { this.cargando = false; }
+  }
+  informar() {
+    if (!this.activo) return;
+    if (this.gps) this.aviso('GPS del juego','bien');
+    else this.aviso(...this.estado);
+  }
+  modo(gps) {
+    this.gps = gps;
+    const $ = this.$;
+    $('gps').setAttribute('aria-pressed',String(gps));
+    $('waze').setAttribute('aria-pressed',String(!gps));
+    $('android').hidden = gps; $('mapa').hidden = !gps;
+    this.plano.mostrar(this.activo && gps);
+    if (!gps && this.activo && !this.marco && !this.cargando) this.cargar();
+    this.informar();
+  }
+  mostrar(si) {
+    this.activo = !!si;
+    this.modo(this.gps);
+    if (!si) this.puerto?.postMessage(null);
+    else this.tick();
+  }
+  tick() {
+    if (!this.puerto || !this.activo || this.pendiente) return;
+    const g = this.donde();
+    if (!g) return;
+    const {lat,lon,alt,vel,rumbo} = g;
+    this.pendiente = true;
+    this.puerto.postMessage({lat,lon,alt,vel,rumbo,t:performance.timeOrigin+performance.now()});
+    this.gpsEnviados++;
+  }
+  cerrarPuerto() {
+    clearInterval(this.reloj);
+    this.puerto?.postMessage(null);
+    this.puerto?.close();
+    this.puerto = null;
+    this.pendiente = false;
+  }
+}
