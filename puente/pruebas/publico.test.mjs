@@ -5,7 +5,7 @@ import { createHash, webcrypto } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
 import { dibujar } from '../directo/cuadros.mjs';
 import { recibirImagen, recibirNucleo, recibirCompacto, disponibilidad } from '../directo/recibir.mjs';
-import { Plano, posicion, segmentos } from '../directo/plano.mjs';
+import { Plano, posicion, segmentos, entorno } from '../directo/plano.mjs';
 import { Publico, disponible, puedeAndroid } from '../directo/publico.mjs';
 
 const leer = n => readFileSync(new URL('../directo/'+n,import.meta.url),'utf8');
@@ -32,6 +32,43 @@ test('la posición del plano incorpora el origen desplazado, incluso al girar',(
   const v={x:[492,530,900],z:[-698,-690,-500],n:3,cl:[7,4]};
   sim.mapa.red.sup={G:{caja:()=>[{v,i:0},{v,i:1}]}};
   assert.deepEqual(segmentos(sim,500,-700,20).map(g=>[...g]),[[],[],[-8,2,30,10]]);
+});
+
+test('el GPS recorta los usos del suelo en la unión de zonas sin transferir el original',()=>{
+  const P={lado:256,tesela:(x,z)=>[Math.floor(x/256),Math.floor(z/256)],
+    esquina:(i,j)=>[i*256,j*256]};
+  const a=new Uint8Array(256*256), b=new Uint8Array(256*256);
+  a.set([2,5],40*256+254);b.set([10,1],40*256);
+  const zonas=new Map([['-1_0',{uso:a}],['0_0',{uso:b}]]);
+  const {suelo,muros}=entorno({mapa:{base:{P},zonas}},0,40,2,.8);
+  assert.deepEqual(suelo.map(m=>[m.x,m.z,m.w,m.h,m.paso]),[[-2,-2,2,5,1],[0,-2,3,5,1]]);
+  assert.deepEqual([...suelo[0].pixeles.slice(4,6)],[2,5]);
+  assert.deepEqual([...suelo[1].pixeles.slice(6,8)],[10,1]);
+  const buffers=[...suelo.map(t=>t.pixeles.buffer),muros.buffer];
+  structuredClone({suelo,muros},{transfer:buffers});
+  assert.equal(a.byteLength,65536);
+  assert.equal(b[40*256],10);
+  assert.deepEqual(entorno({},0,0,500,2.1).suelo,[]);
+});
+
+test('en ciudad se eliminan defensas y postes cortos, y a distancia se omiten los contornos',()=>{
+  const cara=[486,-690,524,-676,4,19], celda=[cara];
+  const vecina=[cara,[467,-712,462,-720,7,8],[507,-699,507.7,-699,5,23]];
+  const M={c:24,en:(x,z)=>z===-684 ? x===492 ? vecina : x===516 ? celda : [] : []};
+  const sim={mapa:{red:{sup:{M}}}};
+  assert.deepEqual([...entorno(sim,500,-700,80,1.3).muros],[-14,10,24,24]);
+  celda.push([524,-676,524,-674,4,19]);
+  assert.deepEqual([...entorno(sim,501,-700,80,1.3).muros],[-15,10,23,24,23,24,23,26]);
+  M.en=()=>assert.fail('se consultaron los edificios a distancia');
+  assert.equal(entorno(sim,500,-700,900,2.1).muros.length,0);
+});
+
+test('los contornos llegan a la siguiente ventana del mapa al girar en una pantalla alta',()=>{
+  const borde=[[628,0,636,4,0,15]], vacio=[];
+  const M={c:24,en:(x,z)=>x===636&&z===12?borde:vacio};
+  const sim={mapa:{red:{sup:{M}}}};
+  assert.deepEqual([...entorno(sim,0,0,800,1.3).muros],[628,0,636,4]);
+  assert.deepEqual([...entorno(sim,130,0,800,1.3).muros],[498,0,506,4]);
 });
 
 test('un circuito cierra el último tramo y se distingue de las calles reales',()=>{
@@ -174,6 +211,29 @@ test('no se encolan muestras al bloquearse el receptor de Android',()=>{
   movil.activo=movil.pendiente=false;
   movil.tick();
   assert.equal(movil.gpsEnviados,2);
+});
+
+test('el coche detenido evita posiciones idénticas y reanuda en el primer cambio', t=>{
+  let reloj=100;
+  simular(t,{performance:{timeOrigin:200,now:()=>reloj}});
+  const envios=[], g={lat:39,lon:-1,vel:0,rumbo:150,alt:7};
+  const movil=Object.create(Publico.prototype);
+  Object.assign(movil,{activo:true,gpsEnviados:0,puerto:{postMessage:q=>envios.push(q),close(){}},donde:()=>g});
+  for (let i=0;i<50;i++,reloj+=20) {
+    movil.pendiente=false;
+    movil.tick();
+  }
+  assert.deepEqual(envios.map(m=>m.t),[300,800]);
+  for (const cambios of [{rumbo:151},{lat:39.1},{vel:10},{vel:10},{vel:0}]) {
+    movil.pendiente=false;
+    Object.assign(g,cambios);
+    movil.tick();
+    reloj+=20;
+  }
+  assert.deepEqual(envios.slice(-5).map(m=>m.vel),[0,0,10,10,0]);
+  assert.equal(envios.length,7);
+  movil.cerrarPuerto();
+  assert.equal(movil.ultima,null);
 });
 
 test('el teléfono vuelve a pedir el núcleo si falla su validación',async()=>{

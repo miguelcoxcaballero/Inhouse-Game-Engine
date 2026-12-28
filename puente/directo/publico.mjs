@@ -21,7 +21,10 @@ async function activar() {
     scope:carpeta.href, updateViaCache:'none',
   });
   if (registro.scope !== carpeta.href) throw new Error('No se pudo aislar el móvil.');
-  if (registro.active?.state === 'activated') return;
+  // Espera la actualización igual que en GitHub Pages. El trabajador
+  // anterior puede desconocer el formato de los nuevos datos guardados.
+  if (registro.active) await Promise.race([registro.update().catch(() => {}),new Promise(ok => setTimeout(ok,8000))]);
+  if (!registro.installing && !registro.waiting && registro.active?.state === 'activated') return;
   await new Promise((ok,error) => {
     const sw = registro.installing || registro.waiting || registro.active;
     if (!sw) return error(new Error('No se pudo activar el móvil.'));
@@ -158,7 +161,7 @@ export class Publico {
   mostrar(si) {
     this.activo = !!si;
     this.modo(this.gps);
-    if (!si) this.puerto?.postMessage(null);
+    if (!si) { this.ultima = null; this.puerto?.postMessage(null); }
     else this.tick();
   }
   tick() {
@@ -166,8 +169,14 @@ export class Publico {
     const g = this.donde();
     if (!g) return;
     const {lat,lon,alt,vel,rumbo} = g;
+    const t = performance.timeOrigin+performance.now(), a = this.ultima;
+    // Un coche inmóvil solo necesita confirmar que sigue ahí. Un cambio
+    // de posición, rumbo o velocidad se envía en el siguiente pulso.
+    if (vel===0 && a?.vel===0 && a.lat===lat && a.lon===lon && a.alt===alt &&
+        a.rumbo===rumbo && t-a.t<500) return;
     this.pendiente = true;
-    this.puerto.postMessage({lat,lon,alt,vel,rumbo,t:performance.timeOrigin+performance.now()});
+    this.ultima = {lat,lon,alt,vel,rumbo,t};
+    this.puerto.postMessage(this.ultima);
     this.gpsEnviados++;
   }
   cerrarPuerto() {
@@ -175,6 +184,7 @@ export class Publico {
     this.puerto?.postMessage(null);
     this.puerto?.close();
     this.puerto = null;
+    this.ultima = null;
     this.pendiente = false;
   }
 }

@@ -38,6 +38,80 @@ export function segmentos(sim,x,z,radio) {
   return grupos.map(a => new Float32Array(a));
 }
 
+// Cada muro de la rejilla se repite en todas las celdas que atraviesa.
+// Guardamos una vez la geometría de cada celda según el punto medio.
+// Las listas pertenecen al juego. Si se retira una zona, la caché débil
+// no puede mantenerla viva, y si llegan más datos se rehace esa celda.
+const piezas = new WeakMap();
+function fachadas(M,x,z,r) {
+  const vacio = new Float32Array(0);
+  const c = M?.c;
+  if (!M?.en || !(c>=8 && c<=128)) return vacio;
+  const partes=[];
+  let n=0;
+  const i0=Math.floor((x-r)/c), i1=Math.floor((x+r)/c);
+  const j0=Math.floor((z-r)/c), j1=Math.floor((z+r)/c);
+  for (let j=j0;j<=j1;j++) for (let i=i0;i<=i1;i++) {
+    const lista=M.en((i+.5)*c,(j+.5)*c);
+    if (!lista.length) continue;
+    let parte=piezas.get(lista);
+    if (parte?.n!==lista.length) {
+      const datos=[];
+      for (const m of lista) {
+        if (m[5]-m[4]<2.6 || (m[0]-m[2])**2+(m[1]-m[3])**2<1) continue;
+        if (Math.floor((m[0]+m[2])/(2*c))!==i || Math.floor((m[1]+m[3])/(2*c))!==j) continue;
+        datos.push(m[0],m[1],m[2],m[3]);
+      }
+      parte={n:lista.length,datos};
+      piezas.set(lista,parte);
+    }
+    if (parte.datos.length) {
+      partes.push(parte.datos);
+      n+=parte.datos.length;
+    }
+  }
+  const muros=new Float32Array(n);
+  let k=0;
+  for (const p of partes) for (let j=0;j<p.length;j+=2) {
+    muros[k++]=p[j]-x;
+    muros[k++]=p[j+1]-z;
+  }
+  return muros;
+}
+
+// El simulador ya tiene un raster de usos de 256 × 256 para cada zona.
+// Transfiere recortes propios. El buffer original debe seguir en el motor.
+export function entorno(sim,x,z,radio,mpp) {
+  const {base,zonas,red} = sim.mapa || {};
+  const P = base?.P;
+  const suelo = [];
+  if (zonas?.size && P?.esquina && P?.tesela && P.lado>0) {
+    const [i0,j0] = P.tesela(x-radio,z-radio);
+    const [i1,j1] = P.tesela(x+radio,z+radio);
+    const paso = P.lado/256;
+    const corte = n => Math.max(0,Math.min(256,Math.floor(n/paso)));
+    for (let j=j0;j<=j1;j++) for (let i=i0;i<=i1;i++) {
+      const uso = zonas.get(i+'_'+j)?.uso;
+      if (uso?.length!==65536) continue;
+      const [u,v] = P.esquina(i,j);
+      const a = corte(x-radio-u), b = corte(z-radio-v);
+      const c = corte(x+radio-u+paso), d = corte(z+radio-v+paso);
+      if (c<=a || d<=b) continue;
+      const pixeles = new Uint8Array((c-a)*(d-b));
+      for (let k=b;k<d;k++) {
+        pixeles.set(uso.subarray(256*k+a,256*k+c),(k-b)*(c-a));
+      }
+      suelo.push({x:u-x+paso*a,z:v-z+paso*b,paso,w:c-a,h:d-b,pixeles});
+    }
+  }
+  // Cerca se distinguen las caras de los edificios. Los segmentos cortos
+  // de pilas y las defensas bajas no deben parecer fachadas en el plano.
+  // Incluye el margen por el que avanzará el coche antes del próximo
+  // recorte. Una fachada próxima al borde no debe desaparecer al girar.
+  const muros = mpp<=1.3 ? fachadas(red?.sup?.M,x,z,radio) : new Float32Array(0);
+  return {suelo,muros};
+}
+
 export class Plano {
   constructor(raiz,donde) {
     this.donde = donde;
@@ -102,8 +176,9 @@ export class Plano {
     const radio = Math.hypot(this.w*.5,this.h*.58)*mpp;
     const a = this.vista, b = this.base;
     const total = sim.mapa?.red?.sup?.vias?.size || 0;
+    const zonas = sim.mapa?.zonas?.size || 0;
     const renovar = !b || Math.hypot(p.x-b.x,p.z-b.z)>radio*.21 ||
-      (b.total!==total && t-b.t>800);
+      ((b.total!==total || b.zonas!==zonas) && t-b.t>800);
     // El juego anula la velocidad del GPS al pasar un segundo sin pasos
     // de física. Un dato vencido es distinto de estar parado en un semáforo.
     if (sim.t !== this.instante || this.pulso == null) {
@@ -128,10 +203,16 @@ export class Plano {
     const mensaje = {x:p.x,z:p.z,angulo:(this.norte?0:p.rumbo)*rad,rumbo:p.rumbo*rad,real:p.real};
     const transferir = [];
     if (renovar) {
-      this.base = {x:p.x,z:p.z,t,total};
+      this.base = {x:p.x,z:p.z,t,total,zonas};
       const vias = segmentos(sim,p.x,p.z,radio*1.28);
       mensaje.base = {vias,w:this.w,h:this.h,mpp,radio,dpr:Math.min(1.6,devicePixelRatio||1)};
       for (const v of vias) transferir.push(v.buffer);
+      if (p.real) {
+        const {suelo,muros} = entorno(sim,p.x,p.z,radio*1.28,mpp);
+        Object.assign(mensaje.base,{suelo,muros});
+        for (const f of suelo) transferir.push(f.pixeles.buffer);
+        transferir.push(muros.buffer);
+      }
     }
     this.vista = p;
     this.pendiente = true;
