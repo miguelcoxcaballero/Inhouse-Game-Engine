@@ -4,6 +4,7 @@ import { Superficie, lectorDibujo } from './superficie.js';
 import { Constructor } from './malla.js';
 import { siembra } from './plantas.js';
 import { Rotulos } from './senales.js';
+import { nudosDe } from './carriles.js';
 const VEC = 'https://tiles.openfreemap.org/planet', ALT = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp', ALT2 = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 let rot, guia = null, guiando = false, sinRotular = [], mapa, cons, sup, plantilla, hechas = new Set(), ocupado = false, pos = null, cache;
 const url = (p, z, x, y) => p.replace('{z}', z).replace('{x}', x).replace('{y}', y), manda = (m, t = []) => postMessage(m, t);
@@ -12,7 +13,7 @@ async function dem(z, x, y) { // altura en metros; la segunda fuente cubre los h
   for (const f of [ALT, ALT2]) { const r = await baja(url(f, z, x, y)).catch(() => null); if (!r) continue; const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), n = b.width, c = new OffscreenCanvas(n, n), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); b.close(); const d = g.getImageData(0, 0, n, n).data, H = new Float32Array(n * n); for (let i = 0; i < n * n; i++) H[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768; return { H, n }; } return { H: new Float32Array(4), n: 2 };
 }
 const traer = async (x, y) => { const [v, d] = await Promise.all([baja(url(plantilla, 14, x, y)), dem(14, x, y)]); return { pbf: v ? new Uint8Array(await v.arrayBuffer()) : new Uint8Array(), dem: d.H, nd: d.n }; };
-const emb = v => { const n = v.n, hu = new Int32Array(n * 2).fill(-1), car = new Uint8Array(n * 2), cl = new Uint8Array(n); for (let i = 0; i < n; i++) { if (v.hu[i]) { hu[i * 2] = v.hu[i].o.id; hu[i * 2 + 1] = v.hu[i].j; } const s = v.sec[i]; car[i * 2] = s.n; car[i * 2 + 1] = s.nb; cl[i] = Math.floor(v.pr / 10); } return { id: v.id, pr: v.pr, n, L: v.L, x: v.x, z: v.z, y: v.y, s: v.s, tx: v.tx, tz: v.tz, pl: v.pl, pr_: v.pr_, al: v.al, ar: v.ar, br: v.br, mu: v.mu, hu, il: v.il, ir: v.ir, car, cl, urb: Uint8Array.from(v.sec, s => s.urb) }; };
+const emb = v => { const n = v.n, hu = new Int32Array(n * 2).fill(-1), car = new Uint8Array(n * 2), cl = new Uint8Array(n); for (let i = 0; i < n; i++) { if (v.hu[i]) { hu[i * 2] = v.hu[i].o.id; hu[i * 2 + 1] = v.hu[i].j; } const s = v.sec[i]; car[i * 2] = s.n; car[i * 2 + 1] = s.nb; cl[i] = Math.floor(v.pr / 10); } return { nu: nudosDe(v), id: v.id, pr: v.pr, n, L: v.L, x: v.x, z: v.z, y: v.y, s: v.s, tx: v.tx, tz: v.tz, pl: v.pl, pr_: v.pr_, al: v.al, ar: v.ar, br: v.br, mu: v.mu, hu, il: v.il, ir: v.ir, car, cl, urb: Uint8Array.from(v.sec, s => s.urb) }; };
 async function paso() {
   if (ocupado || !mapa || !pos) return; ocupado = true; try {
     const L = mapa.L, [tx, ty] = mapa.P.tesela(pos.x, pos.z), lista = [], [ex, ez] = mapa.P.esquina(tx, ty), fx = (pos.x - ex) / L, fz = (pos.z - ez) / L; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const d = Math.max(a < 0 ? fx : a > 0 ? 1 - fx : 0, b < 0 ? fz : b > 0 ? 1 - fz : 0); if (mapa.vias.length && d > .85) continue; lista.push([tx + a, ty + b, d]); } lista.sort((a, b) => a[2] - b[2]);

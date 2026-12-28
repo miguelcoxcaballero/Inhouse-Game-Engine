@@ -4,6 +4,7 @@ import { clamp } from '../util.js';
 import { aGeo } from '../geo.js';
 import { Mapa } from './nucleo.js';
 import { Red, CocheMapa } from './coche.js';
+import { Carriles } from './carriles.js';
 import { lectorDibujo } from './superficie.js';
 import * as MAT from './materiales.js';
 import { VegetacionMapa } from './vegetacion.js';
@@ -12,9 +13,9 @@ export const ATRIBUCION = '<a href="https://www.openstreetmap.org/copyright" tar
 const SALTO = 2048; // el origen se mueve en múltiplos de esto
 const traficoNulo = { v: [], ap: [], paso() { }, dibujar() { }, hueco() { return null; } };
 export async function crear(q, carga, errores) {
-  const lat = clamp(+(q.get('lat') || 39.4699), 27, 44), lon = clamp(+(q.get('lon') || -.3763), -18.5, 4.6), base = new Mapa(lat, lon, null), red = new Red(base.terreno), W = new Worker(new URL('./obrero.js', import.meta.url), { type: 'module' }), grupo = new THREE.Group(), cola = [], zonas = new Map(), D = { listas: 0 }; red.sup.dibujo = lectorDibujo(base.P, k => zonas.get(k)?.dib); let mats = null, avisa, falla, M = null; const primera = new Promise((r, f) => { avisa = r; falla = f; });
+  const lat = clamp(+(q.get('lat') || 39.4699), 27, 44), lon = clamp(+(q.get('lon') || -.3763), -18.5, 4.6), base = new Mapa(lat, lon, null), red = new Red(base.terreno), W = new Worker(new URL('./obrero.js', import.meta.url), { type: 'module' }), grupo = new THREE.Group(), cola = [], zonas = new Map(), D = { listas: 0 }; red.carriles = new Carriles(red); red.sup.dibujo = lectorDibujo(base.P, k => zonas.get(k)?.dib); let mats = null, avisa, falla, M = null; const primera = new Promise((r, f) => { avisa = r; falla = f; });
   const recibe = m => {
-    if (m.k === 'datos') { for (const t of m.teselas) base.T.set(t.x + '_' + t.y, t); for (const v of m.vias) { const h = v.hu; v.hu = new Array(v.n).fill(null); v.h_ = h; red.sup.meteVia(v); } for (const v of m.vias) { for (let i = 0; i < v.n; i++) if (v.h_[i * 2] >= 0) { const o = red.sup.vias.get(v.h_[i * 2]); if (o) v.hu[i] = { o, j: v.h_[i * 2 + 1] }; } delete v.h_; } for (const d of m.discos) { const v = red.sup.vias.get(d.v); if (v) red.sup.meteDisco({ ...d, v }); } D.est = m.est; }
+    if (m.k === 'datos') { for (const t of m.teselas) base.T.set(t.x + '_' + t.y, t); for (const v of m.vias) { const h = v.hu; v.hu = new Array(v.n).fill(null); v.h_ = h; red.sup.meteVia(v); red.carriles.mete(v); } for (const v of m.vias) { for (let i = 0; i < v.n; i++) if (v.h_[i * 2] >= 0) { const o = red.sup.vias.get(v.h_[i * 2]); if (o) v.hu[i] = { o, j: v.h_[i * 2 + 1] }; } delete v.h_; } for (const d of m.discos) { const v = red.sup.vias.get(d.v); if (v) red.sup.meteDisco({ ...d, v }); } D.est = m.est; }
     else if (m.k === 'tesela') { for (let i = 0; i < m.muros.length; i += 6) red.sup.meteMuro(m.muros.subarray(i, i + 6)); zonas.set(m.id, { trozos: m.trozos, mallas: [], puesto: false, plantas: m.plantas, uso: m.uso, dib: m.dib }); D.ms = m.ms; D.listas++; avisa(); }
     else if (m.k === 'senales') { const z = zonas.get(m.id); if (z) { z.sen = m.l; z.rot = false; for (const o of m.l) if (o.k === 'banderola' || o.k === 'portico') for (const u of o.k === 'portico' ? [o.u, -o.izq] : [o.u]) { const X = o.x - o.tz * u, Z = o.z + o.tx * u; red.sup.meteMuro([X - .2, Z, X + .2, Z, o.y - 1, o.y + 6]); red.sup.meteMuro([X, Z - .2, X, Z + .2, o.y - 1, o.y + 6]); } } D.sen = (D.sen || 0) + m.l.length; }
     else if (m.k === 'lejos') cola.push({ lejos: m }); else if (m.k === 'estado') { D.estado = m.t; const e = document.getElementById('mapaest'); if (e) e.textContent = m.t; if (!D.listas && m.t) carga(m.t, .5 + Math.random() * .1); } else if (m.k === 'error') { errores.push('mapa: ' + m.pila); if (!D.listas) falla(Error('No se ha podido cargar el mapa: ' + m.t)); }
