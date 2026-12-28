@@ -13,8 +13,8 @@ const enviar = (k, m, ports) => worker?.postMessage({ k, ...m }, ports || []);
 const error = t => explicar('error',t);
 const aviso = t => explicar('aviso',t);
 let datos = {}, ficha = null, apk, ocupado = false, actualizar = false;
-let worker, soltar, audio, activa = false, guardable = true, instalada = false;
-let cerrando = false, sesion, existe = false;
+let worker, soltar, audio, guardable = true, instalada = false;
+let cerrando = false, existe = false;
 
 function refrescar() {
   const conservar = !!ficha && !actualizar && !apk;
@@ -28,14 +28,18 @@ function refrescar() {
   ver('borrar',existe && !ocupado);
   poner('guardada',ficha?.version ? 'Waze guardado · Versión ' + ficha.version : 'Hay un teléfono guardado en este navegador.');
   poner('cambiar',conservar ? 'Actualizar Waze' : 'Cancelar actualización');
-  poner('arrancar',conservar ? 'Continuar' : 'Abrir Waze');
+  // Una pestaña cerrada durante el arranque puede haber creado el
+  // disco sin terminar de instalar la app. Se puede inspeccionar sin
+  // sobrescribirlo ni pedir el paquete de nuevo por adelantado.
+  poner('arrancar',conservar ? (ficha.version ? 'Continuar' : 'Comprobar el teléfono') : 'Abrir Waze');
   poner('etiqueta',!faltaBase ? (apk ? 'Cambiar Waze' : 'Elegir Waze') : 'Elegir archivos');
   poner('formatos',apk ? apk.name : faltaBase ? 'Android y Waze · APK, APKM o XAPK' : 'APK, APKM o XAPK completo · ARM64');
   const faltan = [!datos.imagen && 'Android 16', !datos.nucleo && 'núcleo', !conservar && !apk && 'Waze'].filter(Boolean);
   poner('faltan',faltan.length ? 'Pendiente · ' + faltan.join(' · ') : '');
   if (!ocupado) {
     poner('lectura',!faltan.length && !conservar ? 'Archivos verificados' : faltaBase ? '' : 'Android listo en este navegador');
-    estado(conservar && !faltaBase ? 'Guardado' : 'En el navegador', conservar && !faltaBase ? 'bien' : 'medio');
+    const listo = conservar && ficha.version && !faltaBase;
+    estado(listo ? 'Guardado' : 'En el navegador', listo ? 'bien' : 'medio');
   }
   $('archivos').disabled = $('motor').disabled = $('ancho').disabled = ocupado;
   $('arrancar').disabled = ocupado || !!faltan.length;
@@ -107,6 +111,8 @@ async function elegir(files) {
 }
 
 function fallo(t) {
+  // Conservar el aviso de guardado fallido incluso si se pulsó Apagar.
+  cerrando = false;
   estado('Error de Android','mal');
   if (worker) {
     ver('durante'); ver('previo',false); ver('velo'); ver('volver'); ver('ver',false);
@@ -130,7 +136,7 @@ function manejar({data:m}) {
     case 'medida':
       poner('avance',Math.floor(m.segundos/60) + ' min ' + m.segundos%60 + ' s · Puedes seguir conduciendo');
       poner('medidas', (m.coche ? Math.round(m.coche.vel*3.6) + ' km/h' : 'Sin coche') +
-        '  ·  ' + (m.gps ? 'GPS ' + decimal(m.frecuencia) + ' Hz' : 'GPS en espera') +
+        '  ·  ' + (m.gps && m.escritos ? 'GPS ' + decimal(m.frecuencia) + ' Hz' : 'GPS en espera') +
         '  ·  ' + decimal(m.fps) + ' FPS');
       break;
     case 'pantalla': ver('ver'); break;
@@ -144,8 +150,9 @@ function manejar({data:m}) {
       }
       break;
     case 'actividad':
-      if (m.abierta) { activa = true; ver('velo', false); estado('Waze sin red'); }
-      else { activa = false; estado('Android sin red'); }
+      if (cerrando) break;
+      if (m.abierta) { ver('velo', false); estado('Waze sin red'); }
+      else estado('Android sin red');
       break;
     case 'audio': if (audio && !audio.muted) audio.onChunk(m.trozo); break;
     case 'aviso': aviso(m.texto); break;
@@ -205,10 +212,14 @@ $('arrancar').onclick = async () => {
   ver('previo',false); ver('durante');
   estado('Iniciando');
   try {
-    sesion = conDisco(ejecutar);
-    await sesion;
+    await conDisco(ejecutar);
     if (cerrando) location.reload();
-  } catch (e) { fallo(e.message); }
+  } catch (e) {
+    // Si se descartó una pieza deteriorada al preparar el arranque,
+    // mostrar ya el selector adecuado para reponerla.
+    if (!worker) datos = await disponibilidad(CATALOGO).catch(() => datos);
+    fallo(e.message);
+  }
 };
 $('ver').onclick = () => ver('velo',false);
 $('apagar').onclick = () => {
