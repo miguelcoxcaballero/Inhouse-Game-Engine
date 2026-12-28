@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7f8">
+  <title>Flota de tráfico · Estudio 3D</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./herramientas/trafico/flota.css">
+  <script type="importmap">{"imports":{"three":"./lib/three.webgpu.js","three/webgpu":"./lib/three.webgpu.js","three/tsl":"./lib/three.tsl.js","three/addons/":"./lib/addons/"}}</script>
+</head>
+<body>
+  <header>
+    <div class="marca">
+      <svg viewBox="0 0 42 36" aria-hidden="true"><path d="M1 29 14 7h8L9 29zm12 0L26 7h8L21 29zm12 0 9-15 7 15z" fill="currentColor" stroke="none"/></svg>
+      <span>Flota</span><span class="division"></span><span class="secundario">Estudio de tráfico</span>
+    </div>
+    <div class="segmentos" id="perfiles" role="group" aria-label="Perfil de geometría">
+      <button data-perfil="estudio" title="Geometría completa">Estudio</button>
+      <button data-perfil="juego" title="Geometría ligera para circular">Juego</button>
+    </div>
+    <div class="derecha">
+      <a id="rendimiento" class="prueba" href="./herramientas/trafico/rendimiento.html" aria-label="Medir FPS">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19a10 10 0 1 1 18 0H3Zm9-5 5-6"/><circle cx="12" cy="14" r="1.5"/></svg>
+        <span>Medir FPS</span>
+      </a>
+      <a id="medir" class="prueba" href="./herramientas/trafico/medir.html" aria-label="Prueba del detector">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4m0 16h16M8 16v-4m5 4V7m5 9V9"/></svg>
+        <span>Prueba del detector</span>
+      </a>
+      <span id="motor">Cargando</span>
+    </div>
+  </header>
+  <main>
+    <section id="estudio" aria-label="Visor tridimensional">
+      <div id="lienzo"></div>
+      <div class="titulo">
+        <p><span id="numero">02</span><span class="total"> / 08</span><i></i><span id="categoria">Turismo</span></p>
+        <h1 id="nombre">Compacto</h1>
+        <div id="medidas" aria-label="Largo, ancho y alto"></div>
+      </div>
+      <div class="herramientas">
+        <button id="noche" class="icono" aria-label="Iluminación nocturna" aria-pressed="false" title="Día o noche">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.9 13A9 9 0 0 1 11 3.1a9 9 0 1 0 9.9 9.9Z"/></svg>
+        </button>
+        <button id="restablecer" class="icono" aria-label="Restablecer vista" title="Restablecer vista">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8.3 8.3 0 1 1 1.7 7M4 4v6h6"/></svg>
+        </button>
+        <button id="ampliar" class="icono" aria-label="Pantalla completa" title="Pantalla completa">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg>
+        </button>
+      </div>
+      <div id="carga" role="status">Preparando los modelos 3D…</div>
+      <div class="pie">
+        <div id="angulos" role="group" aria-label="Vista de la cámara">
+          <button data-ang="0">Frontal</button>
+          <button data-ang="43" aria-pressed="true">Tres cuartos</button>
+          <button data-ang="90">Perfil</button>
+          <button data-ang="180">Trasera</button>
+        </div>
+        <button id="orbitar" class="icono" aria-label="Girar cámara 360 grados" aria-pressed="false" title="Girar cámara">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15q-3-1-3-3c0-6 22-6 22 0 0 3-6 4-11 4H9m3-3-3 3 3 3"/></svg>
+        </button>
+      </div>
+      <div class="instrucciones">Arrastra para girar · Rueda para acercar</div>
+    </section>
+    <aside aria-label="Ajustes del vehículo">
+      <section>
+        <div class="linea"><h2>Pintura</h2><output id="tono"></output></div>
+        <div id="colores" role="group" aria-label="Pintura de la carrocería"></div>
+      </section>
+      <section>
+        <h2>Iluminación</h2>
+        <div class="linea">
+          <label for="faros">Faros</label>
+          <input type="checkbox" class="interruptor" id="faros" role="switch">
+        </div>
+        <div class="linea">
+          <label for="freno">Freno</label>
+          <input type="checkbox" class="interruptor" id="freno" role="switch">
+        </div>
+        <div id="intermitentes" class="segmentos" role="group" aria-label="Intermitentes">
+          <button data-luz="1" aria-pressed="false" aria-label="Intermitente izquierdo">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m7-7-7 7 7 7"/></svg>Izq.
+          </button>
+          <button data-luz="3" aria-pressed="false" aria-label="Luces de emergencia">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3Zm0 6v4m0 3h0"/></svg>Ambos
+          </button>
+          <button data-luz="2" aria-pressed="false" aria-label="Intermitente derecho">Der.
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg>
+          </button>
+        </div>
+      </section>
+      <section>
+        <div class="linea"><h2>Ruedas</h2><button class="rodar" id="rodar" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3 16 10 5 17Z" fill="currentColor" stroke="none"/></svg><span>Rodar</span></button></div>
+        <div class="linea"><label for="volante">Dirección</label><output id="giro">0°</output></div>
+        <input type="range" id="volante" min="-30" max="30" value="0">
+        <div id="semi" hidden>
+          <div class="linea"><label for="remolque">Semirremolque</label><output id="articulacion">0°</output></div>
+          <input type="range" id="remolque" min="-20" max="20" value="0">
+        </div>
+      </section>
+      <section>
+        <div class="linea"><h2>Nivel de detalle</h2><output id="triangulos"></output></div>
+        <div id="niveles" class="segmentos" role="group" aria-label="Nivel de detalle">
+          <button data-lod="0" aria-pressed="true">Alto</button>
+          <button data-lod="1">Medio</button>
+          <button data-lod="2">Bajo</button>
+        </div>
+      </section>
+    </aside>
+    <nav id="modelos" aria-label="Selecciona vehículo"></nav>
+  </main>
+  <script type="module">
+    import('./herramientas/trafico/estudio.js').catch(e => {
+      document.getElementById('carga').textContent = 'No se pudo abrir la flota. Usa un servidor HTTP local o prueba flota.html?gl. ' + e.message;
+      console.error(e);
+    });
+  </script>
+</body>
+</html>
