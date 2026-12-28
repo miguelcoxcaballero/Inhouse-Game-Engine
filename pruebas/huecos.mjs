@@ -5,7 +5,7 @@ import { zona } from './mapa.mjs'; import { proy, alturaVia, TECHO } from '../sr
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'zonas'), n2 = (x, k = 1) => x.toFixed(k).replace('.', ',');
 export const ZONAS = ['nudo', 'tunel', 'valencia', 'guadarrama', 'montabliz', 'nudos/barcelona', 'nudos/bilbao', 'nudos/sevilla', 'nudos/zaragoza', 'nudos/malaga'];
 // El mismo constructor del juego, que además apunta de qué pieza y de qué vía sale cada triángulo
-class Etiquetado extends Constructor {
+export class Etiquetado extends Constructor {
   con(q, v, f) { const a = this.et, b = this.ev; this.et = q; this.ev = v ?? b; const r = f(); this.et = a; this.ev = b; return r; }
   marca(t, k) { const g = t.M[k]; if (!g) return; const T = g.et ||= []; while (T.length < g.i.length / 3) T.push([this.et, this.ev]); }
   cara(t, k, ...r) { const m = super.cara(t, k, ...r); this.marca(t, k); if (this.et === 'pila') this.apoya(this.ev, r[0][0], r[0][2]); return m; }
