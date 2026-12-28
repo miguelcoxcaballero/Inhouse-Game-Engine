@@ -46,6 +46,9 @@ export function alturas(R, terr, viejas, G) { // viejas = vías ya resueltas (no
   for (let p = 0; p < 40; p++) { ata(); for (const v of R) { pend(v, 0); pend(v, 1); } }
   let S = R; for (let p = 0; p < 300 && S.length; p++) { S = (p % 20 ? S : R).filter(v => { mal = 0; pend(v, 0); pend(v, 1); return mal || p % 20 === 0 && 0; }); if (!S.length && p % 20) p += 19 - p % 20; }
   for (const v of R) { v.y = new Float64Array(v.n); for (let i = 0; i < v.n; i++) v.y[i] = H[v.k[i]]; } for (const n of vars.keys()) n.y = H[vars.get(n)];
+  // cercanía a túneles y puentes, propagada por los nudos: decide dónde van muros en vez de taludes
+  const dT = new Float32Array(nv).fill(1e9), dP = new Float32Array(nv).fill(1e9); for (const v of R) for (let i = 1; i < v.n; i++) { const b = v.e[i].br, D = b === 'tunnel' ? dT : b ? dP : null; if (D) D[v.k[i]] = D[v.k[i - 1]] = 0; } for (let p = 0; p < 4; p++) for (const v of R) for (const D of [dT, dP]) { for (let i = 1; i < v.n; i++) { const d = D[v.k[i - 1]] + v.s[i] - v.s[i - 1]; if (d < D[v.k[i]]) D[v.k[i]] = d; } for (let i = v.n - 2; i >= 0; i--) { const d = D[v.k[i + 1]] + v.s[i + 1] - v.s[i]; if (d < D[v.k[i]]) D[v.k[i]] = d; } }
+  for (const v of R) { v.br = new Uint8Array(v.n); v.mu = new Uint8Array(v.n); for (let i = 0; i + 1 < v.n; i++) { const b = v.e[i + 1].br, r = CLASES[v.e[i + 1].c].r; v.br[i] = b === 'tunnel' ? 2 : b ? 1 : 0; if (b) continue; const y = (v.y[i] + v.y[i + 1]) / 2, T = terr((v.x[i] + v.x[i + 1]) / 2, (v.z[i] + v.z[i + 1]) / 2), k = v.k[i]; if (dT[k] < 170 && T - y > .7) v.mu[i] = 1; else if (dP[k] < 170 && y - T > .8 && r <= 7 && r >= 3) v.mu[i] = 2; } } // br y mu van por tramo i -> i+1
   return { vars: nv, ataduras: at.length, galibos: ga.length };
 }
 // Altura de la calzada de la vía v en un punto: su perfil, fundido con la superficie de la vía principal a la que se une (así no hay escalón en la embocadura)

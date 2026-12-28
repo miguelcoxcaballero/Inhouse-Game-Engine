@@ -17,3 +17,4 @@
 #cmp{margin:0;padding:8px 20px;font:12px/1.5 inherit;font-family:inherit;color:#b3246a;white-space:pre-wrap}#cams{display:flex;gap:10px;padding:8px 12px 12px}#cams figure{margin:0;flex:1;min-width:0;position:relative;border-radius:12px;overflow:hidden;background:#d9dde1}#cams canvas{width:100%;display:block}#cams figcaption{position:absolute;left:8px;bottom:6px;font-size:11px;font-weight:600;color:#fff;text-shadow:0 1px 3px #000c}
 @media(max-width:760px){:root{--p:0px}#tablero{display:none}}
 body.sinp #marcha{display:block}@media(max-width:760px){#marcha{display:block}}
+#atrib{position:absolute;right:6px;bottom:4px;z-index:3;font:10px/1.4 system-ui,sans-serif;color:#fffc;background:#0006;padding:2px 7px;border-radius:5px}#atrib a{color:inherit;text-decoration:none}#atrib a:hover{text-decoration:underline}#mapaest:not(:empty){margin-right:8px;color:#ffd48a}
