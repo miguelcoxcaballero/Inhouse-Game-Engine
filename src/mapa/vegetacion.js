@@ -1,6 +1,6 @@
 // Dibuja lo que siembra plantas.js alrededor de la cámara, con las especies, niveles de detalle e impostores del circuito.
 import * as THREE from 'three';
-import { Vegetacion, DE_CALLE } from '../mundo/plantas.js';
+import { Vegetacion, DE_CALLE, PASO_ARBOL } from '../mundo/plantas.js';
 import { ESPECIES, CEL, matas } from './plantas.js';
 import { clamp } from '../util.js';
 import { clima } from '../mundo/monte.js';
@@ -27,10 +27,22 @@ export class VegetacionMapa extends Vegetacion {
   }
   actualizar(p, s, forzar) {
     const X = p.x + this.red.ox, Zz = p.z + this.red.oz, O = this.red.ox + this.red.oz * 3, nuevo = forzar || !this.cer || this.oo !== O || !!this.ultL && Math.hypot(X - this.ultL[0], Zz - this.ultL[1]) > 300 /* al saltar de sitio, de golpe: si no, se llega a un campo pelado */; if (nuevo || !this.ultL || !this.gen && Math.hypot(X - this.ultL[0], Zz - this.ultL[1]) > 60) { this.gen = this.lejanos(X, Zz); this.ultL = [X, Zz]; if (nuevo) while (!this.gen.next().done); }
-    if (this.gen && (nuevo || this.gen.next().done)) this.gen = null; if (!nuevo && !this.todo && !this.ult.y && Math.hypot(X - this.ult.x, Zz - this.ult.z) < 9) return; this.ult.set(X, 0, Zz); this.oo = O; const todo = this.todo; this.todo = false;
+    if (this.gen && (nuevo || this.gen.next().done)) this.gen = null; if (!nuevo && !this.todo && !this.ult.y && Math.hypot(X - this.ult.x, Zz - this.ult.z) < PASO_ARBOL) return; this.ult.set(X, 0, Zz); this.oo = O; const todo = this.todo; this.todo = false;
     const T = ESPECIES.map(k => this.tipos[k]), cu = T.map(t => [0, 0, t.b[2].fijas || 0]), pon = (k, z, i, l) => { const t = T[k], b = t.b[l]; if (cu[k][l] < b.max) this.pinta(b.A, b.B, cu[k][l]++, z, z.P, i, t, l === 2); };
-    T.forEach((t, k) => { const C = this.cer[k], L = [], [a, b, c] = t.d.map(v => v * v), lej = t.arb ? 1e12 : c; for (let q = 0; q < C.length; q += 2) { const z = C[q], i = C[q + 1], d = (z.P[i + 1] + z.x0 - X) ** 2 + (z.P[i + 3] + z.z0 - Zz) ** 2; if (d < b) L.push([d, i, z]); else if (d < lej) pon(k, z, i, 2); }
-      L.sort((a, b) => a[0] - b[0]); const [m, de] = this.borde(t, L, t.d[1], q => Math.sqrt(q[0])); for (let j = 0; j < L.length; j++) { const [d, i, z] = L[j]; if (j < m) pon(k, z, i, d < a && j < t.tope[0] ? 0 : 1); if (j >= m || Math.sqrt(d) > de) pon(k, z, i, 2); } });
+    T.forEach((t, k) => {
+      const C = this.cer[k], L = [], [a, b, c] = t.d.map(v => v * v), lej = t.arb ? 1e12 : c;
+      const lejos = t.fondo ||= new Uint32Array(t.b[2].max);
+      let nf = 0;
+      for (let q = 0; q < C.length; q += 2) {
+        const z = C[q], i = C[q + 1], d = (z.P[i + 1] + z.x0 - X) ** 2 + (z.P[i + 3] + z.z0 - Zz) ** 2;
+        if (d < b) L.push([d, i, z]);
+        else if (d < lej && nf < lejos.length) lejos[nf++] = q;
+      }
+      this.niveles(t, L, a, (i, l, z) => pon(k, z, i, l));
+      for (let j = 0; j < nf && cu[k][2] < lejos.length; j++) {
+        const q = lejos[j]; pon(k, C[q], C[q + 1], 2);
+      }
+    });
     T.forEach((t, k) => { this.reparte(t.b[0], cu[k][0], p); this.reparte(t.b[1], cu[k][1], p); this.sube(t.b[2].S[0], cu[k][2], todo ? 0 : t.b[2].fijas || 0); });
     const n = [0, 0, 0], R = Math.min(5, Math.round(this.cal.hierba * Math.min(1, .3 + .7 * (this.kd || 1)))); if (R) { const i0 = Math.floor(X / CEL), j0 = Math.floor(Zz / CEL); for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { if (i * i + j * j > (R + .5) ** 2) continue; this.mata(i0 + i, j0 + j).forEach((q, t) => { const o = this.hie[t], A = o.instanceMatrix.array, B = o.instanceColor.array; for (let k = 0; k < q.length && n[t] < o.instanceMatrix.count; k += 9) { const a = n[t] * 16, e = q[k + 3], co = Math.cos(q[k + 5]) * e, si = Math.sin(q[k + 5]) * e; A[a] = co; A[a + 1] = 0; A[a + 2] = -si; A[a + 3] = 0; A[a + 4] = 0; A[a + 5] = q[k + 4]; A[a + 6] = 0; A[a + 7] = 0; A[a + 8] = si; A[a + 9] = 0; A[a + 10] = co; A[a + 11] = 0; A[a + 12] = q[k] - this.red.ox; A[a + 13] = q[k + 1]; A[a + 14] = q[k + 2] - this.red.oz; A[a + 15] = 1; B.set([q[k + 6], q[k + 7], q[k + 8]], n[t] * 3); n[t]++; } }); } }
     this.hie.forEach((o, t) => this.sube([o], n[t]));
