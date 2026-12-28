@@ -77,25 +77,48 @@ function obstaculos(tra, cam, coches) {
   return salida;
 }
 
-export async function foto(indice) {
+// Buscar un tramo largo con poca curvatura sin modificar el trazado original.
+// Los candidatos están dentro de la autovía y se evalúan en ambos sentidos.
+function tramoSuave(road, sentido, azar) {
+  const tramo = road.sec.find(([tipo])=>tipo==='A');
+  if (!tramo) return null;
+  let mejor = null, coste = Infinity;
+  for (let k=0;k<8;k++) {
+    const s = road.wrap((tramo[1]+azar.range(.018,.38))*road.L);
+    let c = 0;
+    for (let d=0;d<=100;d+=10) {
+      if (road.prof(s+sentido*d).kind!=='A') {c=Infinity;break;}
+      c += Math.abs(road.k[road.idx(s+sentido*d)]);
+    }
+    if (c<coste) {coste=c; mejor=s;}
+  }
+  return mejor;
+}
+
+export async function foto(indice, ampliar=false) {
   const {road, coche, tra, sens, cielo, veg} = window.sim;
   const r = rng((indice+1)*65537+road.seed*98747);
   const a = rng((indice+7)*15551+road.seed*34769);
+  const b = rng((indice+11)*43411+road.seed*58727);
   const sentido = r()<.5 ? 1 : -1;
   // La mayor parte conserva el muestreo uniforme. Reforzar las avenidas
   // y los cruces evitando que un índice dependa del orden de captura.
   let s = ((indice*.618033988749895+r()*.005+road.seed*.1568)%1)*road.L;
   const zona = a();
+  const refuerzo = ampliar && zona>=.16 && b()<.28;
+  const suave = refuerzo && b()<.55;
   if (zona<.085 && road.cebras.length) {
     const paso = road.cebras[Math.floor(a()*road.cebras.length)];
     s = road.wrap(paso-sentido*a.range(6,33));
   } else if (zona<.16) {
     const tramo = road.sec.find(([tipo])=>tipo==='V');
     if (tramo) s = road.wrap((tramo[1]+a.range(.009,.087))*road.L);
+  } else if (suave) {
+    s = tramoSuave(road,sentido,b) ?? s;
   }
   const p = road.prof(s);
   const carril = p.w2>=3.125 && r()<.43 ? 1 : 2;
-  const lateral = r.range(-.9,.9)*(.28+.72*r());
+  const lateral = refuerzo ? (b()<.5?-1:1)*b.range(.39,1.05) : r.range(-.9,.9)*(.28+.72*r());
   const q = road.at(s,road.laneU(s,carril,sentido)+sentido*lateral);
   coche.colocar(s,carril,sentido);
   const inclinacion = Math.atan(q.grade*sentido);
@@ -103,7 +126,7 @@ export async function foto(indice) {
   Object.assign(coche,{x:q.x,z:q.z,y:q.y,y0:q.y,pit0:inclinacion,rol0:0,
     pit:inclinacion+(variable ? a.range(-.067,.056) : r.range(-.027,.023)),
     rol:variable ? a.range(-.035,.035) : r.range(-.017,.017),
-    yaw:Math.atan2(q.tz*sentido,q.tx*sentido)+r.range(-.048,.048)});
+    yaw:Math.atan2(q.tz*sentido,q.tx*sentido)+(refuerzo ? b.range(-.085,.085) : r.range(-.048,.048))});
   const o = sens.del, f = variable ? a.range(34,57) : (r()<.6 ? 42 : r.range(38,48));
   o.cam.fov = f;
   o.cam.updateProjectionMatrix();
@@ -157,7 +180,7 @@ export async function foto(indice) {
   const lineas = verdad(road,o.cam,s,carril,sentido);
   return {jpg:lienzo.toDataURL('image/jpeg',.965).split(',')[1], indice,semilla:road.seed,
     f:180*o.cam.projectionMatrix.elements[5],altura:o.c.pos[1],s,carril,sentido,lateral,
-    via:p.kind,trafico:conTrafico,hora,sol,lineas,version:4,cola,variable,
+    via:p.kind,trafico:conTrafico,hora,sol,lineas,version:5,cola,variable,refuerzo,suave,
     cruce:road.cebras.some(z=>{const d=sentido*road.delta(s,z);return d>0 && d<40;}),
     obstaculos:obstaculos(tra,o.cam,coches)};
 }

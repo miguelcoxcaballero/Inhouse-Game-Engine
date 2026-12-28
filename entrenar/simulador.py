@@ -127,7 +127,7 @@ def capturar(cantidad, prueba, motor, software):
                 raise RuntimeError(f"No se pudo iniciar {hora}: {real}, {errores[:2]}")
             inicio = time.monotonic()
             for k, idx in enumerate(pendientes, 1):
-                muestra = p.evaluate("i=>capturar(i)", idx)
+                muestra = p.evaluate("a=>capturar(...a)", [idx, grupo == "entreno"])
                 if (muestra["hora"], muestra["semilla"], muestra["indice"]) != (
                     hora,
                     semilla,
