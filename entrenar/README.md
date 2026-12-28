@@ -55,6 +55,12 @@ Se captura la cámara delantera a 640 × 360 con Playwright. El módulo de captu
 | Desarrollo local, fuera del entrenamiento y de la medida final | 109 | Opcional |
 | Prueba final | 127, 151, 173 | 600 |
 
+Las capturas de versión 4 incluyen colas de vehículos parados, aproximaciones a pasos de peatones y avenidas. En un 23 % de los casos se amplía la variación de cámara a un campo vertical de 34–57° y una altura de 1,02–1,79 m. Las proporciones son probabilidades del generador. Para aprovecharlo al actualizar desde una versión anterior, usa carpetas nuevas en `CARRIL_DATOS` y `CARRIL_SALIDAS`. El comando de reanudación conserva las fotos existentes.
+
+El objetivo de presencia baja a cero cuando un rayo que apunta a la marca atraviesa el interior de un vehículo antes de llegar al suelo. El cálculo usa profundidad interpolada en perspectiva y cajas orientadas en cada vehículo de tráfico. Es una aproximación. No incluye todos los espejos, ruedas, coches aparcados ni objetos laterales. El contorno de un carril sigue existiendo en los huecos de una discontinua.
+
+En fotos sintéticas sin tráfico en movimiento ni cruces se pueden añadir flechas e isletas en perspectiva. La simulación del parabrisas introduce capó, salpicadero, reflejos, gotas con refracción y barridos de escobilla. Solo el capó, el salpicadero y las escobillas opacas eliminan puntos. El vídeo se mantiene fuera de estas transformaciones específicas. Las pruebas comunes usan los mismos efectos fijos de lluvia y sombra para ambos detectores.
+
 La primera ronda usa 24 épocas del simulador. Cuando hay vídeo, el sistema examina la ruta a unos 5 Hz. Ajusta curvas a marcas con soporte visual, exige coherencia entre tres instantes consecutivos y limita la aportación de cada tramo. En dos rondas adicionales de ocho épocas usa las propuestas del ONNX anterior y vuelve a contrastarlas con la imagen. Se guardan los recuentos de candidatos aceptados. La herramienta se detiene si no hay tramos fiables. Las pseudoetiquetas no equivalen a anotaciones humanas.
 
 La red recibe una sola imagen RGB, `float32` entre 0 y 1 con forma `[1,3,180,320]`. La salida `lineas` tiene forma `[1,4,36,6]`. Las líneas se ordenan de izquierda a derecha, con las dos propias en las posiciones centrales. Para cada fila desde 170 hasta 345, de cinco en cinco, devuelve la abscisa en la imagen original de 640 píxeles, la probabilidad de presencia y cuatro probabilidades de tipo. El exportador comprueba el estándar ONNX, el opset 17 y la equivalencia numérica con PyTorch antes de sustituir el archivo de destino.
@@ -73,6 +79,29 @@ La cámara se estima en coordenadas 640 × 360 a partir de rectas, un ancho de c
 - `salidas/sim/` y, al completar la reserva, `salidas/video/` contienen el resumen, los resultados por fotograma y las 30 vistas comparativas. Las diez primeras muestran los mayores errores de la red a 15 m, priorizando marcas omitidas. En verde se representa la referencia.
 - A 10, 15, 20 y 40 m se informa de mediana y percentil 95 del error absoluto en píxeles y en metros. El error en metros se estima multiplicando el error horizontal por la profundidad y dividiendo por la focal. Las ausencias se cuentan por separado. El éxito a 15 m exige detectar ambas líneas propias a menos de 20 cm cada una. Se excluyen del denominador las imágenes que no tienen referencia para ambas.
 - El algoritmo clásico de `src/piloto/carril.js` recibe la misma imagen. La tabla `por_fila` incluye errores sobre los puntos comunes a ambos métodos. Los grupos de túnel, sombra, lluvia, tráfico, obras y salida pueden solaparse. Un grupo sin ejemplos no proporciona una tasa de acierto.
+- La medida principal conserva la geometría aun detrás de un coche. Por ello una abstención puede ser prudente y contar como fallo. La sección `confianza` separa las filas propias visibles según la aproximación anterior, tapadas por vehículos y sin trazado. Incluye la probabilidad media, el error cuadrático medio de presencia (Brier), cobertura y error en píxeles para cinco umbrales. El clásico da una decisión binaria. Esta tabla se omite si faltan las cajas de tráfico. El campo de presencia estima disponibilidad de marca y no garantiza que el error lateral sea menor de 20 cm.
+
+### Pintura deteriorada y cambios de firme
+
+En las capturas del simulador, antes de la variación de encuadre, el entrenamiento solicita desgaste de pintura con probabilidad del 31 % y variaciones del asfalto con probabilidad del 35 %. Ambas pueden coincidir. Se elige un efecto de cada grupo al azar con una secuencia reproducible por época y muestra. El módulo firme.py trabaja sobre una copia de la imagen a 320 × 180. Si no encuentra suficiente calzada de referencia, devuelve la copia intacta. Mantiene las etiquetas y deja fuera el vídeo, el visor, el piloto y las semillas finales de prueba.
+
+En [la comparación de desarrollo](desarrollo-firme.json), dos entrenamientos nuevos de 24 épocas y lote 32 usaron las mismas 800 capturas y las mismas etiquetas revisadas. Control conserva los aumentos anteriores. Firme añade los diez efectos nuevos. Las tasas son el porcentaje de imágenes con las dos líneas propias a menos de 20 cm a 15 m.
+
+| Variante | Control | Firme | Carril clásico |
+| --- | ---: | ---: | ---: |
+| Normal | 93,0 % | 92,0 % | 84,5 % |
+| Rodada | 87,0 % | 89,0 % | 85,5 % |
+| Agrietada | 87,0 % | 90,0 % | 84,5 % |
+| Borrada | 77,0 % | 87,0 % | 81,5 % |
+| Sucia | 82,5 % | 87,5 % | 85,5 % |
+| Repintada | 92,5 % | 91,5 % | 83,5 % |
+| Claro | 87,5 % | 87,5 % | 86,0 % |
+| Oscuro | 89,0 % | 92,0 % | 85,5 % |
+| Parche | 90,5 % | 92,5 % | 84,0 % |
+| Sellado | 91,0 % | 92,5 % | 84,0 % |
+| Junta | 84,5 % | 87,5 % | 78,0 % |
+
+Se partió de 200 vistas de la semilla 109 por fila. A las imágenes de cada variante se les aplicó la misma diferencia de intensidad interpolada desde la copia de media resolución, con idénticos píxeles para ambos modelos y el clásico. Al reunir las diez variantes alteradas, el control falló en 263 de 2.000 comparaciones y Firme en 206. Son variaciones correlacionadas de 200 escenas. El resultado representa tolerancia a alteraciones sintéticas de desarrollo. Las señales de mejora más claras aparecen en pintura medio borrada y sucia. En las imágenes originales y repintadas Firme perdió un punto porcentual.
 
 ## Consumo desde JavaScript
 

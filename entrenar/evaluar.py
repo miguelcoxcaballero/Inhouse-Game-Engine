@@ -22,7 +22,7 @@ from comun import (
     leer,
     guardar,
 )
-from geometria import proyectar, a_filas, dibujar
+from geometria import proyectar_detallado, a_filas, dibujar
 from lote import imagen, lluvia, sombra
 
 
@@ -33,10 +33,11 @@ def cargar_sim(semillas=PRUEBA):
             m = leer(f)
             if m["semilla"] != sem or m["indice"] != int(f.stem):
                 raise ValueError("Semilla o índice de prueba incorrecto")
-            y, control = proyectar(m)
+            y, control, tapa = proyectar_detallado(m)
             etiquetas = [m["via"], m.get("hora", "mediodia")]
-            if m["trafico"]:
-                etiquetas.append("trafico")
+            for campo in ("trafico", "cola", "cruce", "variable"):
+                if m.get(campo):
+                    etiquetas.append(campo)
             n = m["indice"]
             if n % 7 == 3:
                 etiquetas.append("lluvia")
@@ -46,6 +47,7 @@ def cargar_sim(semillas=PRUEBA):
                 id=f"s{sem}-{n}",
                 archivo=f.with_suffix(".jpg"),
                 y=y,
+                tapa=tapa if "obstaculos" in m else None,
                 control=control,
                 etiquetas=etiquetas,
                 f=m["f"],
@@ -225,6 +227,40 @@ def por_fila(referencias, salidas):
     return resumen
 
 
+def confianza(lista, salidas):
+    """Qué ocurre al exigir más confianza. Los denominadores incluyen las
+    dos líneas propias, incluso si un método se abstiene en toda la foto.
+    No se asume que las filas sin etiqueta manual estén tapadas.
+    """
+    if not lista or any(m.get("tapa") is None for m in lista):
+        return None
+    ref = np.stack([m["y"][1:3] for m in lista])
+    hay = ref[..., 1] > 0
+    tapa = np.stack([m["tapa"][1:3] for m in lista]) & hay
+    visible = hay & ~tapa
+    grupos = {"visibles": visible, "tapadas": tapa, "sin_trazado": ~hay}
+    resumen = {"filas": {k: int(v.sum()) for k, v in grupos.items()}}
+    for nombre, salida in salidas.items():
+        x, p = np.moveaxis(np.stack([v[1:3, :, :2] for v in salida]), -1, 0)
+        p = np.where((x >= 0) & (x < 640), p, 0.)
+        error = np.abs(x - ref[..., 0])
+        informe = dict(
+            media={k: round(float(p[v].mean()), 5) if v.any() else None
+                   for k, v in grupos.items()},
+            brier_presencia=round(float(np.square(p - visible).mean()), 6),
+            umbrales=[],
+        )
+        for u in (.25, .5, .75, .9, .95):
+            responde = p >= u
+            informe["umbrales"].append(dict(
+                umbral=u,
+                respuestas={k: int((v & responde).sum()) for k, v in grupos.items()},
+                px_visibles=percentiles(error[visible & responde].tolist()),
+            ))
+        resumen[nombre] = informe
+    return resumen
+
+
 def panel(img, ref, resultado, color, titulo, error):
     vista = dibujar(dibujar(img, ref, (105, 245, 65)), resultado, color)
     vista = cv2.copyMakeBorder(vista, 39, 0, 0, 0, cv2.BORDER_CONSTANT, value=(31, 26, 22))
@@ -254,7 +290,8 @@ def resumir(datos, metodo):
             px=percentiles([v[0] for v in medidos]),
             m=percentiles([v[1] for v in medidos]),
         )
-    for grupo in ("total", *ESCENAS, "mediodia", "tarde", "anochecer"):
+    for grupo in ("total", *ESCENAS, "mediodia", "tarde", "anochecer",
+                  "cola", "cruce", "variable", "A", "V", "S", "C"):
         serie = [
             correcta(r[metodo])
             for r in datos
@@ -327,6 +364,7 @@ def evaluar(modelo=MODELO, video=False, limite=0, desarrollo=False):
     guardar(d / "por-fotograma.json", informes)
     resumen = {k: resumir(informes, k) for k in ("red", "clasico")}
     resumen["por_fila"] = por_fila([m["y"] for m in lista], salidas)
+    resumen["confianza"] = confianza(lista, salidas)
     resumen["red"]["tipos_con_ausencias"] = tipos.tolist()
     resumen["reserva_completa"] = len(lista) == 300 if video else None
     guardar(d / "resumen.json", resumen)

@@ -4,10 +4,44 @@ import numpy as np
 from comun import FILAS, DISTANCIAS
 
 
-def proyectar(m):
+def tapadas(m, etiquetas, z):
+    """Intersección rayo–caja orientada. El parámetro del rayo es la
+    profundidad de cámara, no la longitud hasta el píxel. Las cajas de los
+    coches son interiores para no penalizar la calzada bajo los parachoques.
+    """
+    tapa = np.zeros_like(z, dtype=bool)
+    if not m.get("obstaculos"):
+        return tapa
+    l, i = np.nonzero(etiquetas[:, :, 1])
+    if not len(l):
+        return tapa
+    rayos = np.column_stack((
+        (etiquetas[l, i, 0] - 320) / m["f"],
+        (180 - FILAS[i]) / m["f"], -np.ones(len(l))
+    ))
+    vistos = np.zeros(len(l), bool)
+    limite = z[l, i] - .05
+    for obj in m["obstaculos"]:
+        matriz = np.asarray(obj["matriz"]).reshape(3, 4)
+        p, d = matriz[:, 3], rayos @ matriz[:, :3].T
+        paralelas = np.abs(d) < 1e-10
+        inv = 1.0 / np.where(paralelas, 1.0, d)
+        for caja in obj["cajas"]:
+            bajo, alto = np.asarray(caja).reshape(2, 3) - p
+            fuera = np.any(paralelas & ((bajo > 0) | (alto < 0)), axis=1)
+            a, b = bajo * inv, alto * inv
+            entra = np.where(paralelas, -np.inf, np.minimum(a, b)).max(axis=1)
+            sale = np.where(paralelas, np.inf, np.maximum(a, b)).min(axis=1)
+            vistos |= ~fuera & (np.maximum(0, entra) < np.minimum(limite, sale))
+    tapa[l, i] = vistos
+    return tapa
+
+
+def proyectar_detallado(m):
     # primer punto visible por fila. No se conectan dos tramos sin continuidad.
     etiquetas = np.zeros((4, len(FILAS), 3), np.float32)
     control = np.full((4, len(DISTANCIAS), 2), np.nan, np.float32)
+    profundidad = np.zeros(etiquetas.shape[:2], np.float32)
     for l, vertices in enumerate(m["lineas"]):
         if len(vertices) < 2:
             continue
@@ -30,6 +64,7 @@ def proyectar(m):
                 # Bajo el paso de peatones queda la geometría del borde sin pintura.
                 vert = a[j + int(t >= 0.5)]
                 etiquetas[l, i] = (x, 1, 3 if vert[4] else vert[3])
+                profundidad[l, i] = 1 / ((1 - t) / v[j, 2] + t / w[j, 2])
         for i, d in enumerate(DISTANCIAS):
             js = np.flatnonzero(seg & (v[:, 2] <= d) & (w[:, 2] > d))
             if not len(js):
@@ -39,6 +74,16 @@ def proyectar(m):
             xy = ((1 - t) * v[j, :2] * v[j, 2] + t * w[j, :2] * w[j, 2]) / d
             if 0 <= xy[0] < 640 and 0 <= xy[1] < 360:
                 control[l, i] = xy
+    return etiquetas, control, tapadas(m, etiquetas, profundidad)
+
+
+def proyectar(m, ocultar=False):
+    """La evaluación principal conserva el trazado geométrico completo.
+    En entrenamiento se reduce la probabilidad objetivo en filas obstruidas.
+    """
+    etiquetas, control, tapa = proyectar_detallado(m)
+    if ocultar:
+        etiquetas[tapa, 1] = 0
     return etiquetas, control
 
 

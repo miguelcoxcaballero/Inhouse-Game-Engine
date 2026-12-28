@@ -5,6 +5,9 @@ import cv2
 import numpy as np
 from comun import DATOS, ENTRENO, FILAS, leer
 from geometria import proyectar
+from firme import ASFALTO, PINTURA, envejecer
+from calzada import senalizar
+from parabrisas import parabrisas
 
 cv2.setNumThreads(1)
 
@@ -59,6 +62,8 @@ def desgastar(bgr, etiquetas, rng):
         if np.any(vecinos[:, visibles, 1]):
             continue
         filas = FILAS[visibles] * 0.5
+        if np.any(np.diff(filas) > 2.51):
+            continue
         v = np.arange(int(np.ceil(filas[0])), int(filas[-1]) + 1)
         paso = np.interp(v, filas, puntos[visibles, 0] * 0.5)
         radio = np.round(1.7 + 0.094 * np.maximum(0, v - 90)).astype(int)
@@ -147,30 +152,32 @@ def catalogo(ronda, limite=0):
         grupos = grupos[:limite]
     if not grupos:
         raise ValueError("Faltan capturas de entrenamiento")
-    firma = hashlib.sha256(b"proyeccion-v3")
+    firma = hashlib.sha256(b"proyeccion-v4")
     for f in grupos:
         foto = f.with_suffix(".jpg")
         firma.update(
             f"{f.parent.name}/{f.name}:{f.stat().st_mtime_ns}:{foto.stat().st_mtime_ns}".encode()
         )
-    cache = DATOS / "cache" / ("v3-" + firma.hexdigest()[:16] + ".npy")
+    cache = DATOS / "cache" / ("v4-" + firma.hexdigest()[:16] + ".npz")
     if cache.exists():
-        y = np.load(cache, allow_pickle=False)
+        with np.load(cache, allow_pickle=False) as datos:
+            y, focal = datos["y"], datos["focal"]
     else:
-
-        def verificar(f):
+        y = np.empty((len(grupos), 4, len(FILAS), 3), np.float32)
+        focal = np.zeros(len(grupos), np.float32)
+        for i, f in enumerate(grupos):
             m = leer(f)
             if m.get("semilla") != int(f.parent.name) or m.get("indice") != int(f.stem):
                 raise ValueError(f"Semilla o índice incorrecto en {f}")
-            return proyectar(m)[0]
-
-        y = np.stack([verificar(f) for f in grupos])
+            y[i] = proyectar(m, ocultar=True)[0]
+            if not m.get("trafico", True) and not m.get("cruce", True):
+                focal[i] = m["f"]
         cache.parent.mkdir(parents=True, exist_ok=True)
         tmp = cache.with_suffix(".tmp")
         with tmp.open("wb") as fp:
-            np.save(fp, y)
+            np.savez(fp, y=y, focal=focal)
         tmp.replace(cache)
-    muestras = [(f.with_suffix(".jpg"), y[i], 1.0) for i, f in enumerate(grupos)]
+    muestras = [(f.with_suffix(".jpg"), y[i], 1.0, focal[i]) for i, f in enumerate(grupos)]
     if not ronda:
         return muestras, firma.hexdigest()
     from video import es_reserva
@@ -205,7 +212,7 @@ def catalogo(ronda, limite=0):
             or not 0 < peso < 1
         ):
             raise ValueError(f"Autoetiqueta inválida en {n}")
-        muestras.append((foto, y, peso))
+        muestras.append((foto, y, peso, 0.))
     if not raices:
         raise ValueError("Ningún candidato de vídeo superó las comprobaciones")
     return muestras, firma.hexdigest()
@@ -221,8 +228,24 @@ class Vistas:
         return len(self.muestras)
 
     def __getitem__(self, i):
-        f, y, peso = self.muestras[i]
+        f, y, peso, *focal = self.muestras[i]
         rng = np.random.default_rng([self.semilla, self.epoca, i])
-        img, y = variar(imagen(f, True), y, rng, sintesis=peso == 1)
+        img = imagen(f, True)
+        if peso == 1:
+            # Secuencia propia para que, al comparar experimentos, se mantengan
+            # idénticos el encuadre, el color y los demás aumentos de la foto.
+            suelo = np.random.default_rng([self.semilla, self.epoca, i, 537])
+            pintura = suelo.choice(PINTURA) if suelo.random() < .31 else None
+            asfalto = suelo.choice(ASFALTO) if suelo.random() < .35 else None
+            if pintura or asfalto:
+                img = envejecer(img, y, suelo, pintura, asfalto)
+            if focal and focal[0] and suelo.random() < .39:
+                img = senalizar(img, y, focal[0], suelo)
+        img, y = variar(img, y, rng, sintesis=peso == 1)
+        if peso == 1:
+            cristal = np.random.default_rng([self.semilla, self.epoca, i, 716])
+            capo, agua = cristal.random() < .23, cristal.random() < .135
+            if capo or agua:
+                img, y = parabrisas(img, y, cristal, capo, agua, agua and cristal.random() < .50)
         rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
         return rgb.transpose(2, 0, 1).copy(), y, np.float32(peso)

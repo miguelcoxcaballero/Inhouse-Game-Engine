@@ -57,7 +57,8 @@ class Aislamiento(CasoTemporal):
             (d / "00000.jpg").touch()
         muestras, firma = lote.catalogo(0)
         self.assertEqual(len(muestras), 1)
-        ruta, y, peso = muestras[0]
+        ruta, y, peso, focal = muestras[0]
+        self.assertEqual(focal, 0)
         self.assertEqual(ruta.parent.name, str(ENTRENO[0]))
         self.assertEqual(peso, 1)
         cache, firma2 = lote.catalogo(0)
