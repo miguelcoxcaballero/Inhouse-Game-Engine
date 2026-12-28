@@ -21,7 +21,8 @@ export class Superficie {
     if (al < Math.abs(T - yr) && Math.abs(T - yr) > TOL) { o.y = ay; o.off = false; } return o;
   }
   enDisco(x, z, yr) { for (const d of this.D.en(x, z)) { if ((x - d.x) ** 2 + (z - d.z) ** 2 > d.r * d.r * .92) continue; const b = tramoDe(d.v, Math.min(d.j, d.v.n - 2), x, z); const y = alturaVia(d.v, b, x, z); if (Math.abs(y - yr) < 1.3) return { v: d.v, i: b, y }; } return null; }
-  pavimento(x, z, y, no, holg = .15) { let r = false; this.cubre(x, z, (v, i, u, d, W) => { if (r || v === no || d > W - holg) return; if (Math.abs(alturaVia(v, i, x, z) - y) < 1.6) r = true; }); return r || !!this.enDisco(x, z, y); }
+  pavimento(x, z, y, no, holg = .15, bajo = 1.6, alto = 1.6) { // ¿hay otra calzada aquí entre y - bajo e y + alto?
+    let r = false; this.cubre(x, z, (v, i, u, d, W) => { if (r || v === no || d > W - holg) return; const yo = alturaVia(v, i, x, z); if (yo > y - bajo && yo < y + alto) r = true; }); return r || !!this.enDisco(x, z, y); }
   // terreno encajado con las vías en superficie: taludes donde no hay muro, y siempre por debajo del firme
   suelo(x, z, celda = 4) {
     const T = this.T(x, z), m = new Map(); for (const { v, i } of this.G.en(x, z)) { if (v.br[i] === 2) continue; const p = proy(v, i, x, z), W = (p.u < 0 ? v.pl[i] + v.al[i] : v.pr_[i] + v.ar[i]), d = p.d - W; if (d > 20) continue; const o = m.get(v); if (!o || d < o.d) m.set(v, { d, y: lerp(v.y[i], v.y[i + 1], p.t), b: v.br[i], mu: v.mu[i] }); } if (!m.size) return T;
