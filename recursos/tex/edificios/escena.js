@@ -212,7 +212,7 @@ function calles(datos, zona, materiales, ruta, luces) {
 export async function entorno(escena, noche) {
   const loader = new T.TextureLoader().setPath(new URL('../', import.meta.url).href);
   const [asfalto, baldosa, hierba, follaje, cielo] = await Promise.all(
-    ['asfalto_c.webp', 'baldosa_c.webp', 'hierba_c.webp', 'follaje.webp', 'cielo.jpg'].map(f => loader.loadAsync(f))
+    ['../tex2/asfalto_c.webp', '../tex2/baldosa_c.webp', '../tex2/hierba_c.webp', 'follaje.webp', 'cielo.jpg'].map(f => loader.loadAsync(f))
   );
   for (const t of [asfalto, baldosa, hierba, follaje, cielo]) {
     t.colorSpace = T.SRGBColorSpace;
