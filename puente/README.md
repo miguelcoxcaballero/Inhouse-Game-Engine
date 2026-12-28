@@ -1,10 +1,17 @@
-# Waze en el navegador y en el simulador
+# Waze en el móvil del simulador
 
-La aplicación Android original de Waze se ejecuta en una pestaña de Chrome o Edge. El coche le da posición, velocidad y rumbo al GPS de Android. En el [simulador con el móvil abierto](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/?movil=1) se ve esa pantalla y se puede tocar. El programa de este directorio trabaja en el mismo PC y solo escucha en `127.0.0.1`.
+Abre el [simulador con el móvil visible](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/?movil=1) en Chrome o Edge de escritorio actualizado. La tecla **M** muestra u oculta el móvil. Todo se maneja dentro de esa página y el modo web no necesita comandos ni una instalación en Windows.
 
-**Estado de la prueba.** Se ha visto arrancar Waze 5.30.5.0, responder a un toque y recibir posiciones del coche según los contadores de Android. La carga del mapa y la navegación giro a giro siguen pendientes de comprobación en una red compatible. Consulta [las medidas y sus límites](PRUEBAS.md).
+- **Waze** ejecuta la aplicación Android original ARM64 del usuario. La primera vez, pulsa **Elegir archivos**, selecciona tu APK, APKM o XAPK junto con la base de Android y pulsa **Abrir Waze**. Puedes elegirlos por separado. [Qué archivos elegir y cómo se conservan](directo/README.md).
+- **GPS del coche** muestra el trazado que ya tiene cargado el simulador, la posición, el rumbo, la altura y la velocidad. Se puede usar mientras arranca Android o sin preparar ningún archivo. Este instrumento es independiente de Waze.
 
-## Arranque rápido en Windows 11
+**Límite de GitHub Pages.** El Android de la web pública no tiene salida a internet. Puede abrir la aplicación y mostrar sus pantallas, pero no puede descargar los mapas, buscar destinos ni calcular rutas en línea de Waze. [Pruebas realizadas y límites](PRUEBAS.md).
+
+Abre la misma dirección en el mismo perfil para usar **Continuar** las siguientes veces. Cuando termines, pulsa **Apagar** en el teléfono para sincronizar los datos.
+
+Estas instrucciones de la web corresponden a `76660c1` y `8aa191b`. El modo local que se explica a continuación es opcional.
+
+## Opción local en Windows 11
 
 Descomprime el ZIP y haz doble clic en **`puente\navegador.cmd`**. También puedes abrir PowerShell en la carpeta que contiene ese archivo y ejecutar lo siguiente.
 
@@ -36,7 +43,7 @@ cd .\simulador\puente
 | `instalar.cmd` y `arrancar.cmd` | El panel interactivo del simulador o la prueba local | Emulador oficial de Android 14 con Google APIs, Waze y el puente Python | AVD configurado con 4 GiB y 4 CPU virtuales, más el consumo del proceso anfitrión. Requiere WHPX en Windows. |
 | `arrancar.cmd --falso` | El mismo panel o la prueba local | Puente Python con dibujo de diagnóstico | Sin máquina virtual. |
 
-La versión web ejecuta el código ARM64 de Waze intacto dentro de Android. El navegador necesita aislamiento de origen, `SharedArrayBuffer`, WebAssembly con JSPI y Memory64, y `OffscreenCanvas`. GitHub Pages muestra el móvil mediante el protocolo v1. El servidor local del teléfono añade los encabezados COOP y COEP y le da acceso al disco de Android. El paquete se instala mediante el gestor de Android. La consola interna usa el usuario normal `shell` con UID 2000. El GPS entra por el dispositivo GNSS virtual.
+La versión web ejecuta el código ARM64 de Waze intacto dentro de Android. El navegador necesita aislamiento de origen, `SharedArrayBuffer`, WebAssembly con JSPI y Memory64, y `OffscreenCanvas`. Solo el enlace con el puerto explícito del puente muestra el móvil mediante el protocolo v1. El servidor local del teléfono añade los encabezados COOP y COEP y le da acceso al disco de Android. El paquete se instala mediante el gestor de Android. La consola interna usa el usuario normal `shell` con UID 2000. El GPS entra por el dispositivo GNSS virtual.
 
 **Contadores.** «Waze abierto» indica que Android conserva una actividad de la aplicación, incluso si está en segundo plano. «Enviadas al GPS» cuenta escrituras en el dispositivo virtual, incluida la posición inicial parada de Valencia. «Comprobar GPS en Android» consulta la última posición que ve el sistema y el mayor contador acumulado de entregas a `com.waze` entre sus proveedores. Las posiciones pueden repetirse o tener retraso. El contador puede seguir mostrando entregas anteriores al cerrar la app. Solo el mapa permite comprobar la navegación.
 
@@ -97,9 +104,9 @@ En la página de prueba, el dibujo de la izquierda es un esquema del recorrido. 
 
 Abre la misma [página local](http://127.0.0.1:8765/prueba.html). La pantalla lleva el rótulo **MODO FALSO** y muestra coordenadas, velocidad, rumbo, contador JPEG y último toque. Simula ambos indicadores activos para que el panel pueda probar el protocolo. No instala Android ni abre Waze.
 
-## Permiso de red local y privacidad
+## Permiso de red y privacidad del puente opcional
 
-Al conectar desde [GitHub Pages](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/), Chrome o Edge pueden pedir permiso para buscar dispositivos o conectarse a la **red local**. Comprueba el origen y permite ese acceso solo para el sitio del simulador. Si lo denegaste, abre el icono de permisos junto a la dirección, cambia **Acceso a la red local** y recarga. Si una política de empresa bloquea el acceso, usa la prueba local. No desactives la seguridad del navegador ni abras puertos del router.
+En el modo integrado no se piden permisos de red local. Si eliges [el puente opcional](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/?movil=1&puente=8765), Chrome o Edge pueden pedir permiso para buscar dispositivos o conectarse a la **red local**. Comprueba el origen y permite ese acceso solo para el sitio del simulador. Si lo denegaste, abre el icono de permisos junto a la dirección, cambia **Acceso a la red local** y recarga. Si una política de empresa bloquea el acceso, usa la prueba local. No desactives la seguridad del navegador ni abras puertos del router.
 
 - Solo se aceptan los orígenes `https://miguelcoxcaballero.github.io`, `http://localhost` y `http://127.0.0.1` (HTTP local con puerto opcional). Abre la página por HTTP. Un archivo `file://` carece del origen necesario.
 - El origen incluye todo el dominio, sin distinguir rutas. Mientras el puente está activo, otras páginas de esos orígenes pueden ver la pantalla e interactuar con Android si estás compartiendo. Usa un dispositivo dedicado y cierra las pestañas innecesarias, especialmente al iniciar sesión. Detén el puente al terminar.
@@ -130,7 +137,7 @@ El puente contesta al conectar y cuando cambia el estado.
 {"k":"estado","emulador":true,"waze":true,"ancho":1080,"alto":2340,"error":null}
 ```
 
-- **Vídeo.** Cada mensaje binario contiene un JPEG completo, normalmente de 540 × 1170 píxeles. La resolución del estado corresponde al móvil. El objetivo es de 20 a 30 imágenes por segundo. El estado del Android web indica 1440 × 3120 y el del AVD 1080 × 2340. El ritmo real depende de la GPU, el hipervisor y la carga. Hay como máximo un envío pendiente de pong y una imagen reemplazable por cliente. El navegador gestiona el pong de WebSocket sin mensajes JSON adicionales. El cliente de prueba conserva solo la última imagen pendiente de decodificar.
+- **Vídeo.** Cada mensaje binario contiene un JPEG completo, normalmente de 540 × 1170 píxeles. La resolución del estado corresponde al móvil. El objetivo es de 20 a 30 imágenes por segundo. El estado del Android web indica 1440 × 3120 y el del AVD 1080 × 2340. El ritmo real depende de la GPU, el hipervisor y la carga. Hay como máximo un envío pendiente de pong y una imagen reemplazable por cliente. El navegador gestiona el pong de WebSocket sin mensajes JSON adicionales. El puente espera hasta 75 segundos para el saludo y la confirmación de imagen si el navegador está compilando la escena. Este margen de conexión es independiente de la parada del GPS. El cliente de prueba conserva solo la última imagen pendiente de decodificar.
 - **GPS.** Envía unas diez muestras por segundo en grados decimales, altitud en metros, velocidad en m/s, rumbo horario desde el norte y tiempo en ms. El puente entrega la última posición al GNSS de Android web o a `setGps` del AVD hasta cuatro veces por segundo. Tras desconectar o pasar 1,5 s sin datos, se mantiene esa posición con velocidad cero. La última pestaña que envía GPS tiene el control. Cierra la prueba al conducir en el simulador.
 - **Entrada.** Normaliza `x,y` de 0 a 1 desde la esquina superior izquierda del vídeo, excluyendo los márgenes. Mantén el mismo identificador desde `baja` hasta `sube`. Se admiten hasta diez dedos. El texto se limita a 1024 bytes UTF-8 imprimibles. Una secuencia inválida o un mensaje desconocido cierra la conexión con 1008. Al reconectar vuelve a mandar el saludo.
 - **Trayecto de prueba.** Unos 723 m por Carrer del Taquígraf Martí y Gran Via del Marqués del Túria. El cliente calcula distancias y rumbos sobre la polilínea y reduce velocidad antes del giro y de la llegada. Geometría de [OSRM](https://project-osrm.org/) con datos [© OpenStreetMap contributors, ODbL](https://www.openstreetmap.org/copyright). La prueba no descarga mapas para el esquema.

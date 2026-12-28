@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; connect-src 'self' blob: https://raw.githubusercontent.com; img-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <title>Waze en el simulador</title>
+  <link rel="stylesheet" href="./movil.css">
+  <script src="./catalogo.js"></script>
+  <script type="module" src="./movil.mjs"></script>
+</head>
+<body>
+  <main>
+    <section id="previo">
+      <div id="pasos">
+        <svg class="icono" width="46" height="46" viewBox="0 0 48 48" aria-hidden="true">
+          <rect x="1" y="1" width="46" height="46" rx="15" fill="#204edb"/>
+          <path d="M25 9L38 37 25 31 11 37Z" stroke="#fff" stroke-width="2.8" stroke-linejoin="round" fill="none" transform="rotate(18 24 24)"/>
+        </svg>
+        <h1>Waze</h1>
+        <p id="descripcion">Elige tu APK y espera. Lo demás se hace solo.</p>
+        <p id="guardada" hidden></p>
+        <input id="archivos" type="file" accept=".apk,.apkm,.xapk" hidden>
+        <progress id="barra" max="100" hidden></progress>
+        <p id="lectura" role="status">Comprobando el navegador…</p>
+        <p id="error" role="alert" hidden></p>
+        <button id="arrancar" class="principal" type="button" disabled>Cargar Waze</button>
+        <p id="limite">Este Android no tiene internet: Waze se abre, pero sin su mapa ni sus rutas. El GPS del coche va aparte.</p>
+        <button id="cambiar" class="texto" type="button" hidden>Actualizar Waze</button>
+        <button id="reintentar" type="button" hidden>Volver a intentar</button>
+        <details id="ajustes">
+          <summary>Opciones de Android</summary>
+          <label>Gráficos
+            <select id="motor"><option value="gpu">WebGL 2</option><option value="cpu">Procesador</option></select>
+          </label>
+          <label>Resolución
+            <select id="ancho"><option value="360">360 × 780</option><option value="432">432 × 936</option><option value="540">540 × 1170</option></select>
+          </label>
+          <p>El arranque puede tardar varios minutos. La primera vez se bajan unos 840 MB. Si no caben en este navegador, Android funciona igual sin guardarse. Usa Chrome o Edge de escritorio.</p>
+          <button type="button" id="borrar" hidden>Borrar el Android guardado</button>
+        </details>
+      </div>
+    </section>
+    <section id="durante" hidden>
+      <canvas id="tel" width="360" height="780" aria-label="Pantalla táctil de Android"></canvas>
+      <div id="velo">
+        <div class="giro"></div>
+        <strong id="fase">Preparando el teléfono</strong>
+        <p id="avance" role="status">Puede tardar unos minutos.</p>
+        <button type="button" id="ver" hidden>Ver Android</button>
+        <button type="button" id="volver" hidden>Volver a preparar</button>
+      </div>
+    </section>
+  </main>
+  <div id="inferior" hidden>
+    <p id="medidas"></p>
+    <p id="aviso" role="status" hidden></p>
+    <div id="controles">
+      <button id="atras" title="Atrás" aria-label="Atrás">←</button>
+      <button id="inicio" title="Inicio de Android" aria-label="Inicio de Android">○</button>
+      <button id="abrir" disabled>Waze</button>
+      <button id="sonido" aria-pressed="false">Audio</button>
+      <button id="apagar">Apagar</button>
+    </div>
+    <form id="escribir">
+      <input id="texto" placeholder="Escribir en Android" aria-label="Escribir en Android" maxlength="180" autocomplete="off">
+      <button aria-label="Enviar texto">↵</button>
+    </form>
+  </div>
+  <footer>
+    <a href="https://codefather.dev" target="_blank" rel="noopener noreferrer">Android on WebAssembly by codefather.dev</a>
+    <a href="https://github.com/miguelcoxcaballero/Inhouse-Game-Engine/tree/puente-waze/puente/directo" target="_blank" rel="noopener noreferrer">Código</a>
+  </footer>
+  <dialog id="confirmar">
+    <strong>¿Borrar este Android y sus aplicaciones?</strong>
+    <p>Se perderán los ajustes y datos del móvil guardado en este navegador.</p>
+    <div><button id="no">Cancelar</button> <button id="si">Borrar</button></div>
+  </dialog>
+</body>
+</html>

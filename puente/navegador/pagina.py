@@ -20,6 +20,7 @@ PAGINAS = {
     "/android.mjs": "android.mjs",
     "/enlace.mjs": "enlace.mjs",
     "/entrada.mjs": "entrada.mjs",
+    "/serie.mjs": "serie.mjs",
     "/instalacion.mjs": "instalacion.mjs",
     "/paquete.mjs": "paquete.mjs",
     "/pantalla.mjs": "pantalla.mjs",

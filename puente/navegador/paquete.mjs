@@ -1,4 +1,4 @@
-// Solo se leen los cuatro APK seleccionados, dentro de la pestaña. Los nombres
+// Se lee el APK completo o los componentes elegidos en la pestaña. Los nombres
 // que vengan en el ZIP nunca se pasan a una orden ni se usan para crear rutas.
 const DPI = { ldpi: 120, mdpi: 160, tvdpi: 213, hdpi: 240, xhdpi: 320, xxhdpi: 480, xxxhdpi: 640 };
 const MIB = 1024 ** 2;
@@ -29,7 +29,7 @@ export function seleccionar(nombres, densidad) {
   return elegidos;
 }
 
-async function directorio(archivo) {
+export async function directorio(archivo, maximo = 4096) {
   validar(archivo.size > 22 && archivo.size < 2 ** 32);
   const inicio = Math.max(0, archivo.size - 65557);
   const fin = await tramo(archivo, inicio, archivo.size - inicio);
@@ -38,11 +38,11 @@ async function directorio(archivo) {
     if (fin.getUint32(p, true) === 0x06054b50 && p + 22 + fin.getUint16(p + 20, true) === fin.byteLength) break;
     p--;
   }
-  validar(p >= 0 && fin.getUint32(p + 4, true) === 0, 'Selecciona el APKM o XAPK completo de Waze.');
+  validar(p >= 0 && fin.getUint32(p + 4, true) === 0, 'Selecciona el APK, APKM o XAPK completo de Waze.');
   const entradas = fin.getUint16(p + 10, true);
   const largo = fin.getUint32(p + 12, true);
   const pos = fin.getUint32(p + 16, true);
-  validar(entradas === fin.getUint16(p + 8, true) && entradas <= 4096 && largo <= 4 * MIB && pos + largo <= inicio + p);
+  validar(entradas === fin.getUint16(p + 8, true) && entradas <= maximo && largo <= 12 * MIB && pos + largo <= inicio + p);
   const tabla = await tramo(archivo, pos, largo);
   const filas = [];
   const decodificar = new TextDecoder();
@@ -61,7 +61,10 @@ async function directorio(archivo) {
   return filas;
 }
 
-async function contenido(archivo, entrada) {
+export async function contenido(archivo, entrada, esAPK = true) {
+  validar(!entrada.cifrado && [0,8].includes(entrada.metodo));
+  const maximo = esAPK ? 512 * MIB : 16 * MIB;
+  validar(entrada.tam > 0 && entrada.tam <= maximo && entrada.longitud > 0 && entrada.longitud <= maximo + MIB);
   const { cabecera, nombre, tam, metodo, longitud, limite } = entrada;
   const local = await tramo(archivo, cabecera, 30);
   validar(local.getUint32(0, true) === 0x04034b50 && !(local.getUint16(6, true) & 1)
@@ -80,13 +83,28 @@ async function contenido(archivo, entrada) {
     salida.set(parte, cursor);
     cursor += parte.length;
   }
-  validar(cursor === tam && salida[0] === 80 && salida[1] === 75, 'APK incompleto o dañado.');
+  validar(cursor === tam);
+  if (esAPK) validar(salida[0] === 80 && salida[1] === 75, 'APK incompleto o dañado.');
   return salida;
 }
 
 export async function leerPaquete(archivo, densidad = 600) {
-  const filas = await directorio(archivo);
-  const elegidos = seleccionar(filas.map(f => f.nombre), densidad);
+  const filas = await directorio(archivo, 65534);
+  const nombres = filas.map(f => f.nombre);
+  // Un APK universal ya es el archivo firmado. Pasarlo tal cual al gestor
+  // de paquetes mantiene intactas su firma, compresión y alineación.
+  if (nombres.includes('AndroidManifest.xml')) {
+    validar(archivo.size <= 512 * MIB, 'El APK ocupa más de 512 MiB.');
+    validar(nombres.filter(n => n === 'AndroidManifest.xml').length === 1 &&
+      nombres.includes('classes.dex') && filas.every(f => !f.cifrado && [0, 8].includes(f.metodo)),
+      'Selecciona un APK completo de Waze, sin cifrar.');
+    validar(nombres.some(n => /^lib\/arm64-v8a\/[^/]+\.so$/.test(n)),
+      'Falta el código ARM64. Si tienes base.apk, usa el APKM o XAPK completo.');
+    return [{ nombre: 'base.apk', id: 'base', tam: archivo.size,
+      leer: async () => new Uint8Array(await archivo.arrayBuffer()) }];
+  }
+  validar(filas.length <= 4096);
+  const elegidos = seleccionar(nombres, densidad);
   return elegidos.map((nombre, i) => {
     const fila = filas.find(f => f.nombre === nombre);
     validar(!fila.cifrado && [0, 8].includes(fila.metodo), 'Se necesita un ZIP sin cifrar, con compresión estándar.');

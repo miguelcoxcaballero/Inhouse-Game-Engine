@@ -1,0 +1,6 @@
+// Islas de contenedores de la calle: qué tramo de acera lleva una y de qué contenedores. Lo leen quien los coloca (src/mundo/siembra.js) y quien aparca los coches (trafico.js), que les deja el hueco.
+export const mez = n => { n = Math.imul(n ^ n >>> 15, 0x2c1b3c6d); n = Math.imul(n ^ n >>> 12, 0x297a2d39); return ((n ^ n >>> 15) >>> 0) / 4294967296; };
+export const PH = 3.7, EJE = 1.62; // metros entre huecos de acera y entre ejes de contenedores
+export const ISLA = [['contenedor_gris', 'contenedor_amarillo', 'contenedor_azul', 'iglu_verde', 'contenedor_marron'], ['contenedor_amarillo', 'contenedor_azul', 'iglu_verde'], ['contenedor_gris', 'contenedor_gris', 'contenedor_amarillo', 'contenedor_azul'], ['iglu_verde', 'contenedor_azul', 'contenedor_marron', 'contenedor_gris']];
+export const isla = (id, m, d) => mez(id * 17 + m * 313 + d) < .30 ? ISLA[Math.floor(mez(id + m * 7 + d) * ISLA.length)] : null; // m: grupo de siete huecos; d: lado de la calle
+export const enIsla = (id, s, d, mas) => { const m = Math.floor(s / PH / 7); for (let k = m - 1; k <= m + 1; k++) { const I = isla(id, k, d); if (I && Math.abs(s - (7 * k + 3) * PH) < I.length * EJE / 2 + mas) return true; } return false; };
