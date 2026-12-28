@@ -5,6 +5,7 @@ import cv2
 import numpy as np
 from comun import DATOS, ENTRENO, FILAS, leer
 from geometria import proyectar
+from firme import ASFALTO, PINTURA, envejecer
 
 cv2.setNumThreads(1)
 
@@ -223,6 +224,15 @@ class Vistas:
     def __getitem__(self, i):
         f, y, peso = self.muestras[i]
         rng = np.random.default_rng([self.semilla, self.epoca, i])
-        img, y = variar(imagen(f, True), y, rng, sintesis=peso == 1)
+        img = imagen(f, True)
+        if peso == 1:
+            # Secuencia propia para que, al comparar experimentos, se mantengan
+            # idénticos el encuadre, el color y los demás aumentos de la foto.
+            suelo = np.random.default_rng([self.semilla, self.epoca, i, 537])
+            pintura = suelo.choice(PINTURA) if suelo.random() < .31 else None
+            asfalto = suelo.choice(ASFALTO) if suelo.random() < .35 else None
+            if pintura or asfalto:
+                img = envejecer(img, y, suelo, pintura, asfalto)
+        img, y = variar(img, y, rng, sintesis=peso == 1)
         rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
         return rgb.transpose(2, 0, 1).copy(), y, np.float32(peso)
