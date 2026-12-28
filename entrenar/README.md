@@ -1,0 +1,82 @@
+# Red de carril
+
+## Entrenamiento en Windows 11
+
+Desde PowerShell, en la raíz de la rama `red-carril`, ejecuta este comando para preparar el entorno, obtener la pista de vídeo autorizada, entrenar, medir y exportar.
+
+```powershell
+.\entrenar\entrenar.cmd --descargar
+```
+
+La primera ejecución necesita conexión, espacio libre para PyTorch, Chromium, el vídeo y las imágenes, y un controlador NVIDIA compatible con CUDA 12.6. Reserva varias decenas de GB si conservas el vídeo largo y todos los intermedios. El lanzador busca Python 3.12 x64 y Node.js 22.12 o posterior. Si faltan intenta instalarlos con WinGet. Crea un entorno en `entrenar/.venv`, instala PyTorch 2.8 con CUDA 12.6 y las versiones de `requirements.txt`, y descarga Chromium y ONNX Runtime Web 1.27.0. Comprueba la tarjeta ejecutando una operación en CUDA antes de capturar.
+
+La fuente prevista es [Driving from Barcelona to the Basque Country](https://www.youtube.com/watch?v=6uYfvSOpUN0). Utiliza la descarga solo si tienes permiso. Se solicita la pista de imagen, sin sonido, en MP4 de hasta 1080p. Si ya tienes una copia autorizada, ponla en `entrenar/datos/video.mp4` y ejecuta el mismo comando. Tendrá preferencia el archivo existente. Si la descarga falla se conserva el entrenamiento del simulador, se informa del resultado parcial y el proceso devuelve un código de error. Repite el comando con la copia local para completar las rondas del vídeo.
+
+| Acción | Comando desde la raíz |
+| --- | --- |
+| Comprobar el ONNX existente sin entrenar, con las 600 vistas reservadas | `.\entrenar\entrenar.cmd --evaluar --sin-video` |
+| Ver las líneas sobre fotos, vídeos o capturas locales | `.\entrenar\entrenar.cmd --visor` |
+| Entrenar solo con el simulador | `.\entrenar\entrenar.cmd --sin-video` |
+| Separar los 300 fotogramas y estimar la cámara antes de entrenar | `.\entrenar\entrenar.cmd --preparar-video --descargar` |
+| Revisar o corregir la reserva en el navegador | `.\entrenar\entrenar.cmd --corregir` |
+| Repetir las medidas tras las 300 correcciones | `.\entrenar\entrenar.cmd --evaluar` |
+
+La evaluación captura solo las vistas de prueba que falten. El visor necesita un modelo en `recursos/modelos/carril.onnx`, o puedes indicarle otro mediante `--destino`. Para abrir únicamente el visor con Python 3.10 o posterior basta con `py -3 entrenar/visor.py`. Usa WASM de `lib/ort` cuando no está instalado el motor local 1.27.0. Arrastra una foto o un vídeo en un formato que admita el navegador, por ejemplo H.264 en MP4 o WebM. Los archivos que elijas se leen en la pestaña. Haz clic sobre la imagen para medir una fila y usa «Guardar PNG» para conservar la superposición. El servidor escucha en el propio PC. Ciérralo con Ctrl+C.
+
+### Reanudar y cambiar de equipo
+
+- Interrumpe con Ctrl+C y vuelve a ejecutar el comando. Se conservan las imágenes completas, los tramos autoetiquetados y el estado de cada época acabada, incluidos optimizador y escalador de precisión mixta. La época interrumpida se repite.
+- Si falta memoria, prueba `--lote 32 --trabajadores 1`. Al cambiar el lote tras guardar pesos o modificar los datos, el programa protege el punto de control anterior. Utiliza otra carpeta para la nueva ejecución, por ejemplo `$env:CARRIL_SALIDAS = "$PWD\entrenar\salidas\lote32"`. Elige otro `CARRIL_DATOS` si cambias de vídeo para no mezclar anotaciones.
+- `--cpu` permite entrenar sin GPU y `--software` selecciona SwiftShader para Chromium. Son opciones independientes de diagnóstico. El motor de captura por defecto es WebGL2. `--motor gpu` pide WebGPU para el simulador. El banco de inferencia siempre intenta WASM y WebGPU.
+- Los datos y las salidas locales están excluidos de Git. Conserva los originales si vas a borrar las carpetas temporales. Las correcciones son datos de prueba privados.
+
+## Qué aprende
+
+Se captura la cámara delantera a 640 × 360 con Playwright. El módulo de captura proyecta en la cámara las marcas de la carretera, manteniendo separadas las marcas físicas al aparecer un carril. El muestreo varía la vía, sentido, posición lateral, cámara, tráfico, sol y hora. Durante el entrenamiento se aplican cambios de color, traslación, cizalla, inversión horizontal con intercambio de líneas, sombras, lluvia sintética, desenfoque, deterioro de pintura y compresión JPEG.
+
+| Uso | Semillas | Imágenes previstas |
+| --- | --- | ---: |
+| Entrenamiento | 7, 11, 23, 41, 53, 67, 83, 91 | 20.000 |
+| Desarrollo local, fuera del entrenamiento y de la medida final | 109 | Opcional |
+| Prueba final | 127, 151, 173 | 600 |
+
+La primera ronda usa 24 épocas del simulador. Cuando hay vídeo, el sistema examina la ruta a unos 5 Hz. Ajusta curvas a marcas con soporte visual, exige coherencia entre tres instantes consecutivos y limita la aportación de cada tramo. En dos rondas adicionales de ocho épocas usa las propuestas del ONNX anterior y vuelve a contrastarlas con la imagen. Se guardan los recuentos de candidatos aceptados. La herramienta se detiene si no hay tramos fiables. Las pseudoetiquetas no equivalen a anotaciones humanas.
+
+La red recibe una sola imagen RGB, `float32` entre 0 y 1 con forma `[1,3,180,320]`. La salida `lineas` tiene forma `[1,4,36,6]`. Las líneas se ordenan de izquierda a derecha, con las dos propias en las posiciones centrales. Para cada fila desde 170 hasta 345, de cinco en cinco, devuelve la abscisa en la imagen original de 640 píxeles, la probabilidad de presencia y cuatro probabilidades de tipo. El exportador comprueba el estándar ONNX, el opset 17 y la equivalencia numérica con PyTorch antes de sustituir el archivo de destino.
+
+### Corrección y calibración del vídeo
+
+La partición se hace antes de calibrar. Se reserva una imagen en cada uno de 300 intervalos repartidos por toda la ruta y se excluyen dos segundos a cada lado. El seguimiento temporal se reinicia al pasar a otro intervalo. Solo se calibran y autoetiquetan las imágenes de entrenamiento. La reserva nunca entra en `Vistas`.
+
+En una segunda consola, cuando se anuncie que la reserva está lista, abre `--corregir`. Elige la línea con las teclas 1 a 4, selecciona el tipo y marca al menos dos puntos en filas distintas por cada línea identificable. Añade puntos donde cambie la curvatura. Puedes moverlos con el ratón. Deja vacías las líneas ausentes y señala los casos sin carril identificable. Revisa las condiciones de la escena, guarda y avanza. Las métricas finales del vídeo solo se calculan después de guardar los 300 fotogramas.
+
+La cámara se estima en coordenadas 640 × 360 a partir de rectas, un ancho de carril supuesto de 3,50 m y una longitud de ciclo de marcas de 17 m. El archivo `datos/camara.json` registra el horizonte, la altura, la focal y el método. Si hay menos de 15 ciclos útiles, la focal de 469 px es provisional y las distancias métricas deben tratarse como aproximadas. Si conoces una calibración mejor, pasa `--camara FOCAL ALTURA HORIZONTE` con focal y horizonte en píxeles, y altura en metros. Las pendientes, las curvas, la estabilización y el cambio de cámara afectan a la conversión a metros.
+
+## Cómo interpretar las medidas
+
+- `salidas/informe.json` contiene la huella del modelo, los resultados y los tiempos del navegador. Se comparan las salidas con la referencia ONNX de Python sobre la misma entrada. La medida del proveedor y la que incluye la preparación y la lectura se informan por separado. El tiempo total de renderizado de la escena queda fuera de ambas.
+- `salidas/sim/` y, al completar la reserva, `salidas/video/` contienen el resumen, los resultados por fotograma y las 30 vistas comparativas. Las diez primeras muestran los mayores errores de la red a 15 m, priorizando marcas omitidas. En verde se representa la referencia.
+- A 10, 15, 20 y 40 m se informa de mediana y percentil 95 del error absoluto en píxeles y en metros. El error en metros se estima multiplicando el error horizontal por la profundidad y dividiendo por la focal. Las ausencias se cuentan por separado. El éxito a 15 m exige detectar ambas líneas propias a menos de 20 cm cada una. Se excluyen del denominador las imágenes que no tienen referencia para ambas.
+- El algoritmo clásico de `src/piloto/carril.js` recibe la misma imagen. La tabla `por_fila` incluye errores sobre los puntos comunes a ambos métodos. Los grupos de túnel, sombra, lluvia, tráfico, obras y salida pueden solaparse. Un grupo sin ejemplos no proporciona una tasa de acierto.
+
+## Consumo desde JavaScript
+
+```js
+import { cargar } from './entrenar/leer.js';
+const camara = await cargar();
+const lineas = await camara.detectar(rgba640x360);
+const izquierda = lineas[1].filter(punto => punto.p >= 0.5);
+await camara.cerrar();
+```
+
+Reutiliza la sesión para procesar imágenes en serie. La función pura `leer(salida)` también acepta directamente el tensor `lineas` o su `Float32Array` y devuelve cuatro listas de puntos `{fila, x, p, tipo}`. Los tipos son `continua`, `discontinua`, `doble` y `borde`. El ejemplo del visor enseña a pasar una instancia de ONNX Runtime Web con WebGPU. El lector funciona con píxeles, sin acceso a la carretera ni al estado interno del simulador. La integración con el piloto queda separada. Este modelo experimental es para el simulador y el análisis de vídeo, sin uso en conducción real.
+
+## Pruebas desde la raíz
+
+```powershell
+.\entrenar\.venv\Scripts\python.exe -m unittest discover -s entrenar/pruebas -v
+node --test entrenar/pruebas/leer.test.mjs
+node pruebas/aislamiento.mjs
+```
+
+Los scripts y la arquitectura son propios. Los paquetes se instalan localmente. Los pesos que se publiquen en esta rama se entrenan con material del simulador. El repositorio de esta tarea no distribuye el vídeo ni sus fotogramas.
