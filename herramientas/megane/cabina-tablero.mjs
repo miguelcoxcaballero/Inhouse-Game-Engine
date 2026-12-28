@@ -18,7 +18,7 @@ function rejilla(P, M, w, h, n, v, prof = .02) { const Mp = P.M; P.M = null; // 
 const lengueta = (P, M) => { const A = P.M; P.M = M; P.tinta('#2c2e31', .5).caja(.018, .0060, .008, 0, 0, .001, .5, 0, 0, 0, 10, 8); P.M = A; };
 export function tablero(P, R) {
   // --- cojín superior
-  const N = 72, X = [...Array(N + 1)].map((_, i) => lerp(-.755, .755, i / N)), pad = [], boca = []; P.tinta(ANT, .74);
+  const N = 64, X = [...Array(N + 1)].map((_, i) => lerp(-.755, .755, i / N)), pad = [], boca = []; P.tinta(ANT, .74);
   const finZ = X.map(x => { const a = Math.abs(x), b = pbBajo(x) - .004; return a < .50 ? b : lerp(b, .88, sstep(.50, .66, a)); }), yPad = (x, z, zw) => { const h = cima(x) - bocaA(x), a = labio(x) + .045 + .05 * clamp(h / .12, 0, 1), t = clamp((zw - z) / (zw - a), 0, 1); return Math.min(lerp(.936, cima(x), 1 - (1 - t) ** 2), altoEn(x, z) - .0155); };
   X.forEach((x, i) => { const zw = finZ[i], c = cima(x), yt = bocaA(x), h = c - yt, rz = .045 + .05 * clamp(h / .12, 0, 1), a = labio(x) + rz, r = []; for (let k = 0; k <= 9; k++) { const z = lerp(zw, a, k / 9), y = k === 9 ? c : yPad(x, z, zw); r.push([x, y, z, clamp(sd(x + .45, z - .735, .35, .17, .03), -.1, .1)]); } for (let k = 1; k <= 8; k++) { const t = k / 8 * Math.PI / 2; r.push([x, yt + h * Math.cos(t), labio(x) + rz * (1 - Math.sin(t))]); } pad.push(r);
     const yb = bocaB(x), H = yt - yb, f = clamp(H * 1.08, 0, .168), z0 = labio(x); boca.push([[x, yt, z0], [x, yt + Math.min(.004, H * .1), z0 + f * .10], [x, yt - H * .02, z0 + f * .5], [x, yt - H * .10, z0 + f * .97], [x, yt - H * .22, z0 + f], [x, lerp(yt, yb, .6), z0 + f * .96], [x, lerp(yt, yb, .93), z0 + f * .88], [x, yb + H * .01, z0 + f * .7], [x, yb, z0 + .006], [x, yb - .004, z0 + .012]]); });
