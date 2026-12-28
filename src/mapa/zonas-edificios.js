@@ -14,7 +14,7 @@ export function region(lat, lon) {
 const azar1 = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
 export function plantasTipicas(pobl, x, z, area) { // cuántas plantas suele tener una casa de esa planta en ese sitio
   let n = 2, b = 1e9; for (const p of pobl || []) { const d = Math.hypot(p.x - x, p.z - z), R = p.c === 'city' ? p.r <= 4 ? 8000 : p.r <= 7 ? 3200 : p.r <= 9 ? 2300 : 1500 : p.c === 'town' ? p.r <= 12 ? 800 : 500 : 200; if (d / R > b) continue; b = d / R; const alto = p.c === 'city' ? p.r <= 7 ? 6.2 : 5.6 : p.c === 'town' ? p.r <= 12 ? 3.2 : 2.6 : 2; n = b < 1 ? alto : Math.max(2, alto - (b - 1) * 2.2); }
-  return area < 60 ? Math.min(n, 1.4) : area < 130 ? n * .72 : area > 2600 ? Math.min(n, 3) : n;
+  return area < 60 ? Math.min(n, 1.4) : area < 130 ? n * .72 : area > 2600 ? Math.min(n, 3) : area > 330 && n > 4.5 ? n * 1.22 : n;
 }
 function deducir(t, pobl) {
   const L = t.casas, C = 90, G = new Map(), k = (i, j) => i * 4096 + j; for (const b of L) if (b.altura > 3.3 && b.area > 40) { const q = k(Math.floor(b.x / C), Math.floor(b.z / C)); let l = G.get(q); if (!l) G.set(q, l = []); l.push(b); }

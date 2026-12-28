@@ -42,7 +42,7 @@ const OBRA_MOD = {
   costa: [[MURO.revoco, .8], [MURO.ladrillo, .1], [MURO.azulejo, .1]]
 };
 const PINTURAS = [0xe9e5da, 0xddd2ba, 0xcfccc4, 0xd9b56c, 0xcf9377, 0xc6b799, 0xe8dfcf, 0xb3aea4, 0xdcbf95, 0xb97c68], PINTURAS_SUR = [0xf6f3ea, 0xf3eede, 0xe9dcbc, 0xe5c98e, 0xf0e9da, 0xdcab88, 0xf7f5ef], FORRO = [0xe4e1d8, 0xb9bdb9, 0x8a8f90, 0xc9b48b, 0xa58a6c, 0xd9d4c6];
-const LADRILLOS = [0x9c5340, 0xa8613f, 0x8b4a39, 0xb3714b, 0x7d4636, 0xa85a3b, 0xc9ab82, 0x96533f, 0xb26a45, 0x87503f], PIEDRAS = [0xc4b79e, 0xb3aca0, 0xd0c09c, 0xa8a297], AZULEJOS = [0xe6e6e0, 0x8fa79a, 0xc9b48b, 0x9fb3bf, 0xb98f6a, 0xd9d2c0];
+const LADRILLOS = [0x9c5340, 0xa8613f, 0x8b4a39, 0xb3714b, 0x7d4636, 0xa85a3b, 0xc9ab82, 0x96533f, 0xb26a45, 0x87503f], PIEDRAS = [0xc4b79e, 0xb3aca0, 0xd0c09c, 0xa8a297], AZULEJOS = [0xe6e6e0, 0xa9b3a6, 0xc9b48b, 0xd6cdb8, 0xb98f6a, 0xd9d2c0];
 const DE_ATLAS = { [MURO.ladrillo]: C.ladrillo, [MURO.silleria]: C.piedra, [MURO.granito]: C.piedra, [MURO.mampuesto]: C.mampuesto, [MURO.hormigon]: C.granito, [MURO.chapa]: C.chapa };
 const ALIAS = {
   ensanche: 'barcelona', eixample: 'barcelona', andaluz: 'andalucia', blanco: 'andalucia',
@@ -259,7 +259,7 @@ function ritmo(zona, nueva, casa, nave, mb) { // qué crujías llevan balcón: 0
 function parcelas(e, a, b, k) {
   const w = Math.hypot(b[0] - a[0], b[1] - a[1]), manzana = !e.nave && e.zona !== 'urbanizacion' && e.pisos > 2 && e.pisos < 13 && e.area > 900 && e.hondo > 17; if (!manzana || w < 26) return [[a, b, e]];
   const r = azar(marca(k, e.llave ^ 0x3d7)), n = Math.max(2, Math.round(w / (14 + r() * 8))), L = [], c = [0]; for (let i = 1; i < n; i++) c.push((i + (r() - .5) * .4) / n); c.push(1);
-  for (let i = 0; i < n; i++) { const q = marca(i, marca(k, e.llave ^ 0x3d7)), z = azar(q), p = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], nueva = epoca(e.zona, { altura: e.altura }, 180 + z() * 420, z), v = i === n >> 1 && e.colorOSM ? { muro: e.muro, capa: e.capa, tono: e.tono, moldura: e.moldura, contraste: e.contraste } : vestir(e.zona, nueva, z), casa = nueva === null && e.casa, h0 = e.pisos > 1 ? (e.altura - e.pb) / (e.pisos - 1) : 3, mas = !e.caballete && e.pisos > 3 && i > 0 && i < n - 1 && z() < .34 ? 1 : 0;
+  for (let i = 0; i < n; i++) { const q = marca(i, marca(k, e.llave ^ 0x3d7)), z = azar(q), p = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], antes = i && z() < .42 ? L[i - 1][2] : null /* portales gemelos de la misma promoción */, nueva = antes ? antes.moderno ? antes.tipo : null : epoca(e.zona, { altura: e.altura }, 180 + z() * 420, z), v = antes ? { muro: antes.muro, capa: antes.capa, tono: antes.tono, moldura: antes.moldura, contraste: antes.contraste } : i === n >> 1 && e.colorOSM ? { muro: e.muro, capa: e.capa, tono: e.tono, moldura: e.moldura, contraste: e.contraste } : vestir(e.zona, nueva, z), casa = nueva === null && e.casa, h0 = e.pisos > 1 ? (e.altura - e.pb) / (e.pisos - 1) : 3, mas = !e.caballete && e.pisos > 3 && i > 0 && i < n - 1 && z() < .34 ? 1 : 0;
     L.push([p(c[i]), p(c[i + 1]), { ...e, ...v, moderno: nueva !== null, tipo: nueva ?? TIPO[e.zona], modulo: nueva === null ? ESTILOS[e.zona][2] : MODERNO[nueva][0], modo: ritmo(e.zona, nueva, casa, false, z()), casa, semilla: conTiendas(e, p(c[i]), p(c[i + 1]), q >>> 3 & 1023, q), llave: q, pisos: e.pisos + mas, altura: e.altura + mas * h0, remonte: mas ? h0 : 0 }]); }
   return L;
 }
