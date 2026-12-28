@@ -31,7 +31,10 @@ export function dibujar(vm, canvas, acelerado, presentar, fallo) {
         // drawFrame devuelve true una vez por secuencia presentada. La
         // estructura anterior se sustituye, nunca se recorren imágenes viejas.
         if (gpu.drawFrame(ctx)) presentar();
-        await gpu.nextFrame();
+        // La distribución de npm no publica nextFrame. drawFrame comprueba
+        // la secuencia antes de tocar el lienzo, incluso si se consulta en reposo.
+        if (typeof gpu.nextFrame === 'function') await gpu.nextFrame();
+        else await pausa(15);
       } else {
         const inicio = performance.now();
         const f = await vm.readRawFrame();
