@@ -3,6 +3,7 @@
 import { Plano } from './plano.mjs';
 const carpeta = new URL('./',import.meta.url);
 const recurso = n => new URL(n,carpeta);
+export const enWeb = true;
 export function disponible() {
   return !!(isSecureContext && navigator.serviceWorker && navigator.storage &&
     navigator.locks && globalThis.indexedDB?.databases && WebAssembly.Suspending &&
