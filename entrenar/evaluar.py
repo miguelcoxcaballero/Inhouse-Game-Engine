@@ -248,6 +248,7 @@ def evaluar(modelo=MODELO, video=False, limite=0, desarrollo=False):
     d.mkdir(parents=True, exist_ok=True)
     red = Motor(modelo)
     informes = []
+    tipos = np.zeros((4, 5), np.int64)
     with Clasico() as clasico:
         for i in range(6):
             img = abrir(lista[0])
@@ -256,6 +257,12 @@ def evaluar(modelo=MODELO, video=False, limite=0, desarrollo=False):
         for i, m in enumerate(lista):
             img = abrir(m)
             y, tr = red.detectar(img)
+            # Columnas de tipo predicho, con una quinta para filas omitidas.
+            presentes = m["y"][:, :, 1] > 0
+            clase = np.where(y[:, :, 1] >= 0.5, np.argmax(y[:, :, 2:], axis=-1), 4)
+            np.add.at(
+                tipos, (m["y"][:, :, 2][presentes].astype(int), clase[presentes]), 1
+            )
             c, tc = clasico.detectar(img, m["cam"])
             r = errores(y, m)
             b = errores(c, m)
@@ -275,6 +282,7 @@ def evaluar(modelo=MODELO, video=False, limite=0, desarrollo=False):
                 print("Medidas", i + 1, flush=True)
     guardar(d / "por-fotograma.json", informes)
     resumen = {k: resumir(informes, k) for k in ("red", "clasico")}
+    resumen["red"]["tipos_con_ausencias"] = tipos.tolist()
     resumen["reserva_completa"] = len(lista) == 300 if video else None
     guardar(d / "resumen.json", resumen)
     print(conjunto, len(lista), "imágenes", flush=True)

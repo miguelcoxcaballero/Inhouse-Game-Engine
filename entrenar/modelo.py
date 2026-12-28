@@ -49,7 +49,7 @@ class Red(nn.Module):
         self.register_buffer("nominal", torch.tensor(nominal, dtype=torch.float32))
         self.pos = nn.Linear(192, 4 * len(nodos))
         self.existe = nn.Linear(192, 4 * 36)
-        self.tipo = nn.Linear(192, 4 * 4)
+        self.tipo = nn.Linear(192, 4 * 4 * len(nodos))
         nn.init.normal_(self.pos.weight, std=0.003)
         nn.init.zeros_(self.pos.bias)
 
@@ -59,11 +59,13 @@ class Red(nn.Module):
             torch.cat((self.local(f).flatten(1), self.fondo(f).flatten(1)), dim=1)
         )
         x = self.nominal + 96 * (self.pos(f).reshape(-1, 4, 12) @ self.base)
-        return x, self.existe(f).reshape(-1, 4, 36), self.tipo(f).reshape(-1, 4, 4)
+        # La misma línea puede cambiar de tipo, p. ej. al cruzar un paso de peatones.
+        t = (self.tipo(f).reshape(-1, 16, 12) @ self.base).reshape(-1, 4, 4, 36)
+        return x, self.existe(f).reshape(-1, 4, 36), t.transpose(2, 3)
 
     def forward(self, rgb):
         x, p, t = self.crudo(rgb)
-        tipos = t.softmax(-1).unsqueeze(2).expand(-1, -1, 36, -1)
+        tipos = t.softmax(-1)
         return torch.cat(
             (x.clamp(0, 639).unsqueeze(-1), p.sigmoid().unsqueeze(-1), tipos), dim=-1
         )
@@ -84,8 +86,11 @@ def perdida(red, rgb, verdad, peso):
     # simulador supervisa la ausencia de marcas o de límites exteriores.
     conocidas = ((peso[:, None, None] >= 1) | (existe > 0)).float()
     binaria = (bce * conocidas * peso[:, None, None]).sum() / (conocidas.sum() + 1)
-    votos = (F.one_hot(tipo.long(), 4).float() * existe.unsqueeze(-1)).sum(dim=2)
-    clase = F.cross_entropy(t.transpose(1, 2), votos.argmax(-1), reduction="none")
-    validas = (votos.sum(-1) > 0).float() * peso[:, None]
+    clase = F.cross_entropy(t.permute(0, 3, 1, 2), tipo.long(), reduction="none")
+    validas = (
+        existe
+        * peso[:, None, None]
+        * existe.new_tensor([1.0, 1.0, 1.45, 2.4])[tipo.long()]
+    )
     clase = (clase * validas).sum() / (validas.sum() + 1)
     return dx + 4 * binaria + 1.6 * clase
