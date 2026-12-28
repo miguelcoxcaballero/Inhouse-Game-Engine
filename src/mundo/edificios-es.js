@@ -32,13 +32,14 @@ const OBRA = {
 };
 // Lo levantado desde los años sesenta se parece más entre ciudades que lo anterior: ladrillo visto, terrazas de obra, ventanas corridas. [tipo]: crujía, planta baja, planta
 const MODERNO = { [TIPO.terrazas]: [3.5, 3.9, 2.95], [TIPO.bandas]: [3.4, 4, 3.05], [TIPO.bloque]: [2.9, 3.4, 2.85], [TIPO.nuevo]: [3.2, 3.9, 3.05] };
-const OBRA_MOD = {
+const OBRA_MOD = { // pesos contados a ojo, edificio a edificio, en 96 fotos de 35 ciudades; Galicia sale de solo 5 fotos (Madrid y la costa, sin bastantes, siguen como estaban)
   madrid: [[MURO.ladrillo, .74], [MURO.revoco, .12], [MURO.azulejo, .06], [MURO.hormigon, .08]],
-  barcelona: [[MURO.ladrillo, .42], [MURO.revoco, .34], [MURO.azulejo, .14], [MURO.granito, .1]],
-  valencia: [[MURO.ladrillo, .52], [MURO.revoco, .28], [MURO.azulejo, .2]],
-  norte: [[MURO.ladrillo, .72], [MURO.revoco, .09], [MURO.azulejo, .11], [MURO.granito, .08]],
-  andalucia: [[MURO.revoco, .56], [MURO.ladrillo, .36], [MURO.azulejo, .08]],
-  castilla: [[MURO.ladrillo, .76], [MURO.revoco, .24]],
+  barcelona: [[MURO.ladrillo, .28], [MURO.revoco, .48], [MURO.azulejo, .14], [MURO.granito, .1]],
+  valencia: [[MURO.ladrillo, .42], [MURO.revoco, .4], [MURO.azulejo, .18]],
+  norte: [[MURO.ladrillo, .6], [MURO.revoco, .22], [MURO.azulejo, .11], [MURO.granito, .07]],
+  galicia: [[MURO.ladrillo, .07], [MURO.revoco, .7], [MURO.azulejo, .15], [MURO.granito, .08]], // Lugo y Vigo: revoco claro, gris o amarillo; el ladrillo visto es del Cantábrico para allá
+  andalucia: [[MURO.revoco, .76], [MURO.ladrillo, .17], [MURO.azulejo, .07]],
+  castilla: [[MURO.ladrillo, .6], [MURO.revoco, .4]],
   costa: [[MURO.revoco, .8], [MURO.ladrillo, .1], [MURO.azulejo, .1]]
 };
 const PINTURAS = [0xe9e5da, 0xddd2ba, 0xcfccc4, 0xd9b56c, 0xcf9377, 0xc6b799, 0xe8dfcf, 0xb3aea4, 0xdcbf95, 0xb97c68], PINTURAS_SUR = [0xf6f3ea, 0xf3eede, 0xe9dcbc, 0xe5c98e, 0xf0e9da, 0xdcab88, 0xf7f5ef], FORRO = [0xe4e1d8, 0xb9bdb9, 0x8a8f90, 0xc9b48b, 0xa58a6c, 0xd9d4c6];
@@ -227,7 +228,7 @@ function preparar(d, zona, semilla, foco, cache) {
   const pb = pisos === 1 ? altura : Math.min(bajo, altura / pisos * 1.24);
   const caja = { id, uso: d.uso, plantas: pisos, min: [x0, 0, z0], max: [x1, altura, z1], planta, agujeros };
   const distancia = Math.hypot(Math.max(0, x0 - foco[0], foco[0] - x1), Math.max(0, z0 - foco[1], foco[1] - z1));
-  const V = vestir(zona, nueva, r); if (d.color) deOSM(V, d.color); const { muro, capa, tono, moldura, contraste } = V;
+  const V = vestir(zona, nueva, r, d.obra); if (d.color) deOSM(V, d.color); const { muro, capa, tono, moldura, contraste } = V;
   const comercio = d.uso === 'retail' || d.uso === 'commercial' || d.uso === 'comercial';
   const tipo = nueva ?? TIPO[zona], tiendas = d.tiendas; let suerteS = llave >>> 3 & 1023; if (d.vecinas && llave % 5) while (azarN(suerteS, 3) < .72) suerteS = suerteS + 1 & 1023; else if (comercio || tiendas) while (azarN(suerteS, 3) > .72) suerteS = suerteS + 1 & 1023; // con ese número la baja lleva tiendas
   const modo = ritmo(zona, nueva, casa, nave, r()), hondo = 4 * area / perim; // `hondo`: fondo medio del edificio
@@ -241,8 +242,8 @@ function epoca(zona, d, area, r) {
   if (n < 3.6 && pueblo && area < 450 || r() < vieja) return null;
   const q = r(), T = n > 6.6 ? [.52, .2, .1] : n > 3.6 ? [.4, .1, .34] : [.22, .1, .4]; return q < T[0] ? TIPO.terrazas : q < T[0] + T[1] ? TIPO.bandas : q < T[0] + T[1] + T[2] ? TIPO.bloque : TIPO.nuevo;
 }
-function vestir(zona, nueva, r) { // material, color y molduras
-  const obra = nueva === null ? OBRA[zona] : OBRA_MOD[zona] || OBRA_MOD.madrid, sur = zona === 'andalucia' || zona === 'costa'; let suerte = r(), muro = 0; for (const [m, p] of obra) { muro = m; if ((suerte -= p) < 0) break; }
+function vestir(zona, nueva, r, sub) { // material, color y molduras
+  const obra = nueva === null ? OBRA[zona] : zona !== 'costa' && OBRA_MOD[sub] || OBRA_MOD[zona] || OBRA_MOD.madrid, sur = zona === 'andalucia' || zona === 'costa'; let suerte = r(), muro = 0; for (const [m, p] of obra) { muro = m; if ((suerte -= p) < 0) break; }
   if (nueva === TIPO.nuevo && muro === MURO.ladrillo && r() < .45) muro = MURO.revoco;
   const capa = DE_ATLAS[muro] ?? C.cal, tono = elegir(muro === MURO.ladrillo ? zona === 'norte' && nueva !== null && r() < .75 ? LADRILLOS_NORTE : LADRILLOS : nueva !== null && muro === MURO.revoco ? sur ? PINTURAS_SUR : zona === 'norte' && r() < .8 ? PINTURAS_NORTE : PINTURAS : muro === MURO.azulejo ? nueva === null ? AZULEJOS : FORRO : capa === C.piedra || muro === MURO.mampuesto ? PIEDRAS : ESTILOS[zona][5], r);
   return { muro, capa, tono, moldura: elegir(nueva === null ? [0xe9e2d2, 0xd8d0c0, 0xf0ebdf, 0xcfc6b4] : [0xe6e2d8, 0xd2cec4, 0xf0eee6, 0xbfbab0, 0xddd3bd], r), contraste: elegir([0x2a5451, 0x345570, 0x894435, 0x4c4946], r) };
