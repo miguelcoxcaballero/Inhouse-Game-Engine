@@ -14,7 +14,7 @@ export async function medir(S) {
     ['Todo', () => { }, () => { }], ['Cámara exterior', () => { cam.modo = 0; }, () => { cam.modo = 3; }],
     ['Sin espejos', () => { if (esp) { esp.paso = () => { }; img.js = 0; } }, () => { if (esp) esp.paso = ep; }],
     ['Sin redibujar sombras', () => { cielo.congelar(true); cielo.congelar = () => { }; img.sombras = () => { }; }, () => { cielo.congelar = congelar; img.sombras = sombras; cielo.congelar(false); }],
-    ['Sin oclusión', () => img.ajusta({ ao: 0 }), () => img.ajusta({})], ['Sin vegetación', () => { veg.visible = false; }, () => { veg.visible = true; }],
+    ['Sin oclusión', () => img.ajusta({ ao: 0 }), () => img.ajusta({})], ['Sin haces, exposición ni desenfoque', () => { img.extras = false; }, () => { img.extras = true; }], ['Sin vegetación', () => { veg.visible = false; }, () => { veg.visible = true; }],
     [mapa ? 'Sin edificios' : 'Sin ciudad ni obras', () => casas(false), () => casas(true)], ['Sin tráfico', () => flota(false), () => flota(true)], ['Sin coche propio', () => { S.yo.grupo.visible = false; }, () => { S.yo.grupo.visible = true; }],
     ['Sin cámaras del piloto', () => { camaras = false; }, () => { camaras = true; }], ['Sin panel lateral', () => { ui.paso = () => { }; }, () => { ui.paso = up; }],
     ['Resolución a la mitad', () => img.escala(.5), () => img.escala(1)],
