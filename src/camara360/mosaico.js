@@ -23,7 +23,7 @@ export class Mosaico {
     const col = a => { const c = mod(a); for (let b = 0; b < LADO; b++) Q[b * LADO + c] = 0; }, fil = b => { const c = mod(b) * LADO; Q.fill(0, c, c + LADO); };
     while (this.i0 < i) { col(this.i0); this.i0++; } while (this.i0 > i) { this.i0--; col(this.i0); } while (this.j0 < j) { fil(this.j0); this.j0++; } while (this.j0 > j) { this.j0--; fil(this.j0); }
   }
-  // px: RGBA con la fila 0 arriba; fila0: primera fila que trae (se puede mandar solo la mitad de abajo). quita: cajas [x0,y0,x1,y1] de vehículos, que no son suelo
+  // px: RGBA con la fila 0 arriba; fila0: primera fila que trae (se puede mandar solo la mitad de abajo). quita: cajas [x0,y0,x1,y1] de vehículos, que se dibujan pero no valen para casar el suelo porque se mueven
   imagen(cual, t, px, fila0 = 0, quita = []) {
     this.avanza(t); this.n[cual]++; if (cual === 'del' && Math.abs(this.v) > .05) this.casar(px, fila0, quita); this.extiende(cual, px, fila0, quita);
   }
@@ -45,16 +45,16 @@ export class Mosaico {
     }
     const pasa = bien >= 250 && Math.hypot(dx, dy) < .3 && Math.abs(dh) < .05; if (!pasa) { this.casa.mal++; this.casa.n = 0; return; } const tI = Math.max(.03, this.tI === undefined ? dt : this.t - this.tI); this.tI = this.t; if (tI < .6) { const ch = Math.cos(this.h), sh = Math.sin(this.h); this.v = lim(this.v + (dx * ch + dy * sh) / tI * .35, -12, 60); this.r = lim(this.r + dh / tI * .35, -1.2, 1.2); } this.x += dx; this.y += dy; this.h += dh; this.casa.n++; this.casa.d = Math.hypot(dx, dy); this.vacia();
   }
-  extiende(cual, px, fila0, quita) {
+  extiende(cual, px, fila0, quita) { // un vehículo se guarda ya «viejo»: se ve, pero ni sirve para casar ni deja estela al irse
     const c = this.c[cual], { w, h, f, H, X0 } = c, s = c.atras ? -1 : 1, ch = Math.cos(this.h), sh = Math.sin(this.h), P = this.P, Q = this.Q, G = this.G, T = this.T, dmin = f * H / (h / 2 - 1.5), dmax = c.atras ? 7.5 : 11.5, ta = (w / 2 - 2) / f, t = this.t, Ym = Math.min(9.5, dmax * ta);
     let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (const [d, y] of [[dmin, dmin * ta], [dmin, -dmin * ta], [dmax, Ym], [dmax, -Ym]]) { const X = X0 + s * d, wx = (this.x + X * ch - y * sh) / C, wy = (this.y + X * sh + y * ch) / C; a0 = Math.min(a0, wx); a1 = Math.max(a1, wx); b0 = Math.min(b0, wy); b1 = Math.max(b1, wy); }
     a0 = Math.max(Math.floor(a0), this.i0); b0 = Math.max(Math.floor(b0), this.j0); a1 = Math.min(Math.ceil(a1), this.i0 + LADO - 1); b1 = Math.min(Math.ceil(b1), this.j0 + LADO - 1);
     for (let b = b0; b <= b1; b++) { const wy = (b + .5) * C - this.y, B = mod(b) * LADO; for (let a = a0; a <= a1; a++) {
       const wx = (a + .5) * C - this.x, d = s * (wx * ch + wy * sh - X0); if (d < dmin || d > dmax) continue; const Y = -wx * sh + wy * ch, u = w / 2 + s * f * Y / d; if (u < 1.5 || u > w - 2.5) continue; const v = h / 2 + f * H / d, k = B + mod(a), q = Math.min(1, f * Math.min(1, H / d) / d * C), q0 = Q[k];
       // manda la vista más nítida; la guardada pierde fuerza con el tiempo para que lo de ahora acabe entrando
-      let p = 1; if (q0) { const z = q0 * Math.exp(-(t - T[k]) / 1.6); if (q < z * .55) continue; p = q >= z ? .75 : .3; } if (quita.length && tapa(quita, u, v)) continue;
+      let p = 1; if (q0) { const z = q0 * Math.exp(-(t - T[k]) / 1.6); if (q < z * .55) continue; p = q >= z ? .75 : .3; }
       const ui = u - .5, vi = v - .5, x0 = ui | 0, y0 = Math.min(vi | 0, h - 2), fx = ui - x0, fy = lim(vi - y0, 0, 1), o = ((y0 - fila0) * w + x0) * 4, o2 = o + w * 4, w0 = (1 - fx) * (1 - fy), w1 = fx * (1 - fy), w2 = (1 - fx) * fy, w3 = fx * fy; if (o < 0) continue;
-      const R = px[o] * w0 + px[o + 4] * w1 + px[o2] * w2 + px[o2 + 4] * w3, V = px[o + 1] * w0 + px[o + 5] * w1 + px[o2 + 1] * w2 + px[o2 + 5] * w3, A = px[o + 2] * w0 + px[o + 6] * w1 + px[o2 + 2] * w2 + px[o2 + 6] * w3, K = k * 3; P[K] += (R - P[K]) * p; P[K + 1] += (V - P[K + 1]) * p; P[K + 2] += (A - P[K + 2]) * p; G[k] = P[K] * .3 + P[K + 1] * .59 + P[K + 2] * .11; Q[k] = Math.max(q, q0 * .6); T[k] = t;
+      const R = px[o] * w0 + px[o + 4] * w1 + px[o2] * w2 + px[o2 + 4] * w3, V = px[o + 1] * w0 + px[o + 5] * w1 + px[o2 + 1] * w2 + px[o2 + 5] * w3, A = px[o + 2] * w0 + px[o + 6] * w1 + px[o2 + 2] * w2 + px[o2 + 6] * w3, K = k * 3; P[K] += (R - P[K]) * p; P[K + 1] += (V - P[K + 1]) * p; P[K + 2] += (A - P[K + 2]) * p; G[k] = P[K] * .3 + P[K + 1] * .59 + P[K + 2] * .11; Q[k] = Math.max(q, q0 * .6); T[k] = quita.length && tapa(quita, u, v) ? t - 5 : t;
     } }
   }
   // dibuja en o (RGBA, W×H) lo que hay alrededor: X de arriba a abajo desde Xm, Y de izquierda a derecha, k metros por píxel

@@ -1,6 +1,6 @@
-// Hilo de la cámara 360: recibe las dos imágenes, el GPS con ruido y lo que el piloto ha reconocido en ellas; nada más.
+// Hilo de la cámara 360: recibe las dos imágenes, el GPS con ruido y dónde hay vehículos en ellas (no sirven para calcular el movimiento); nada más. Los coches se ven tal cual los captan las cámaras, sin nada dibujado encima.
 import { Mosaico } from './mosaico.js';
-let M = null, L = null, g = null, img = null, coche = null; const W = 480, H = 720, K = .025, XM = 9.4, K2 = 1 / K;
+let M = null, L = null, g = null, img = null, coche = null; const W = 480, H = 720, K = .032, XM = 11.6, K2 = 1 / K;
 onmessage = ({ data: m }) => {
   if (m.k === 'ini') { M = new Mosaico(m.cams); L = m.lienzo; L.width = W; L.height = H; g = L.getContext('2d'); img = new ImageData(W, H); fetch(m.coche).then(r => r.ok ? r.blob() : null).then(b => b && createImageBitmap(b)).then(b => { coche = b; }).catch(() => { }); return; } if (!M) return;
   if (m.k === 'img') { const t0 = performance.now(); try { M.imagen(m.cual, m.t, m.px, m.fila0, m.quita); } finally { postMessage({ k: 'hecha', px: m.px, cual: m.cual, ms: performance.now() - t0 }, [m.px.buffer]); } }
@@ -12,11 +12,8 @@ let gam = 1, tE = null; const CU = new Uint8ClampedArray(256); function expone(d
   const m = Math.max(4, s / n) / 255, q = Math.min(1.15, Math.max(.5, Math.log(.40) / Math.log(m))), k = tE === null ? 1 : 1 - Math.exp(-Math.min(.5, Math.max(0, t - tE)) * 1.5); tE = t; gam += (q - gam) * k; for (let i = 0; i < 256; i++) CU[i] = 255 * (i / 255) ** gam; for (let i = 0; i < d.length; i += 4) { d[i] = CU[d[i]]; d[i + 1] = CU[d[i + 1]]; d[i + 2] = CU[d[i + 2]]; }
 }
 const px = Y => W / 2 + Y * K2, py = X => (XM - X) * K2;
-function pinta({ t, V, inter }) {
+function pinta({ t, inter }) {
   const t0 = performance.now(), vis = M.pinta(img.data, W, H, XM, K, t); expone(img.data, vis, t); g.putImageData(img, 0, 0);
-  // hasta dónde ve ahora mismo cada cámara; lo demás del cuadro es memoria
-  g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,.35)'; g.setLineDash([7, 7]); for (const c of Object.values(M.c)) { const s = c.atras ? -1 : 1, ta = c.w / 2 / c.f, dm = c.f * c.H / (c.h / 2); g.beginPath(); for (const l of [-1, 1]) { g.moveTo(px(l * dm * ta), py(c.X0 + s * dm)); g.lineTo(px(l * 14 * ta), py(c.X0 + s * 14)); } g.moveTo(px(-dm * ta), py(c.X0 + s * dm)); g.lineTo(px(dm * ta), py(c.X0 + s * dm)); g.stroke(); } g.setLineDash([]);
-  for (const q of V) { const x = px(q.Y), y = py(q.X), w = q.an * K2, h = q.lar * K2; if (y < -h || y > H + h || x < -w || x > W + w) continue; g.fillStyle = q.est ? 'rgba(120,140,165,.30)' : 'rgba(205,215,228,.82)'; g.strokeStyle = q.est ? 'rgba(170,195,225,.95)' : 'rgba(255,255,255,.95)'; g.lineWidth = 2; if (q.est) g.setLineDash([8, 6]); g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, w * .22); g.fill(); g.stroke(); g.setLineDash([]); }
   propio(inter); postMessage({ k: 'pintada', vis, ms: performance.now() - t0, pierde: M.casa.n < 3 });
 }
 function propio(inter) { // el coche tapa lo que tiene debajo: 4,40 × 1,70 m
