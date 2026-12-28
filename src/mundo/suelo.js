@@ -3,28 +3,19 @@ import * as THREE from 'three';
 import { attribute, positionWorld, normalWorldGeometry, vec2, vec3, vec4, float, mix, step, smoothstep, abs, fwidth, fract, floor, max, min, sin, clamp, sign, dot, exp, uniform } from 'three/tsl';
 import { T, ruido, capa, mezcla, normalDetalle, franja, matNodo, mate, geo } from './base.js';
 import { gasta, losa, roto, arido } from './desgaste.js';
+import { clima, distancia, ruidosMonte, monte, rocaMonte } from './monte.js';
 import { sstep, clamp as cl, lerp } from '../util.js';
 import { DS } from '../road.js';
 
 const EX = vec3(1, 0, 0), EZ = vec3(0, 0, 1);
 function matSimple() { const m = matNodo(), p = positionWorld.xz, q = capa('monte', p.div(4.3)); m.colorNode = q.c.mul(1.2); m.roughnessNode = float(.95); return m; } // solo para pruebas largas sin GPU (?simple)
 function matTerreno() {
-  const m = mate(matNodo(), .022), p = positionWorld.xz, N = normalWorldGeometry, y = positionWorld.y;
-  const r1 = ruido(p.div(420)), r2 = ruido(p.div(61)), r3 = ruido(p.div(9.3));
-  const seca = capa('seca', p.div(2.7), .9), hier = capa('hierba', p.div(3.4), .9), tier = capa('tierra', p.div(3.9)), mont = capa('monte', p.div(4.3)), roca = capa('roca', p.div(6.5)), roca2 = capa('roca', p.div(31)), gra = capa('grava', p.div(2.1)), rt = roto(p); tier.c = mix(vec3(dot(tier.c, vec3(.3, .59, .11))), tier.c, .72); gra.c = gra.c.mul(vec3(.62, .55, .44));
-  hier.c = hier.c.mul(vec3(1.06, 1.12, .92)); seca.c = seca.c.mul(vec3(1.95, 1.8, 1.45)); mont.c = mont.c.mul(vec3(1.05, 1, .86));
-  let q = mezcla(hier, seca, smoothstep(.40, .62, r1.r.mul(.6).add(r2.g.mul(.4))));
-  q = mezcla(q, tier, smoothstep(.56, .72, r2.r.mul(.55).add(r3.g.mul(.3)).add(r1.b.mul(.25))));
-  q = mezcla(q, mont, smoothstep(.55, .75, r1.g.mul(.65).add(r2.b.mul(.4))).mul(.85));
-  q = mezcla(q, gra, smoothstep(.55, .70, r3.r.mul(.45).add(r2.b.mul(.35)).add(r3.a.mul(.2))).mul(.8)); q.c = mix(q.c, rt.tono.mul(.8), rt.hoja.mul(.7)); q.n = q.n.mul(1.35); // gravilla a corros, piedras y broza
-  const pend = float(1).sub(N.y).add(r2.a.sub(.5).mul(.10)).add(r3.b.sub(.5).mul(.12)); const rr = mezcla(roca, roca2, .5); rr.c = rr.c.mul(vec3(1.35, 1.32, 1.28)); q = mezcla(q, rr, smoothstep(.13, .27, pend));
-  // manchas de matorral vistas de lejos: sustituyen a las plantas que ya no se dibujan
-  const mat = smoothstep(.50, .60, r2.a.mul(.5).add(r3.b.mul(.5))).mul(smoothstep(.42, .30, pend.mul(1.2))); const lejos = smoothstep(260, 900, positionWorld.sub(vec3(0)).sub(uCam).length()); let c = mix(q.c, vec3(.052, .066, .030), mat.mul(lejos).mul(.75));
-  // laderas lejanas: barrancos y crestas de relieve, estratos de caliza y pinar en las umbrías
-  const e = .012, h1 = ruido(p.div(173)), h2 = ruido(p.div(47)), alt = (a, k) => a.r.mul(.6).add(a.b.mul(.4)), g1 = vec2(alt(ruido(p.div(173).add(vec2(e, 0)))), alt(ruido(p.div(173).add(vec2(0, e))))).sub(alt(h1)).mul(9), g2 = vec2(ruido(p.div(47).add(vec2(e, 0))).g, ruido(p.div(47).add(vec2(0, e))).g).sub(h2.g).mul(4.5), rel = g1.add(g2).negate().mul(lejos);
-  const lad = smoothstep(.06, .20, pend).mul(lejos), est = sin(y.mul(.42).add(h1.g.mul(9)).add(h2.r.mul(3))).mul(.5).add(.5); c = mix(c, vec3(.36, .33, .28), lad.mul(smoothstep(.62, .92, est)).mul(smoothstep(.42, .62, h1.a)).mul(.75)); c = c.mul(mix(1, mix(.55, 1.12, smoothstep(.25, .65, alt(h1))), lad));
-  const pinar = smoothstep(.47, .56, h1.b.mul(.5).add(h2.a.mul(.32)).add(r3.r.mul(.18)).add(N.z.mul(.12))).mul(lejos).mul(smoothstep(.62, .40, pend)); c = mix(c, vec3(.040, .054, .026), pinar.mul(.82));
-  m.colorNode = c.mul(mix(.80, 1.18, r1.a)).mul(mix(.86, 1.1, r2.r)); m.roughnessNode = q.r.mul(.25).add(.74); m.normalNode = normalDetalle(q.n.mul(mix(1, .35, lejos)).add(rel), EX, EZ); m.aoNode = q.o; return m;
+  const m = mate(matNodo(), .022), p = positionWorld.xz, N = normalWorldGeometry, R = ruidosMonte(p), dist = distancia(), rt = roto(p), hum = clima.x;
+  const seca = capa('seca', p.div(2.7), .9), hier = capa('hierba', p.div(3.4), .9), tier = capa('tierra', p.div(3.9)), l = c => vec3(dot(c, vec3(.3, .59, .11))); tier.c = mix(l(tier.c), tier.c, .72); hier.c = hier.c.mul(vec3(1.06, 1.12, .92)); seca.c = mix(l(seca.c), seca.c, .7).mul(vec3(1.70, 1.60, 1.28));
+  let q = mezcla(hier, seca, smoothstep(.36, .60, R.a.r.mul(.4).add(R.c.g.mul(.35)).add(R.b.a.mul(.35)).sub(hum.sub(.25).mul(.45)))); q = mezcla(q, tier, smoothstep(.54, .70, R.c.r.mul(.5).add(R.d.g.mul(.35)).add(R.b.b.mul(.2))));
+  const pend = float(1).sub(N.y), man = R.a.r.sub(.5).mul(.9).add(R.b.b.sub(.5).mul(.5)), bos = smoothstep(.01, .07, pend).mul(.5).add(man).add(.05).clamp(0, 1).mul(smoothstep(80, 260, dist)), mat = float(.55).add(man.mul(.4)).clamp(0, 1);
+  q.c = mix(q.c, rt.tono.mul(.8), rt.hoja.mul(.7)); q.n = q.n.mul(1.35); const M = monte(q, { p, bos, mat, R, dist }), pr = mix(p, mix(vec2(p.x, positionWorld.y), vec2(p.y, positionWorld.y), step(abs(N.z), abs(N.x))), step(N.y, .72)); q = rocaMonte(M.q, { pr, R, pend: M.pend, B: M.B }).q;
+  m.colorNode = q.c.mul(mix(.82, 1.16, R.a.a)).mul(mix(.88, 1.1, R.c.r)); m.roughnessNode = q.r.mul(.25).add(.74); m.normalNode = normalDetalle(q.n, EX, EZ); m.aoNode = q.o; return m;
 }
 export const uCam = uniform(new THREE.Vector3());
 
