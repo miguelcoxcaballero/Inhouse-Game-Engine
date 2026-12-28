@@ -4,7 +4,7 @@
 //   · Cruces: cada paso por un nudo es una zona [a, b] de la ruta con rango (anillo > vía principal > recto > giro). Entra quien no choca en planta con los de más rango, contando tiempos.
 //   · Autovía: MOBIL para cambiar de carril, con intermitente un segundo antes. Aparcados: solo donde la sección de la calle deja banda de aparcamiento.
 import * as THREE from 'three';
-import { Fleet, SPECS, randomPaint } from '../cars.js';
+import { Fleet, SPECS, randomPaint } from '../flota.js';
 import { CONDUCTOR, idm, mobil, seguir } from '../piloto/control.js';
 import { rng, clamp, lerp, wrapPi } from '../util.js';
 const TIPOS = [['utilitario', 30], ['berlina', 20], ['familiar', 12], ['suv', 22], ['furgoneta', 10], ['autobus', 3], ['camion', 5]], ROJO = new THREE.Color('#b3261e'), BLANCO = new THREE.Color('#e4e5e4');
@@ -148,7 +148,7 @@ export class TraficoMapa {
   pose(c) { return { x: c.X_ - this.red.ox, z: c.Z_ - this.red.oz, y: c.y, yaw: c.yaw, grade: c.grade }; }
   dibujar(yo, faros, t) {
     if (!this.flotas) return; this.origen(); const n = {}, F = this.flotas, sIn = t % .72 < .38 ? 1 : 0; for (const k in F) n[k] = 0; const pon = (c, l, r, fr) => { const D = Math.hypot(c.x - yo.x, c.z - yo.z), k = c.t + (D > 34 || n[c.t] >= F[c.t].max ? '_' : ''), f = F[k]; if (n[k] >= f.max) return; const i = n[k]++; this.e.set(-Math.atan(c.grade || 0) - clamp(c.a || 0, -5, 3) * .004, PI / 2 - c.yaw, 0, 'YXZ'); this.m.makeRotationFromEuler(this.e).setPosition(c.x, c.y, c.z); f.set(i, this.m, c.roll || 0, -clamp(c.giro || 0, -.6, .6), fr, l, r, c.v !== undefined ? faros : 0); f.setColor(i, c.col, c); };
-    for (const c of this.v) pon(c, c.luz < 0 ? sIn : 0, c.luz > 0 ? sIn : 0, c.a < -.5 || c.v < .2 ? 1 : 0); for (const a of this.ap) if (Math.hypot(a.x - yo.x, a.z - yo.z) < 190) pon(a, 0, 0, 0); for (const k in F) { F[k].count(n[k]); F[k].commit(); }
+    for (const c of this.v) pon(c, c.luz < 0 ? sIn : 0, c.luz > 0 ? sIn : 0, c.a < -.5 || c.v < .2 ? 1 : 0); for (const a of this.ap) if (Math.hypot(a.x - yo.x, a.z - yo.z) < 190) pon(a, 0, 0, 0); for (const k in F) { F[k].camara = yo; F[k].count(n[k]); F[k].commit(); }
   }
   hueco(yo) { let g = null; const ux = Math.cos(yo.yaw), uz = Math.sin(yo.yaw); for (const c of this.v) { const dx = c.cx - this.red.ox - yo.x, dz = c.cz - this.red.oz - yo.z, al = dx * ux + dz * uz, la = -dx * uz + dz * ux; if (Math.abs(c.y - yo.y) > 3 + al * .1 || al < 0 || c.ux * ux + c.uz * uz < .3 || Math.abs(la) > (c.W + 1.7) / 2 + al * .01) continue; const d = al - (c.L + 4.4) / 2; if (d > -2 && (!g || d < g.d)) g = { d, v: c.v, id: c.id }; } return g; }
 }

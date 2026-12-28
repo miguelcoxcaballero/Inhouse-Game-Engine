@@ -1,6 +1,6 @@
 // Tráfico con las leyes de Forja: IDM para la distancia, MOBIL para adelantar. Dos sentidos, coches aparcados y choques.
 import * as THREE from 'three';
-import { Fleet, SPECS, randomPaint } from './cars.js';
+import { Fleet, SPECS, randomPaint } from './flota.js';
 import { CONDUCTOR, idm, mobil } from './piloto/control.js';
 import { rng, clamp, lerp, sstep, wrapPi } from './util.js';
 const TIPOS = [['utilitario', 30], ['berlina', 20], ['familiar', 12], ['suv', 22], ['furgoneta', 10], ['autobus', 3], ['camion', 5]], ROJO = new THREE.Color('#b3261e');
@@ -54,7 +54,7 @@ export class Trafico {
   dibujar(yo, faros, t) {
     const n = {}; for (const k in this.flotas) n[k] = 0; const F = this.flotas, sIn = t % .72 < .38 ? 1 : 0; const pon = (c, p, l, r, fr) => { const k = c.t + (Math.hypot(p.x - yo.x, p.z - yo.z) > 34 ? '_' : ''), f = F[k]; if (n[k] >= f.max) return; this.e.set(-Math.atan(p.grade || 0) - clamp(c.a || 0, -5, 3) * .004, Math.PI / 2 - p.yaw, 0, 'YXZ'); this.m.makeRotationFromEuler(this.e).setPosition(p.x, p.y, p.z); const i = n[k]++; f.set(i, this.m, c.roll || 0, 0, fr, l, r, c.v !== undefined ? faros : 0); f.setColor(i, c.col, c); };
     for (const c of this.v) { if (c.s === null || c.fuera) continue; const iz = c.obj === 1 ? 1 : 0, de = c.obj === 2 ? 1 : 0; pon(c, this.pose(c), iz * sIn, de * sIn, c.a < -.5 || c.v < .2 ? 1 : 0); } const s = yo.info.s; for (const a of this.ap) if (Math.abs(this.road.delta(s, a.s)) < 210) pon(a, a, 0, 0, 0);
-    for (const k in F) { F[k].count(n[k]); F[k].commit(); }
+    for (const k in F) { F[k].camara = yo; F[k].count(n[k]); F[k].commit(); }
   }
   // distancia real al de delante en el mismo carril; solo para medir en las pruebas
   hueco(yo) { let g = null; for (const c of this.v) { if (c.s === null || c.fuera || c.d !== (Math.sign(yo.info.u) || 1) || Math.abs(c.u - yo.info.u) > (c.W + 1.7) / 2) continue; const d = c.d * this.road.delta(yo.info.s, c.s) - (c.L + 4.4) / 2; if (d > -2 && (g === null || d < g.d)) g = { d, v: c.v, id: c.id }; } return g; }

@@ -82,7 +82,7 @@ const materiales = [true, false].map(cerca => ({
 }));
 const dato = max => new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4);
 const rot = new THREE.Euler(), aux = new THREE.Matrix4(), giroCaja = new THREE.Matrix4();
-const centro = new THREE.Vector3(), local = new THREE.Vector3();
+const local = new THREE.Vector3();
 const identidades = new WeakMap();
 let contador = 0;
 
@@ -131,6 +131,14 @@ class Lote {
     this.wheels = crear(geo.rueda, mats.rueda, max * modelo.ejes.length * 2);
     this.trailer = geo.remolque && crear(geo.remolque, mats.chapa, max, true);
     this.partes = [this.body, this.glass, this.wheels];
+    this.ligeras = nivel === 2 ? null : [['body', 'chapa'], ['wheels', 'rueda'], ['trailer', 'remolque']].filter(([k]) => this[k]).map(([k, p]) => {
+      const m = this[k], b = modelo.geometrias[nivel + 1][p], g = new THREE.BufferGeometry(); // para sombras y espejos: el nivel siguiente
+      g.setIndex(b.index);
+      for (const [a, attr] of Object.entries(b.attributes)) g.setAttribute(a, attr);
+      for (const a of ['fPintura', 'fLuces']) if (m.geometry.attributes[a]) g.setAttribute(a, m.geometry.attributes[a]);
+      return [m, g];
+    });
+    this.m = 0; // cuántos hay puestos en este fotograma
     if (this.trailer) this.partes.push(this.trailer);
     this.n = 0;
     this.nr = 0;
@@ -161,28 +169,13 @@ class Lote {
       marcar(this.paint, this.n);
       marcar(this.state, this.n);
     }
+    this.m = this.n;
     this.n = this.nr = 0;
   }
 }
 
-// El renderer de Three llama a LOD.update(cámara) antes de visitar los hijos.
-// Con ello puede haber varios niveles simultáneos en un solo tipo de tráfico.
-class Seleccion extends THREE.LOD {
-  constructor(flota) {
-    super();
-    this.flota = flota;
-    this.name = 'Flota · ' + flota.kind;
-  }
-  update(camara) {
-    if (this.flota.n === 0 || this.flota.nivel !== null) return;
-    centro.setFromMatrixPosition(camara.matrixWorld);
-    if (!this.flota.camara || centro.distanceToSquared(this.flota.camara) > .25) {
-      (this.flota.camara ??= new THREE.Vector3()).copy(centro);
-      this.flota.distribuir();
-    }
-  }
-}
-
+// El nivel se elige una vez por fotograma alrededor del coche propio. Si cada cámara, espejo y cascada
+// repartiera por su cuenta, los datos de instancia volverían a subir a la gráfica en cada pasada.
 export class Fleet {
   constructor(kind, max, { ego = false, size = 1024, bajo = null, nivel = null } = {}) {
     const modelo = biblioteca[kind];
@@ -198,8 +191,12 @@ export class Fleet {
     this.nivel = nivel;
     this.baseLOD = bajo ? 1 : 0;
     this.ego = ego;
-    this.grupo = new Seleccion(this);
-    this.niveles = [0, 1, 2].map(n => new Lote(this.grupo, modelo, n, max));
+    this.grupo = new THREE.Group();
+    this.grupo.name = 'Flota · ' + kind;
+    this.camara = null; // dónde se mira: lo pone trafico.js con la posición del coche propio
+    // Un tipo lejano (bajo) nunca usa el nivel alto, así que no se reserva.
+    this.niveles = [0, 1, 2].map(n => (nivel === null ? n >= this.baseLOD : n === nivel) ? new Lote(this.grupo, modelo, n, max) : null);
+    this.lotes = this.niveles.filter(Boolean);
     const inicial = this.niveles[nivel ?? this.baseLOD];
     this.body = inicial.body;
     this.wheels = inicial.wheels;
@@ -217,7 +214,7 @@ export class Fleet {
     if (!Number.isInteger(n) || n < 0 || n > this.max) throw new RangeError('Capacidad de flota superada');
     this.n = n;
     this.grupo.visible = n > 0;
-    if (!n) for (const lote of this.niveles) lote.subir();
+    if (!n) for (const lote of this.lotes) lote.subir();
   }
   addTo(escena) {
     escena.add(this.grupo);
@@ -273,14 +270,14 @@ export class Fleet {
       if (lod === null) {
         if (this.camara) {
           const d2 = local.setFromMatrixPosition(fila.base).distanceToSquared(this.camara);
-          lod = d2 < cerca * cerca ? 0 : d2 < lejos * lejos ? 1 : 2;
+          lod = Math.max(this.baseLOD, d2 < cerca * cerca ? 0 : d2 < lejos * lejos ? 1 : 2);
         } else {
           lod = this.baseLOD;
         }
       }
       this.niveles[lod].poner(fila, this, i);
     }
-    for (const lote of this.niveles) lote.subir();
+    for (const lote of this.lotes) lote.subir();
   }
   commit() {
     if (!this.n) return;
@@ -290,7 +287,7 @@ export class Fleet {
   }
   dispose() {
     this.grupo.removeFromParent();
-    for (const lote of this.niveles) {
+    for (const lote of this.lotes) {
       for (const mesh of lote.partes) {
         mesh.dispose();
         mesh.geometry.dispose();
