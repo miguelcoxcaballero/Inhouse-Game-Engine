@@ -13,12 +13,14 @@ const red = x => Math.round(x*1000)/1000;
 // Los cuatro contornos se ordenan a lo ancho de la calzada, incluso en sentido inverso.
 // Una discontinua mantiene el carril en los huecos. Una doble se anota por su centro.
 function limites(road, i, carril) {
-  const p = road.P[i], borde = [p.edge, 0];
+  // El tercer campo identifica la marca física. Al abrirse otro carril,
+  // la discontinua puede ocupar la posición que antes tenía el borde.
+  const p = road.P[i], borde = [p.edge, 0, 2];
   // La geometría pintada ya ha eliminado los tramos centrales muy cortos.
-  const interior = p.m > .15 ? [p.inner, 0] : [0, (road.central?.[i] ?? lineaCentral(road, i)) ? 2 : 1];
+  const interior = p.m > .15 ? [p.inner, 0, 0] : [0, (road.central?.[i] ?? lineaCentral(road, i)) ? 2 : 1, 0];
   // El separador aparece con smoothstep(3.05, 3.2, div-inner) en suelo.js.
-  if (p.w2 < 3.125) return [p.m <= .15 ? [-p.edge, 0] : null, interior, borde, null];
-  const division = [p.div, 1];
+  if (p.w2 < 3.125) return [p.m <= .15 ? [-p.edge, 0, -1] : null, interior, borde, null];
+  const division = [p.div, 1, 1];
   return carril === 1 ? [null, interior, division, borde] : [interior, division, borde, null];
 }
 
@@ -39,7 +41,7 @@ function verdad(road, cam, s, carril, sentido) {
       v.applyMatrix4(cam.projectionMatrix);
       const x = (v.x+1)*320, y = (1-v.y)*180;
       // Guardar también profundidad óptica para medir a 10, 15, 20 y 40 m.
-      lineas[l].push([red(x),red(y),red(d),dato[1],+corte,k]);
+      lineas[l].push([red(x),red(y),red(d),dato[1],+corte,k,dato[2]]);
     }
   }
   return lineas;

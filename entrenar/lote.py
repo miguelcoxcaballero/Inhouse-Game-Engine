@@ -147,13 +147,13 @@ def catalogo(ronda, limite=0):
         grupos = grupos[:limite]
     if not grupos:
         raise ValueError("Faltan capturas de entrenamiento")
-    firma = hashlib.sha256()
+    firma = hashlib.sha256(b"proyeccion-v3")
     for f in grupos:
         foto = f.with_suffix(".jpg")
         firma.update(
             f"{f.parent.name}/{f.name}:{f.stat().st_mtime_ns}:{foto.stat().st_mtime_ns}".encode()
         )
-    cache = DATOS / "cache" / ("v2-" + firma.hexdigest()[:16] + ".npy")
+    cache = DATOS / "cache" / ("v3-" + firma.hexdigest()[:16] + ".npy")
     if cache.exists():
         y = np.load(cache, allow_pickle=False)
     else:

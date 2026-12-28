@@ -14,6 +14,10 @@ def proyectar(m):
         a = np.array(vertices)
         v, w = a[:-1], a[1:]
         seg = (w[:, 5] - v[:, 5] == 1) & (v[:, 1] > w[:, 1])
+        if a.shape[1] >= 7:
+            # El índice lógico propio puede cambiar del borde al separador.
+            # Solo se interpola entre vértices de la misma marca física.
+            seg &= v[:, 6] == w[:, 6]
         for i, y in enumerate(FILAS):
             js = np.flatnonzero(seg & (v[:, 1] >= y) & (w[:, 1] < y))
             if not len(js):

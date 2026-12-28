@@ -43,6 +43,17 @@ class Proyeccion(unittest.TestCase):
         np.testing.assert_array_equal(y[(FILAS < 190) | (FILAS > 310)], 0)
         np.testing.assert_array_equal(a_filas([[320, 220, 0]]), 0)
 
+    def test_incorporacion_no_crea_una_diagonal_entre_dos_marcas(self):
+        linea = [[80, 320, 5, 0, 0, 0, 0], [120, 280, 8, 0, 0, 1, 0],
+                 [260, 240, 13, 1, 0, 2, 1], [290, 200, 30, 1, 0, 3, 1]]
+        y, puntos = proyectar(dict(lineas=[[], linea, [], []]))
+        for fila in [245, 260, 275]:
+            self.assertEqual(y[1, FILAS == fila, 1].item(), 0)
+        for fila in [205, 230, 290, 310]:
+            self.assertEqual(y[1, FILAS == fila, 1].item(), 1)
+        self.assertTrue(np.isnan(puntos[1, DISTANCIAS.index(10)]).all())
+        self.assertTrue(np.isfinite(puntos[1, DISTANCIAS.index(15)]).all())
+
     def test_punto_de_fuga(self):
         np.testing.assert_allclose(
             ajustar_camara((-1.25, 545), (1.25, 95)), (180, 1.4, 320)
