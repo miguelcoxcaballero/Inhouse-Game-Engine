@@ -758,7 +758,8 @@ toldos: [0, 6].includes(e.tipo) ? .37 : e.tipo === TIPO.terrazas ? .19 : e.tipo 
     else if (comercio && pb > 2.45) local(f, e, vidrio, i, paso, r, comercios[(rotacion + i * (zona === 'costa' ? 5 : 3)) % comercios.length], media, reales[i], letrero);
     else if (zona === 'urbanizacion' && i === 0 && paso > 2.64) {
       f.paño(centro - paso * .415, 0, .064, paso * .83, pb * .78, moldura, C.persiana, 1, .89);
-    } else {
+    } else if (e.moderno && !patio) bajoSinTienda(f, e, vidrio, i, paso, marco, r, media, cerca);
+    else {
       const a = paso * .45, u = centro - a / 2;
       ventana(f, vidrio, u, pb * .26, a, pb * .49, .08, marco, r, media, 2, 2);
       if (castellano && cerca) {
@@ -770,6 +771,12 @@ toldos: [0, 6].includes(e.tipo) ? .37 : e.tipo === TIPO.terrazas ? .19 : e.tipo 
   }
 }
 
+// Bajo sin comercio: garaje, trastero con ventanuco alto o vivienda con reja
+function bajoSinTienda(f, e, vidrio, i, paso, marco, r, media, cerca) {
+  const { pb } = e, q = azarN(i + 7, e.semilla, 13), c = paso * (i + .5); if (q < .2) { const w = Math.min(2.9, paso * .84), h = Math.min(2.6, pb * .7), u = c - w / 2; f.paño(u - .07, 0, .05, w + .14, h + .07, 0x55524c); f.paño(u, .02, .07, w, h, elegir([0x7d7f80, 0x5a4a3e, 0xa7a69f, 0x3f5146], r), C.persiana, 1, h); if (media) f.caja(u - .1, h + .06, .03, w + .2, .1, .09, e.moldura); return; }
+  const alta = q < .5, w = Math.min(alta ? 1.5 : 1.3, paso * .44), h = alta ? .62 : Math.min(1.45, pb * .38), y = alta ? pb * .56 : pb * .3, u = c - w / 2; ventana(f, vidrio, u, y, w, h, .045, marco, r, media, 2, 1); if (!media) return;
+  const n = cerca ? Math.round(w / .12) : Math.round(w / .24); for (let k = 0; k <= n; k++) f.paño(u + (w - .016) * k / n, y - .03, .13, .016, h + .06, HIERRO); for (const d of [.12, h - .14]) f.paño(u - .03, y + d, .128, w + .06, .02, HIERRO);
+}
 function aleroDeTeja(e, f, cerca) {
   const { dx, dz, ancho, x, z, lote } = f;
   if (Math.abs(dx * e.caballete.dz - dz * e.caballete.dx) > .1) return;
