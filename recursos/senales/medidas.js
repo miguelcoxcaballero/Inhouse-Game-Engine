@@ -81,7 +81,9 @@ function formato(c,n,i,k,datos) {
     // Sin tamaño único en el RGC. La instalación puede suministrar las dos cotas
     // del proyecto o usar los ejemplos de leyenda de senales.html.
     const flecha=n>=300&&n<=347||n===380;
-    const par=n<=203?[2,1.5]:flecha?[2.1,.45]:n>=700?[2.4,.48]:n>=400&&n<500?[.8,.29]:
+    const par=n<=203?[2,1.5]:flecha?[2.1,n===380?.7:.45]:
+      [245,261,376,378,379].includes(n)?[2,1.95]:[220,230,348,350].includes(n)&&c.endsWith('a')?[2,1.6]:
+      [267,352,530,531,532,533,560].includes(n)?[2,1.35]:n>=700?[2.4,.48]:n>=400&&n<500?[.8,.29]:
       n===500?[2,.9]:n===510||n===520||n===540||n===550?[2,.55]:[2,1.05];
     return [datos.ancho??par[0]*k/.9,datos.alto??par[1]*k/.9,flecha?'flecha':'rectangulo',true];
   }
