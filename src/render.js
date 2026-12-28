@@ -6,10 +6,10 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { SOL, H, HORA } from './mundo/cielo.js';
 // expo: exposición automática; rayos: haces de contraluz; movim: desenfoque de movimiento. Solo afectan a la vista: las cámaras del piloto tienen su propio revelado (sensores.js)
 export const CALIDAD = {
-  baja: { sombras: 1024, cascadas: [16, 80], ao: 0, brillo: 0, expo: 0, rayos: 0, movim: 0, msaa: 0, dpr: 1, lod: .55, hierba: 1, fondo: 1, aniso: 2, tex: 1024 },
-  media: { sombras: 2048, cascadas: [16, 70, 300], ao: 0, brillo: 1, expo: 1, rayos: 0, movim: 0, msaa: 4, dpr: 1, lod: .8, hierba: 3, fondo: 1, aniso: 4, tex: 1024 },
-  alta: { sombras: 2048, cascadas: [14, 60, 300], ao: 1, brillo: 1, expo: 1, rayos: 1, movim: 1, msaa: 4, dpr: 1.25, lod: 1, hierba: 4, fondo: 1, aniso: 8, tex: 2048 },
-  ultra: { sombras: 4096, cascadas: [14, 60, 340], ao: 1, brillo: 1, expo: 1, rayos: 1, movim: 1, msaa: 4, dpr: 1.5, lod: 1.4, hierba: 5, fondo: 1, aniso: 16, tex: 2048 },
+  baja: { sombras: 1024, cascadas: [16, 80], ao: 0, brillo: 0, expo: 0, rayos: 0, movim: 0, msaa: 0, dpr: 1, lod: .55, hierba: 1, fondo: 1, aniso: 2, tex: 1024, gente: 0 },
+  media: { sombras: 2048, cascadas: [16, 70, 300], ao: 0, brillo: 1, expo: 1, rayos: 0, movim: 0, msaa: 4, dpr: 1, lod: .8, hierba: 3, fondo: 1, aniso: 4, tex: 1024, gente: 20 },
+  alta: { sombras: 2048, cascadas: [14, 60, 300], ao: 1, brillo: 1, expo: 1, rayos: 1, movim: 1, msaa: 4, dpr: 1.25, lod: 1, hierba: 4, fondo: 1, aniso: 8, tex: 2048, gente: 40 },
+  ultra: { sombras: 4096, cascadas: [14, 60, 340], ao: 1, brillo: 1, expo: 1, rayos: 1, movim: 1, msaa: 4, dpr: 1.5, lod: 1.4, hierba: 5, fondo: 1, aniso: 16, tex: 2048, gente: 40 },
 };
 export async function crearRender(q) {
   const r = new THREE.WebGPURenderer({ antialias: false, forceWebGL: q.has('gl'), powerPreference: 'high-performance', outputBufferType: THREE.HalfFloatType }); r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = .62; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; await r.init(); return r;
