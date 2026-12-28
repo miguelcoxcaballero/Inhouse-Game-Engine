@@ -1,0 +1,68 @@
+// Detección y seguimiento del carril con los píxeles de la cámara delantera.
+// Las dos líneas se ajustan juntas: paralelas, a distancia w, sobre un firme con cabeceo y curvatura vertical.
+// Estado: [y0, psi, c, c1, w, cab, g] — centro del carril en la cámara (m, + derecha), rumbo, curvatura, su variación, ancho, cabeceo, curvatura vertical.
+import { clamp, inversa } from './mat.js';
+const N = 7, SIG0 = [.35, .05, .006, .0002, .25, .02, .0012], KS = [-1.5, -.5, .5, 1.5];
+export class Carril {
+  constructor(cam) { // cam: { w, h, f, alt } — calibración propia
+    this.cam = cam; this.x = null; this.P = null; this.odo = 0; this.conf = 0; this.perdido = 9; this.R = new Float32Array(cam.w * cam.h); this.filas = []; const y0 = cam.h / 2; for (let v = y0 + 5; v < cam.h - 2; v += v < y0 + 45 ? 1 : v < y0 + 90 ? 2 : 3) this.filas.push(v);
+    this.oc = KS.map(() => ({ h: new Float32Array(400), n: new Float32Array(400) })); this.tipo = KS.map(() => ({ clase: 'nada', per: 0, p: 0 })); this.ultCelda = 0;
+  }
+  X(v, cab, g) { const { h, f, alt } = this.cam, q = (v - h / 2) / f + cab, d = q * q + 2 * g * alt; if (q <= .004 || d <= 0) return -1; const X = 2 * alt / (q + Math.sqrt(d)); return X > 0 && X < 160 ? X : -1; } // fila -> distancia
+  Y(x, k, X) { return x[0] + k * x[4] + X * (x[1] + X * (x[2] / 2 + X * x[3] / 6)); }
+  fila(X, x) { return this.cam.h / 2 + this.cam.f * ((this.cam.alt - x[6] * X * X / 2) / X - x[5]); }
+  // crestas claras del ancho de una marca, por filas
+  crestas(px, cajas) {
+    const { w, h, f, alt } = this.cam, S = this.S ||= new Float32Array(w + 1), r = this.r ||= new Float32Array(w), cab = this.x ? this.x[5] : 0, g = this.x ? this.x[6] : 0; this.pk = [];
+    for (const v of this.filas) {
+      const X = this.X(v, cab, g), L = { v, X, u: [], r: [], a: [] }; this.pk.push(L); if (X < 0 || X > 90) continue; let o = v * w * 4; for (let u = 0; u < w; u++, o += 4) { const R = px[o], G = px[o + 1], B = px[o + 2], M = Math.max(R, G, B), m = Math.min(R, G, B); S[u + 1] = S[u] + (R + G + B) / 3 - .8 * Math.max(0, M - m - 22); }
+      const a = Math.max(1, .15 * f / X), me = a / 2, m0 = Math.max(1, Math.round(me)), b0 = Math.round(me + Math.max(1, a * .35)), b1 = Math.round(me + Math.max(3, a * 1.5)), ap = 2 * m0 - 1, bl = b1 - b0;
+      r.fill(0); const cj = cajas ? cajas.filter(c => v >= c[1] && v <= c[3]) : []; for (let u = b1 + 1; u < w - b1 - 1; u++) { const c = (S[u + m0] - S[u - m0 + 1]) / ap, i = (S[u - b0 + 1] - S[u - b1 + 1]) / bl, d = (S[u + b1] - S[u + b0]) / bl; r[u] = c - Math.max(i, d); }
+      const med = S[w] / w; const um = Math.max(7, med * .075); for (let u = 2; u < w - 2; u++) if (r[u] > um && r[u] >= r[u - 1] && r[u] > r[u + 1]) { if (cj.some(c => u > c[0] - 3 && u < c[2] + 3)) continue; const d = r[u - 1] - 2 * r[u] + r[u + 1], s = d < -1e-6 ? clamp(.5 * (r[u - 1] - r[u + 1]) / d, -.5, .5) : 0; L.u.push(u + s); L.r.push(r[u]); }
+    }
+  }
+  adquirir() { // barrido de rumbo y curvatura: el histograma lateral más afilado con dos líneas a distancia de carril
+    const { w, f } = this.cam, pts = []; for (const L of this.pk) if (L.X > 4 && L.X < 32) L.u.forEach((u, i) => { const Y = (u - w / 2) / f * L.X; if (Math.abs(Y) < 7) pts.push([L.X, Y, Math.min(L.r[i] / 25, 1.6) * Math.min(1.5, Math.sqrt(L.X / 8))]); }); if (pts.length < 25) return null;
+    let mejor = null, H = new Float32Array(300); for (let c = -.02; c <= .0201; c += .0025) for (let p = -.14; p <= .1401; p += .014) {
+      H.fill(0); for (const [X, Y, q] of pts) { const y = (Y - p * X - c * X * X / 2 + 7.5) * 20, i = y | 0; if (i > 0 && i < 299) { H[i] += q * (1 - y + i); H[i + 1] += q * (y - i); } }
+      for (let i = 60; i < 150; i++) { if (H[i] < 4) continue; const li = H[i - 1] + H[i] + H[i + 1]; for (let d = 62; d <= 76; d++) { const j = i + d; if (j > 298) break; const y0 = ((i + j) / 2) / 20 - 7.5; if (Math.abs(y0) > 1.75) continue; const lj = H[j - 1] + H[j] + H[j + 1], s = Math.min(li, lj) * 1.4 + Math.max(li, lj) - Math.abs(y0) * 3 - Math.abs(p) * 25 - Math.abs(c) * 120; if (lj > 5 && li > 5 && (!mejor || s > mejor.s)) mejor = { s, x: [y0, p, c, 0, d / 20, 0, 0] }; } }
+    } return mejor && mejor.s > 24 ? mejor.x : null;
+  }
+  ajustar(x0, P0, vent, its) { // Gauss-Newton robusto con la predicción como observación previa
+    const { w, f } = this.cam, Pi = inversa(P0, N); if (!Pi) return null; let x = x0.slice(), info; const J = new Float64Array(N), dx = [.01, .001, .0002, .00001, .01, .0005, .00003];
+    const pred = (x, k, v) => { const X = this.X(v, x[5], x[6]); return X < 0 ? NaN : w / 2 + f * this.Y(x, k, X) / X; };
+    for (let it = 0; it < its; it++) {
+      const H = Float64Array.from(Pi), b = new Float64Array(N), vt = vent * Math.max(.35, 1 - it * .22); info = { n: [0, 0], e: [0, 0], cerca: [0, 0], lejos: 0 }; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) b[i] += Pi[i * N + j] * (x0[j] - x[j]);
+      for (const L of this.pk) { const X = this.X(L.v, x[5], x[6]); if (X < 0 || X > 75) continue; for (let l = 0; l < 2; l++) {
+        const k = l - .5, u = pred(x, k, L.v); if (!(u > 3 && u < w - 3)) continue; if (X < 30) info.e[l]++; const win = Math.max(2.5, vt * f / X); let bi = -1, bs = 0; for (let i = 0; i < L.u.length; i++) { const d = Math.abs(L.u[i] - u); if (d < win) { const s = L.r[i] * (1 - .7 * d / win); if (s > bs) { bs = s; bi = i; } } } if (bi < 0) continue;
+        const e = L.u[bi] - u, sg = .9 + .035 * f / X, q = Math.min(1, L.r[bi] / 22) / (sg * sg) / (1 + (e / (2.2 * sg)) ** 2) * .45; if (X < 30) { info.n[l]++; } if (Math.abs(e) < 2.5 * sg) info.lejos = Math.max(info.lejos, X);
+        for (let i = 0; i < N; i++) { const t = x[i]; x[i] = t + dx[i]; const up = pred(x, k, L.v); x[i] = t; J[i] = isNaN(up) ? 0 : (up - u) / dx[i]; } for (let i = 0; i < N; i++) { b[i] += q * J[i] * e; for (let j = 0; j < N; j++) H[i * N + j] += q * J[i] * J[j]; }
+      } }
+      const P = inversa(H, N); if (!P) return null; let m = 0; for (let i = 0; i < N; i++) { let s = 0; for (let j = 0; j < N; j++) s += P[i * N + j] * b[j]; x[i] += s; m = Math.max(m, Math.abs(s) / SIG0[i]); } x[2] = clamp(x[2], -.03, .03); x[4] = clamp(x[4], 2.9, 4.0); x[5] = clamp(x[5], -.08, .08); x[6] = clamp(x[6], -.004, .004); info.P = P; if (m < .002) break;
+    } info.x = x; return info;
+  }
+  predecir(dt, v, r, lc) { // movimiento propio: velocidad estimada y guiñada esperada por las propias órdenes
+    if (!this.x) return; const x = this.x, P = this.P, ds = v * dt, F = new Float64Array(N * N); for (let i = 0; i < N; i++) F[i * N + i] = 1; F[1] = ds; F[2] = ds * ds / 2; F[N + 2] = ds; F[2 * N + 3] = ds;
+    x[0] += x[1] * ds + x[2] * ds * ds / 2 - r * dt * lc; x[1] += x[2] * ds - r * dt; x[2] += x[3] * ds; x[3] *= Math.exp(-ds / 60); x[5] *= Math.exp(-dt / 1.5); x[6] *= Math.exp(-ds / 90);
+    const A = new Float64Array(N * N), B = new Float64Array(N * N); for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) for (let k = 0; k < N; k++) A[i * N + j] += F[i * N + k] * P[k * N + j]; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) for (let k = 0; k < N; k++) B[i * N + j] += A[i * N + k] * F[j * N + k];
+    const Q = [.05 * dt + .02 * ds, .035 * dt + .0008 * ds, .00012 * ds, .0000060 * ds, .004 * ds, .035 * dt, .00004 * ds]; for (let i = 0; i < N; i++) B[i * N + i] = Math.min(B[i * N + i] + Q[i] * Q[i] / Math.max(dt, .02) * .1, SIG0[i] ** 2 * 4); this.P = B; this.odo += ds;
+  }
+  // px: RGBA; dt desde la imagen anterior; v, r: velocidad y guiñada estimadas por el piloto
+  paso(px, dt, v, r, lc = 1.71, cajas = null) {
+    this.predecir(dt, v, r, lc); this.crestas(px, cajas); let s = null;
+    if (this.x) { s = this.ajustar(this.x, this.P, .55, 5); if (s && !this.valido(s)) s = null; if (!s) this.perdido += dt; }
+    if (!this.x || this.perdido > .7) { const a = this.adquirir(); if (a) { const P = new Float64Array(N * N); for (let i = 0; i < N; i++) P[i * N + i] = SIG0[i] ** 2; const q = this.ajustar(a, P, .5, 8); if (q && this.valido(q)) { s = q; for (const o of this.oc) { o.h.fill(0); o.n.fill(0); } } } }
+    if (s) { this.x = s.x; this.P = s.P; this.perdido = 0; this.inf = s; const c = Math.min(1, (s.n[0] + s.n[1]) / 28); this.conf += (c - this.conf) * Math.min(1, dt * 5); this.ocupar(); } else this.conf *= Math.exp(-dt / .5); if (this.perdido > 1.6) { this.x = null; this.conf = 0; } return this.salida();
+  }
+  valido(s) { const x = s.x; return s.n[0] + s.n[1] >= 14 && Math.max(s.n[0] / Math.max(8, s.e[0]), s.n[1] / Math.max(8, s.e[1])) > .33 && Math.abs(x[0]) < 3.2 && x[4] > 2.95 && x[4] < 3.95; }
+  ocupar() { // ¿hay marca en cada medio metro recorrido? Distingue continua de discontinua y mide su periodo
+    const { w, f } = this.cam, x = this.x, n = 400, base = Math.floor((this.odo + 34) / .5); for (let c = this.ultCelda + 1; c <= base; c++) for (const o of this.oc) o.h[(c % n + n) % n] = o.n[(c % n + n) % n] = 0; this.ultCelda = Math.max(this.ultCelda, base);
+    for (const L of this.pk) { const X = this.X(L.v, x[5], x[6]); if (X < 4.5 || X > 30) continue; const c = Math.floor((this.odo + X) / .5) % n; KS.forEach((k, q) => { const u = w / 2 + f * this.Y(x, k, X) / X; if (u < 6 || u > w - 6) return; const win = Math.max(2.5, (Math.abs(k) > 1 ? .32 : .22) * f / X); const s = L.u.some(a => Math.abs(a - u) < win) ? 1 : 0, p = 6 / X; this.oc[q].h[c] += s * p; this.oc[q].n[c] += p; }); }
+    const fin = Math.floor((this.odo + 24) / .5); KS.forEach((k, q) => { const o = this.oc[q], a = []; for (let i = 0; i < 130; i++) { const c = ((fin - i) % n + n) % n; a.push(o.n[c] > .12 ? o.h[c] / o.n[c] * 2 - 1 : 0); } const N_ = a.reduce((s, v) => s + (v !== 0), 0), T = this.tipo[q]; if (N_ < 24) return; const media = a.reduce((s, v) => s + v, 0) / N_; let m = { p: media, clase: 'continua', per: 0 }; if (-media > m.p) m = { p: -media, clase: 'nada', per: 0 };
+      for (const [per, on] of [[17, 5], [12.5, 3.5], [7.5, 2]]) for (let d = 0; d < per; d += .5) { let s = 0; for (let i = 0; i < 130; i++) if (a[i]) s += (((i * .5 + d) % per) < on ? 1 : -1) * a[i]; s /= N_; if (s > m.p + (m.clase === 'nada' ? .04 : 0)) m = { p: s, clase: 'discontinua', per }; }
+      // las continuas cercanas mandan: si los últimos 12 m están llenos, ya no se puede cruzar
+      let ll = 0, nn = 0; for (let i = 0; i < 26; i++) if (a[i]) { nn++; ll += a[i] > 0; } if (nn > 14 && ll / nn > .82) m = { p: ll / nn, clase: 'continua', per: 0 }; if (m.p > .3) Object.assign(T, m); });
+  }
+  salida() { if (!this.x) return { ok: false, conf: 0, perdido: this.perdido }; const [y0, psi, c, c1, w, cab, g] = this.x; return { ok: this.perdido < 1 && this.conf > .25, conf: this.conf, perdido: this.perdido, y0, psi, c, c1, w, cab, g, alcance: this.inf?.lejos || 0, izq: { ...this.tipo[1] }, der: { ...this.tipo[2] }, izq2: { ...this.tipo[0] }, der2: { ...this.tipo[3] } }; }
+  cambiar(d) { if (!this.x) return; this.x[0] += d * this.x[4]; if (d > 0) { this.oc.push(this.oc.shift()); this.oc[3].h.fill(0); this.oc[3].n.fill(0); } else { this.oc.unshift(this.oc.pop()); this.oc[0].h.fill(0); this.oc[0].n.fill(0); } this.tipo = KS.map((k, i) => { const j = i + d; return j >= 0 && j < 4 ? this.tipo[j] : { clase: 'nada', per: 0, p: 0 }; }); } // el carril de al lado pasa a ser el propio
+}

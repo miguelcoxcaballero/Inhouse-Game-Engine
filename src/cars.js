@@ -106,8 +106,8 @@ function atlas(p, sh, size, ego) {
   return { t, te, map };
 }
 function bodyGeo(p, sh, map, hi) {
-  const zs = [], nz = hi ? 120 : 52; const { end, h } = sh; for (let i = 0; i <= nz; i++) { const t = i / nz; zs.push(lerp(end, h, .5 - .5 * Math.cos(Math.PI * t) * lerp(1, .82, 0))); }
-  const J = hi ? 44 : 22, pos = [], idx = []; const sect = z => {
+  const zs = [], nz = hi === 1 || hi === true ? 120 : hi === 'bajo' ? 24 : 52; const { end, h } = sh; for (let i = 0; i <= nz; i++) { const t = i / nz; zs.push(lerp(end, h, .5 - .5 * Math.cos(Math.PI * t) * lerp(1, .82, 0))); }
+  const J = hi === true ? 44 : hi === 'bajo' ? 11 : 22, pos = [], idx = []; const sect = z => {
     const w = sh.wid(z), b = sh.belt(z), e = sh.edge(z), T = sh.top(z), wr = sh.roofW(z), yb = sh.yb + (z > h - .4 ? .05 * (z - h + .4) / .4 : 0) + (z < end + .5 ? .10 * (end + .5 - z) / .5 : 0), g = sstep(.05, .35, e - b);
     const P = [[w - .10, yb], [w - .025, yb + .07], [w - .004, lerp(yb, b, .32)], [w, lerp(yb, b, .60)], [w - .014, b - .055], [lerp(w - .07, w - .058, g), b - .006], [lerp(w - .085, w - .072, g), b + .012 * g + .002], [lerp(wr + .06, wr + .035, g), e - .05 * g], [wr, lerp(e, e + .012, g)], [wr * .82, lerp(e, T, .55)], [wr * .45, T - .004], [0, T]];
     const out = []; let L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + 1); const m = P.length - 1;
@@ -132,18 +132,18 @@ const box = (w, h, d, s = 1) => new THREE.BoxGeometry(w, h, d, s, s, s);
 function egg(w, h, d) { const g = new THREE.SphereGeometry(.5, 20, 14); const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const f = v => Math.sign(v) * Math.pow(Math.abs(v) * 2, .55) / 2; P.setXYZ(i, f(P.getX(i)) * w, f(P.getY(i)) * h, f(P.getZ(i)) * d); } g.computeVertexNormals(); return g; }
 function wheelGeo(r, w, hi, steel) {
   const parts = [], col = (g, c, m) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, a = new Float32Array(n * 3); const k = new THREE.Color(c); for (let i = 0; i < n; i++) a.set([k.r, k.g, k.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); parts.push(g); };
-  const seg = hi ? 48 : 20, rr = r * .665, tw = w / 2; const lathe = pts => { const g = new THREE.LatheGeometry(pts.map(a => new THREE.Vector2(a[0], a[1])), seg); g.rotateZ(-Math.PI / 2); return g; };
+  const seg = hi === 'bajo' ? 9 : hi ? 48 : 20, rr = r * .665, tw = w / 2; const lathe = pts => { const g = new THREE.LatheGeometry(pts.map(a => new THREE.Vector2(a[0], a[1])), seg); g.rotateZ(-Math.PI / 2); return g; };
   col(lathe([[rr, -tw], [r - .03, -tw - .004], [r - .008, -tw + .02], [r, -tw + .045], [r, tw - .045], [r - .008, tw - .02], [r - .03, tw + .004], [rr, tw]]), '#121212');
   col(lathe([[rr * .93, tw - .05], [rr * .97, tw - .006], [rr + .004, tw + .002], [rr, tw - .02]]), steel ? '#777' : '#b9bdc2');
   col(lathe([[rr * .93, tw - .05], [rr * .9, 0], [0, -.02]]), '#1b1c1e');
   { const d = new THREE.CylinderGeometry(rr * .70, rr * .70, .02, seg); d.rotateZ(Math.PI / 2); d.translate(tw - .085, 0, 0); col(d, '#6e6e70'); }
-  const ns = hi ? 10 : 5; for (let k = 0; k < ns; k++) { const pair = hi ? (k % 2 ? .20 : -.20) : 0, a = Math.floor(hi ? k / 2 : k) * Math.PI * 2 / 5; const s = box(.028, rr * .80, hi ? .036 : .10); s.translate(0, rr * .54, 0); s.rotateX(a + pair); s.translate(tw - .03, 0, 0); col(s, steel ? '#8a8d90' : k % 2 || !hi ? '#c6cace' : '#b4b8bd'); }
+  hi = hi === true; const ns = hi ? 10 : 5; for (let k = 0; k < ns; k++) { const pair = hi ? (k % 2 ? .20 : -.20) : 0, a = Math.floor(hi ? k / 2 : k) * Math.PI * 2 / 5; const s = box(.028, rr * .80, hi ? .036 : .10); s.translate(0, rr * .54, 0); s.rotateX(a + pair); s.translate(tw - .03, 0, 0); col(s, steel ? '#8a8d90' : k % 2 || !hi ? '#c6cace' : '#b4b8bd'); }
   { const c = new THREE.CylinderGeometry(rr * .2, rr * .24, .05, 18); c.rotateZ(-Math.PI / 2); c.translate(tw - .03, 0, 0); col(c, '#9a9ea3'); }
   const g = mergeGeometries(parts); return g;
 }
 export class Fleet { // un tipo de coche, con instancias
-  constructor(kind, max, { ego = false, size = 1024 } = {}) {
-    const p = this.p = SPECS[kind]; this.kind = kind; this.max = max; const sh = shape(p), at = atlas(p, sh, size, ego); const hi = ego, h = p.L / 2, hw = p.W / 2;
+  constructor(kind, max, { ego = false, size = 1024, bajo = null } = {}) {
+    const p = this.p = SPECS[kind]; this.kind = kind; this.max = max; const sh = shape(p), at = bajo ? bajo.at : atlas(p, sh, size, ego); this.at = at; const hi = bajo ? 'bajo' : ego, h = p.L / 2, hw = p.W / 2;
     const zf = h - p.fo, zr = zf - p.wb; this.zf = zf; this.zr = zr; const G = [bodyGeo(p, sh, at.map, hi)];
     G.push(part(box(p.W - .42, (p.truck ? 1.1 : sh.belt(0) - .12) - sh.yb, (h - sh.end) - .7), 0, (sh.yb + (p.truck ? 1.1 : sh.belt(0) - .12)) / 2 + .02, (h + sh.end) / 2, DARK));
     if (p.cls === 1 || p.cargo) for (const s of [-1, 1]) { const mz = p.cowl - (p.cargo ? .28 : .36), my = sh.belt(mz) + .085, mx = s * (sh.wid(mz) + .075); G.push(part(egg(.20, .135, .115), mx, my, mz, PAINT)); G.push(part(egg(.17, .11, .02), mx, my, mz - .058, DARK)); G.push(part(box(.10, .03, .06), mx - s * .10, my - .05, mz + .01, DARK)); }

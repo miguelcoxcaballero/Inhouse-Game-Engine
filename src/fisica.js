@@ -4,6 +4,7 @@ import { clamp, lerp, sstep, wrapPi } from './util.js';
 export const MEGANE = { masa: 1095 + 75, wb: 2.58, a: 1.02, vias: 1.441, hcg: .54, Iz: 1750, r: .3015, L: 4.40, W: 1.699, ejeDel: 1.37, grip: .87, gripTras: 1.06, B: 10.5, C: 1.42, par: 148, pot: 79000, marchas: [3.36, 1.86, 1.32, 1.03, .82], final: 3.95, freno: 11200, reparto: .66, cda: .31 * 2.0 * .5 * 1.2, girMax: .60, dir: 16.5 };
 const G = 9.81;
 export class Coche {
+  static V3 = class { constructor(x, y, z) { this.x = x; this.y = y; this.z = z; } };
   constructor(road, s, carril = 2) { this.road = road; this.p = MEGANE; this.colocar(s, carril); }
   colocar(s, carril = 2, dir = 1) { const q = this.road.at(s, this.road.laneU(s, carril, dir)); Object.assign(this, { x: q.x, z: q.z, y: q.y, yaw: Math.atan2(q.tz * dir, q.tx * dir), vx: 0, vy: 0, w: 0, dir: 0, gas: 0, freno: 0, mano: 0, marcha: 1, rpm: 800, rueda: 0, ax: 0, ay: 0, atras: false, hint: q ? this.road.idx(s) : 0, cab: 0, vcab: 0, bal: 0, vbal: 0, alt: 0, valt: 0, golpe: 0, choque: 0, fuera: false, derrape: 0, tCambio: 0, hSuelo: 0 }); const f = this.road.surface(this.x, this.z, this.hint); this.y = f.y; this.info = f; this.pit = 0; this.rol = 0; }
   // ordenes: gas 0..1, freno 0..1, dir en radianes de rueda (positivo = derecha), mano 0..1

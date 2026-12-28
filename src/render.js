@@ -4,10 +4,10 @@ import { pass, mrt, output, normalView, vec2, vec3, vec4, float, uv, mix, smooth
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 export const CALIDAD = {
-  baja: { sombras: 1024, cascadas: [16, 80], ao: 0, brillo: 0, msaa: 0, dpr: 1, lod: .55, hierba: 1, fondo: 1 },
-  media: { sombras: 2048, cascadas: [16, 70, 300], ao: 0, brillo: 1, msaa: 4, dpr: 1, lod: .8, hierba: 3, fondo: 1 },
-  alta: { sombras: 2048, cascadas: [14, 60, 300], ao: 1, brillo: 1, msaa: 4, dpr: 1.25, lod: 1, hierba: 4, fondo: 1 },
-  ultra: { sombras: 4096, cascadas: [14, 60, 340], ao: 1, brillo: 1, msaa: 4, dpr: 1.5, lod: 1.4, hierba: 5, fondo: 1 },
+  baja: { sombras: 1024, cascadas: [16, 80], ao: 0, brillo: 0, msaa: 0, dpr: 1, lod: .55, hierba: 1, fondo: 1, aniso: 2 },
+  media: { sombras: 2048, cascadas: [16, 70, 300], ao: 0, brillo: 1, msaa: 4, dpr: 1, lod: .8, hierba: 3, fondo: 1, aniso: 4 },
+  alta: { sombras: 2048, cascadas: [14, 60, 300], ao: 1, brillo: 1, msaa: 4, dpr: 1.25, lod: 1, hierba: 4, fondo: 1, aniso: 8 },
+  ultra: { sombras: 4096, cascadas: [14, 60, 340], ao: 1, brillo: 1, msaa: 4, dpr: 1.5, lod: 1.4, hierba: 5, fondo: 1, aniso: 16 },
 };
 export async function crearRender(q) {
   const r = new THREE.WebGPURenderer({ antialias: false, forceWebGL: q.has('gl'), powerPreference: 'high-performance', outputBufferType: THREE.HalfFloatType }); r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = .62; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; await r.init(); return r;

@@ -6,6 +6,7 @@ import { sstep, clamp as cl, lerp } from '../util.js';
 import { DS } from '../road.js';
 
 const EX = vec3(1, 0, 0), EZ = vec3(0, 0, 1);
+function matSimple() { const m = matNodo(), p = positionWorld.xz, q = capa('monte', p.div(4.3)); m.colorNode = q.c.mul(1.2); m.roughnessNode = float(.95); return m; } // solo para pruebas largas sin GPU (?simple)
 function matTerreno() {
   const m = matNodo(), p = positionWorld.xz, N = normalWorldGeometry, y = positionWorld.y;
   const r1 = ruido(p.div(420)), r2 = ruido(p.div(61)), r3 = ruido(p.div(9.3));
@@ -21,8 +22,8 @@ function matTerreno() {
 }
 export const uCam = uniform(new THREE.Vector3());
 
-export function terreno(road, grupo, lejos = 6144) {
-  const mat = matTerreno(); const n = 16, H = (x, z) => { const q = road.project(x, z), P = road.P[q.i], d = Math.max(q.d, Math.abs(q.u)) - (P.out + 1); const g = road.ground(x, z, q); return g - .75 * (1 - sstep(.3, 2.4, d)); };
+export function terreno(road, grupo, simple = false, lejos = 6144) {
+  const mat = simple ? matSimple() : matTerreno(); const n = 16, H = (x, z) => { const q = road.project(x, z), P = road.P[q.i], d = Math.max(q.d, Math.abs(q.u)) - (P.out + 1); const g = road.ground(x, z, q); return g - .75 * (1 - sstep(.3, 2.4, d)); };
   // distancia a la carretera con una rejilla gruesa
   const G = 64, R = Math.ceil(lejos / G), W = 2 * R, D = new Float32Array(W * W).fill(1e9);
   for (let i = 0; i < road.n; i += 8) { const cx = Math.floor(road.x[i] / G) + R, cz = Math.floor(road.z[i] / G) + R; for (let a = -10; a <= 10; a++) for (let b = -10; b <= 10; b++) { const X = cx + a, Z = cz + b; if (X < 0 || Z < 0 || X >= W || Z >= W) continue; const d = Math.hypot((X - R + .5) * G - road.x[i], (Z - R + .5) * G - road.z[i]); const k = Z * W + X; if (d < D[k]) D[k] = d; } }

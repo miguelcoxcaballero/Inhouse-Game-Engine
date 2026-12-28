@@ -59,7 +59,7 @@ function repartir(g, td) {
 }
 const enAtlas = (k, u, v) => { const [x, y, w, h, u0, v0, e] = C[k]; return vec2(u.sub(u0).mul(e).add(x).div(A), float(1).sub(float(y + h).sub(v.sub(v0).mul(e)).div(A))); };
 function atlas(tam) {
-  const mk = f => { const c = document.createElement('canvas'); c.width = c.height = tam; const g = c.getContext('2d'); g.scale(tam / A, tam / A); if (f) { g.fillStyle = f; g.fillRect(0, 0, A, A); } return [c, g]; }; const [cc, c] = mk(), [cd, d] = mk('#000');
+  const mk = f => { const c = document.createElement('canvas'); c.width = c.height = tam; const g = c.getContext('2d', { willReadFrequently: f === '#000' }); g.scale(tam / A, tam / A); if (f) { g.fillStyle = f; g.fillRect(0, 0, A, A); } return [c, g]; }; const [cc, c] = mk(), [cd, d] = mk('#000');
   const en = (g, k, f, esp) => { const [x, y, w, h, u0, v0, e] = C[k]; for (const s of esp ? [1, -1] : [1]) { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x - u0 * e, y + h + v0 * e); g.scale(e * s, -e); f(g, s); g.restore(); } };
   const cam = (g, P, cerr = true) => { g.beginPath(); P.forEach((p, i) => p.length > 2 ? g.bezierCurveTo(...p) : i ? g.lineTo(...p) : g.moveTo(...p)); if (cerr) g.closePath(); }; const rell = (g, P, col) => { cam(g, P); g.fillStyle = col; g.fill(); }, traz = (g, P, w, col, cerr = false) => { cam(g, P, cerr); g.lineWidth = w; g.strokeStyle = col; g.lineJoin = g.lineCap = 'round'; g.stroke(); }, rr = (g, x, y, w, h, r, col) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = col; g.fill(); };
   const suave = (P, cerr = true) => { const n = P.length, o = [P[0]]; for (let i = 0; i < (cerr ? n : n - 1); i++) { const a = P[(i - 1 + n) % n], b = P[i], e = P[(i + 1) % n], f = P[(i + 2) % n], q = !cerr && i === 0 ? b : a, h = !cerr && i === n - 2 ? e : f; o.push([b[0] + (e[0] - q[0]) / 6, b[1] + (e[1] - q[1]) / 6, e[0] - (h[0] - b[0]) / 6, e[1] - (h[1] - b[1]) / 6, e[0], e[1]]); } return o; };
@@ -115,7 +115,7 @@ function atlas(tam) {
 }
 export class Megane {
   constructor({ tam = 4096, color = '#939ca2' } = {}) {
-    const g = this.grupo = new THREE.Group(), [tc, td] = atlas(tam), [geo, gc, gs] = repartir(malla(), td.image); this.u = { freno: uniform(0), luz: uniform(0), izq: uniform(0), der: uniform(0), pintura: uniform(new THREE.Color(color)) }; const U = this.u;
+    const g = this.grupo = new THREE.Group(), [tc, td] = atlas(tam), [geo, gc] = repartir(malla(), td.image), gs = repartir(malla(110, 44), td.image)[2]; this.u = { freno: uniform(0), luz: uniform(0), izq: uniform(0), der: uniform(0), pintura: uniform(new THREE.Color(color)) }; const U = this.u;
     const p = positionGeometry, n = normalGeometry, ax = abs(p.x), nx = abs(n.x), s = step(0, p.x).mul(2).sub(1);
     // qué proyección manda en cada punto
     const zl = step(1.0, nx.div(max(abs(n.z), .001))).mul(step(.30, nx)).mul(step(.4, ax)), zf = step(0, p.z).mul(step(nx, n.z)).mul(step(1.5, p.z)).mul(step(p.y, .775)), zr = step(p.z, -1.8).mul(step(nx, n.z.negate())).mul(step(p.y, .985)), zs = step(.30, n.y).mul(float(1).sub(zf)).mul(float(1).sub(zr)).mul(step(.7, p.y)).mul(float(1).sub(zl));

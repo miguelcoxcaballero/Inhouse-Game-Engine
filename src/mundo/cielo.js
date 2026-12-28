@@ -13,7 +13,7 @@ class SombrasCascada extends THREE.ShadowBaseNode { // cada cascada es un cuadra
     this.semis.forEach((h, i) => {
       const l = new THREE.Object3D(); l.target = new THREE.Object3D(); const s = this.light.shadow.clone(); s.mapSize.set(this.tam, this.tam);
       const c = s.camera; c.left = c.bottom = -h; c.right = c.top = h; c.near = 1; c.far = 900; c.updateProjectionMatrix(); s.bias = -.00006 - .00002 * i; s.normalBias = [.012, .05, .18, .5][i]; s.radius = [2.2, 1.6, 1.2, 1][i];
-      l.shadow = s; l.isDirectionalLight = true; this.luces.push(l); const n = shadow(l, s); this.nodos.push(n);
+      l.shadow = s; l.isDirectionalLight = true; if (this.capas) c.layers.enable(this.capas); this.luces.push(l); const n = shadow(l, s); this.nodos.push(n);
     });
   }
   build(b) { b.addSequentialNode(this); return super.build(b); }
@@ -46,5 +46,5 @@ export function crearCielo(render, escena, cal) {
   // perspectiva aérea: más azul de lejos, más cálida hacia el sol
   const v = positionWorld.sub(cameraPosition), dist = length(v), nd = v.div(dist), haciaSol = pow(max(dot(nd, vec3(SOL.x, SOL.y, SOL.z)), 0), 4);
   const f = float(1).sub(exp(dist.sub(40).max(0).mul(-1 / 5200))); escena.fogNode = fog(mix(vec3(.60, .75, .98).mul(.86), vec3(1, .93, .82), haciaSol.mul(.5)), f);
-  return { sol, esf, seguir(p) { esf.position.copy(p); if (casc) casc.foco.copy(p); } };
+  return { sol, esf, congelar(b) { if (casc) for (const l of casc.luces) l.shadow.autoUpdate = !b; }, capas(k) { if (casc) { casc.capas = k; for (const l of casc.luces) l.shadow.camera.layers.enable(k); } }, seguir(p) { esf.position.copy(p); if (casc) casc.foco.copy(p); } };
 }
