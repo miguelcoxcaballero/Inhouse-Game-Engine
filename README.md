@@ -29,6 +29,7 @@ Tramos: autovía hasta 0,40; convencional hasta 0,50; avenida hasta 0,60; calle 
 | V, C, ratón | Cambiar de cámara, mirar atrás, mover la vista |
 | ← → | Intermitentes. Con el piloto activo, piden cambio de carril |
 | ↓ dos veces | Activar o desactivar el piloto |
+| ↑ / ↓ con el piloto activo | Subir o bajar la velocidad fijada de 5 en 5 km/h |
 | H, E, R | Luces, claxon, recolocar el coche |
 | K, P, Tab | Calidad, comparar percepción y realidad, ocultar la pantalla lateral |
 
@@ -59,7 +60,18 @@ Copia el archivo a `modelos/coche.glb` y escribe `["coche.glb"]` en `modelos/lis
 | `node pruebas/rapida.mjs 7 .02 90 v=100 camb=20` | Decisiones del piloto con percepción sintética |
 | `node pruebas/bucle.cjs 7 .50 .54 v=50` | Bucle cerrado completo, con las imágenes de verdad |
 
-<!--RESULTADOS-->
+Medido el 28-12-2026 en un ordenador sin tarjeta gráfica, calidad baja, con cámaras, detector y tráfico reales del simulador (`pruebas/bucle.cjs`). Son recorridos cortos, de 5 a 20 s simulados.
+
+| Tramo | Semilla | Error medio | Error máximo | Salidas | Golpes |
+|---|---|---|---|---|---|
+| Autovía, desde la salida | 7 | 0,03 m | 0,11 m | 0 | 0 |
+| Autovía (WebGPU) | 5 | 0,06 m | 0,17 m | 0 | 0 |
+| Convencional | 33 | 0,04 m | 0,15 m | 0 | 0 |
+| Calle | 33 | 0,01 m | 0,02 m | 0 | 0 |
+| Montaña | 7 | 0,11 m | 0,36 m | 0 | 0 |
+| Montaña | 21 | 0,24 m | 0,89 m | 0 | 0 |
+
+Los FPS en una tarjeta gráfica real están sin medir.
 
 ## Licencias
 
