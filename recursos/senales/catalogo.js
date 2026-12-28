@@ -2,6 +2,8 @@
 // https://www.boe.es/buscar/doc.php?id=BOE-A-2025-12199
 // Los nombres de las disposiciones oficiales se citan conforme al art. 13 TRLPI.
 // Los diseños son trazados propios. Esta tabla no incorpora imágenes del BOE.
+import {balizas} from './balizas.js';
+
 const secciones = [
   ['Peligro', `
 P-1 Intersección con prioridad
@@ -512,13 +514,13 @@ export const catalogo = Object.freeze(secciones.flatMap(([grupo,texto])=>
   })
 ));
 
-const porCodigo = new Map(catalogo.map(f=>[f.codigo,f]));
+const porCodigo = new Map([...catalogo,...balizas].map(f=>[f.codigo,f]));
 // Se admite la familia sin letra para mapas antiguos que no dan el sentido.
 const alias = new Map('P-9 P-10 P-13 P-14 P-16 P-20 P-21 P-22 R-400 R-401 R-403 R-407 S-12 S-14 S-15 S-26 S-30 S-31 S-50 S-51 S-60 S-61 S-62 S-63 S-64 S-65 S-70 S-71 S-72 S-73 S-870 S-880 S-890 S-990 S-991 S-992'.split(' ').map(x=>[x,x+'a']));
 
 export function ficha(codigo) {
   const clave = String(codigo).trim().toLowerCase().replace(/^([prs])[- ‑]?/, (_,letra)=>letra.toUpperCase()+'-');
-  const f=porCodigo.get(alias.get(clave)??clave);
+  const f=porCodigo.get(alias.get(clave)??clave)??porCodigo.get(clave.toUpperCase());
   if (!f) throw new RangeError('Código fuera del catálogo vigente: '+codigo);
   return f;
 }
