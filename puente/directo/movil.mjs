@@ -186,7 +186,9 @@ async function ejecutar() {
     disco:new URL('./image/android-bl-30fe613b.ext4',import.meta.url).href, integrado:true, internet:RELE, guardar,
   },[lienzo]);
   ver('inferior');
+  const latido = setInterval(() => navigator.serviceWorker.controller?.postMessage('latido'),15000);
   await fin;
+  clearInterval(latido);
   worker.terminate();
   worker = null;
   padre('android.fin');

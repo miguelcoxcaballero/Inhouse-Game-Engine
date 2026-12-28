@@ -6,7 +6,7 @@ const disco = new URL('image/android-bl-30fe613b.ext4', raizWeb).pathname;
 const publico = self.baseAndroid;
 const raiz = '30fe613ba91c4621942dfc2faf7cf4d0b60efe16914aab913e1b4456abdd8383';
 const nombre = 'android-base-' + raiz.slice(0, 8);
-const cola = new Map(), memoria = new Map(), grupos = new Map();
+const cola = new Map(), memoria = new Map(), grupos = new Map(), bajados = new Map();
 let datos, almacen;
 const aislamiento = {
   'Cross-Origin-Opener-Policy': 'same-origin',
@@ -92,17 +92,27 @@ async function leerGrupo(g, i, avisar) {
   const cache = await (almacen ??= caches.open(nombre).catch(() => null));
   const llave = new URL('sistema/grupo/' + nn, raizWeb).href;
   const local = await cache?.match(llave).catch(() => null);
+  const abrir = async gz => vale(await new Response(gz.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   if (local) {
     try {
-      const b = await vale(await new Response(local.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+      const b = await abrir(await local.blob());
       avisar(false, b.byteLength);
       return b;
     } catch { await cache.delete(llave).catch(() => {}); }
   }
+  // Lo que no cupo se baja una sola vez por sesión: se queda comprimido en memoria (840 MB como mucho, si no cabe nada).
+  if (bajados.has(g)) {
+    try {
+      const b = await abrir(bajados.get(g));
+      avisar(false, b.byteLength);
+      return b;
+    } catch { bajados.delete(g); }
+  }
   const fin = Date.now() + 230000;
   for (let ms = 500; ; ms = Math.min(ms * 2, 15000)) {
     try {
-      const b = await vale(await publico.bajar(nn + '.gz'));
+      const gz = await publico.bajar(nn + '.gz'), b = await abrir(gz);
+      bajados.set(g, gz);
       avisar(true, b.byteLength);
       return b;
     } catch (e) {
@@ -192,6 +202,8 @@ async function aislado(r) {
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }
 
+// El teléfono en marcha llama cada poco: sin eso el navegador apaga este worker y se pierde lo que tiene en memoria.
+self.addEventListener('message', () => {});
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   if (u.origin !== self.location.origin || !['HEAD', 'GET'].includes(r.method)) return;

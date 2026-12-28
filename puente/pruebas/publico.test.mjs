@@ -222,8 +222,8 @@ test('un reloj parado se indica como pausa y un coche detenido sigue marcando ce
   assert.equal(elementos.vel.textContent,'36');
 });
 
-async function baseFalsa(sinGrupos) {
-  const {gzipSync}=await import('node:zlib'), paso=1024, trozos=Array.from({length:40},(_,n)=>new Uint8Array(paso).fill(n+1)), nucleo=new Uint8Array(500).fill(7);
+async function baseFalsa(cuantos=40) {
+  const {gzipSync}=await import('node:zlib'), paso=1024, trozos=Array.from({length:cuantos},(_,n)=>new Uint8Array(paso).fill(n+1)), nucleo=new Uint8Array(500).fill(7);
   const bloques=trozos.flatMap((b,n)=>n%5===2?[null,sha(b)]:[sha(b)]);
   const i={sha:'c'.repeat(64),paso,largo:bloques.length*paso,bloques,nucleo:[500,sha(nucleo)]}, archivos={'nucleo.gz':gzipSync(nucleo)};
   grupos(i).forEach((l,n)=>archivos[String(n).padStart(3,'0')+'.gz']=gzipSync(Buffer.concat(l.map(h=>trozos.find(b=>sha(b)===h)))));
@@ -273,17 +273,26 @@ test('el worker sirve el disco igual desde la caché, a medias o solo con la red
   const real=Buffer.concat(i.bloques.map(h=>h?trozos.find(b=>sha(b)===h):new Uint8Array(i.paso)));
   const codigo=leer('aislar.js').replace(/i\.sha !== raiz[\s\S]*?test\(h\)\)/,'false');
   assert.notEqual(codigo,leer('aislar.js'));
-  let malos=0, red=0; const {gunzipSync}=await import('node:zlib');
+  let malos=0, red=0;
   const nuevo=c=>{ const ev={}; runInNewContext(codigo,{URL,Headers,Response,Request,Map,Uint8Array,DecompressionStream,crypto,Date,setTimeout:(f,ms)=>setTimeout(f,Math.min(ms,3)),
     self:{location:new URL(base+'publica.js'),clients:{matchAll:async()=>[]},addEventListener:(k,f)=>ev[k]=f,
-      baseAndroid:{indice:i,bajar:async n=>{ if (malos-->0) throw new Error('HTTP 503'); red++; const b=gunzipSync(archivos[n]); return b.buffer.slice(b.byteOffset,b.byteOffset+b.length); }}},
+      baseAndroid:{indice:i,bajar:async n=>{ if (malos-->0) throw new Error('HTTP 503'); red++; return new Blob([archivos[n]]); }}},
     caches:{open:async()=>{ if (!c) throw new Error('sin caché'); return c; }}});
     return async(a,b)=>{ let r; ev.fetch({request:{url:base+'image/android-bl-30fe613b.ext4',method:'GET',headers:new Headers({Range:`bytes=${a}-${b}`})},respondWith:x=>r=x}); r=await r; assert.equal(r.status,206); return Buffer.from(await r.arrayBuffer()); }; };
   const trozo=async(lee)=>{ for (const [a,b] of [[0,i.largo-1],[1500,9000],[20000,20001],[i.largo-10,i.largo-1]]) assert.deepEqual(await lee(a,b),real.subarray(a,b+1)); };
-  malos=3; await trozo(nuevo(null)); assert.equal(red,5);
+  malos=3; const sinNada=nuevo(null); await trozo(sinNada); assert.equal(red,5); await trozo(sinNada); assert.equal(red,5);
   for (const n of [1,3]) await cache.put(base+'sistema/grupo/00'+n,new Response(archivos[`00${n}.gz`]));
   red=0; await trozo(nuevo(cache)); assert.equal(red,3);
   await cache.put(base+'sistema/grupo/001',new Response('roto')); red=0; await trozo(nuevo(cache)); assert.equal(red,4);
   m.clear(); for (const [n,h] of i.bloques.entries()) if (h) await cache.put(base+'sistema/cache/'+h,new Response(trozos.find(b=>sha(b)===h)));
   await cache.put(base+'sistema/importado/'+i.sha,new Response('1')); red=0; await trozo(nuevo(cache)); assert.equal(red,0);
+});
+
+test('sin sitio para guardar, cada trozo se baja una sola vez aunque Android lo relea mucho',async()=>{
+  const {i,archivos}=await baseFalsa(120), base='https://ejemplo.test/puente/directo/', ev={}; let red=0;
+  runInNewContext(leer('aislar.js').replace(/i\.sha !== raiz[\s\S]*?test\(h\)\)/,'false'),{URL,Headers,Response,Request,Map,Uint8Array,DecompressionStream,crypto,Date,setTimeout,
+    self:{location:new URL(base+'publica.js'),clients:{matchAll:async()=>[]},addEventListener:(k,f)=>ev[k]=f,baseAndroid:{indice:i,bajar:async n=>{ red++; return new Blob([archivos[n]]); }}},
+    caches:{open:async()=>{ throw new Error('sin caché'); }}});
+  for (let v=0;v<4;v++) for (let a=0;a<i.largo;a+=4096) { let r; ev.fetch({request:{url:base+'image/android-bl-30fe613b.ext4',method:'GET',headers:new Headers({Range:`bytes=${a}-${a+4095}`})},respondWith:x=>r=x}); assert.equal((await r).status,206); }
+  assert.equal(red,15);
 });

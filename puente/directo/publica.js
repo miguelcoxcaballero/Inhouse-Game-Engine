@@ -30,7 +30,8 @@ async function archivo(ruta, seguridad, comprobar) {
       for (const ms of [0,1000,3000,8000]) {
         try {
           if (ms) await new Promise(ok => setTimeout(ok,ms));
-          const candidato = await self.baseAndroid.bajar('nucleo.gz');
+          const gz = await self.baseAndroid.bajar('nucleo.gz');
+          const candidato = await new Response(gz.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
           if (await comprobar(candidato, hash, largo)) { b = candidato; break; }
         } catch {}
       }
@@ -63,7 +64,7 @@ async function bajar(nombre) {
     cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer', redirect:'error', signal:AbortSignal.timeout(120000),
   });
   if (!r.ok) throw new Error('HTTP ' + r.status);
-  return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  return r.blob();
 }
 self.baseAndroid = { indice: CATALOGO, archivo, bajar };
 importScripts('./aislar.js');
