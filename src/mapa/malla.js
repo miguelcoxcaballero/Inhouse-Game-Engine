@@ -6,7 +6,7 @@ import { clamp, lerp } from '../util.js';
 import { lectorDibujo } from './superficie.js';
 import { pasos, pintado } from './pasos.js';
 import { usos, suelto } from './plantas.js';
-import { enlaces, continuas, equipar } from './equipo.js';
+import { enlaces, continuas, equipar, glorietas } from './equipo.js';
 const AREA = p => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a / 2; };
 const corta = (p, x0, z0, x1, z1, dentro) => { const o = [], s = dentro ? 1 : -1, f = q => s * ((x1 - x0) * (q[1] - z0) - (z1 - z0) * (q[0] - x0)); for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], fa = f(a), fb = f(b); if (fa >= 0) o.push(a); if (fa > 0 && fb < 0 || fa < 0 && fb > 0) { const t = fa / (fa - fb); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } return o; };
 export function resta(L, Q) { // L: polígonos convexos; quita Q (convexo, orientación positiva)
@@ -41,7 +41,7 @@ export class Constructor {
     // discos de unión: tapan el hueco de las esquinas y achaflanan los cruces urbanos
     const nn = new Map(); for (const v of vias) for (let i = 0; i < v.n; i++) if (v.nd[i]) { let l = nn.get(v.nd[i]); if (!l) nn.set(v.nd[i], l = []); l.push([v, i]); }
     for (const [n, l] of nn) { if (l.length < 2) continue; let r = 0, h = null, seco = false; const an = []; for (const [v, i] of l) { const j = Math.min(i, v.n - 2); if (v.br[j] || v.br[Math.max(0, i - 1)]) seco = true; an.push(Math.max(v.pl[i], v.pr_[i])); if (!h || v.pr > h[0].pr) h = [v, i]; } if (seco && l.some(([v, i]) => i > 0 && i < v.n - 1)) continue; an.sort((a, b) => b - a); if (CLASES[h[0].e[h[1]].c].r > 7) continue; const [v, i] = l.find(q => q[0] === h[0]), pas = i > 0 && i < v.n - 1; r = pas ? Math.min(Math.hypot(an[0], an[1]) * 1.12, an[0] + 5) : an[0] * 1.02; const d = { x: n.fijo?.x ?? n.x, z: n.fijo?.z ?? n.z, r, v, j: i }; nuevos.push(d); this.discos.push(d); S.meteDisco(d); }
-    this.cru = pasos(vias, S); enlaces(vias, S, this.m.G); continuas(vias); return nuevos;
+    this.cru = pasos(vias, S); enlaces(vias, S, this.m.G); continuas(vias); this.glo = this.m.glo = (this.glo || []).concat(glorietas(vias, S)); return nuevos;
   }
   hacer(t) { // geometría de una tesela ya encajada
     this.muros = []; this.Z = new Map(); const L = this.L, dentro = (x, z) => x >= t.x0 && z >= t.z0 && x < t.x0 + L && z < t.z0 + L, ya = new Set(); for (const { v } of this.m.G.caja(t.x0, t.z0, t.x0 + L, t.z0 + L)) if (!ya.has(v)) { ya.add(v); this.via(v, dentro); }
