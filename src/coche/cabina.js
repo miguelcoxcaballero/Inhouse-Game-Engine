@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Horno } from './cabina-luz.js';
 import { materiales } from './cabina-mat.js';
 // sitios que se dejan libres para mandos.js: cuadro (hueco de .36 x .15 bajo la visera), base de la palanca, ranura del freno de mano y pedales
-export const PUESTOS = { cuadro: [.36, .945, .60], palanca: [0, .47, .30], freno: [0, .45, -.02], pedales: { gas: [.25, .35, .95], freno: [.36, .35, .95], embrague: [.47, .35, .95] } };
+export const PUESTOS = { cuadro: [.36, .945, .60], palanca: [0, .47, .30], freno: [0, .45, -.02], pedales: { gas: [.25, .35, .885], freno: [.36, .35, .885], embrague: [.47, .35, .885] } };
 const G = await new GLTFLoader().loadAsync(new URL('../../recursos/modelos/megane/cabina.glb', import.meta.url).href), LUZ = await G.parser.getDependency('texture', 0); LUZ.flipY = false; LUZ.colorSpace = THREE.NoColorSpace; LUZ.generateMipmaps = false; LUZ.minFilter = LUZ.magFilter = THREE.LinearFilter; LUZ.channel = 1; LUZ.needsUpdate = true;
 export function cabina(yo, g) {
   const m = materiales(yo, LUZ); let h = null; const M = []; G.scene.updateMatrixWorld(true); G.scene.traverse(o => { if (o.isMesh) M.push(o); });
