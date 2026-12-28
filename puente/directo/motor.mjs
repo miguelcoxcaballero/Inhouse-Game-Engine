@@ -26,7 +26,22 @@ function parametros(gpu, ancho, alto, dpi) {
   return cmd.join(' ');
 }
 
-export async function arrancar({ canvas, gpu, ancho, disco, internet, integrado = false, guardar = true }, eventos) {
+// La imagen trae un wifi simulado y apagado. Su red abierta es la que sale
+// por el relevo. Android la recuerda, pero no siempre se une al arrancar.
+export async function conectarWifi(shell, pausa = esperar) {
+  const unido = async () => /Wifi is connected to "Home-WiFi-5G"/.test(await shell('cmd wifi status', 30000));
+  if (await unido()) return;
+  await shell('cmd wifi set-wifi-enabled enabled', 30000);
+  for (let i = 0; i < 6; i++) {
+    await pausa(3000);
+    if (await unido()) return;
+    await shell('cmd wifi connect-network Home-WiFi-5G open', 30000);
+  }
+  await pausa(3000);
+  if (!await unido()) throw new Error('Sin wifi');
+}
+
+export async function arrancar({ canvas, gpu, ancho, disco, internet, integrado = false, guardar = true, memoria = 3072 }, eventos) {
   const sdk = integrado ? await import('./assets/web.mjs') : await import('./assets/web-B3CKuBQ_.js');
   if (!(await sdk.checkSupport()).ok) throw new Error('Actualiza Chrome o Edge de escritorio para ejecutar Android.');
   if (![360, 432, 540].includes(ancho)) throw new Error('Tamaño de pantalla desconocido.');
@@ -37,7 +52,7 @@ export async function arrancar({ canvas, gpu, ancho, disco, internet, integrado 
   let apagado = false, contesta = false, listo = false;
   eventos.fase('Encendiendo Android');
   const vm = await sdk.createKernel({
-    worker: true, memoryMiB: 3072, cpus: 4, initrd: null,
+    worker: true, memoryMiB: memoria, cpus: 4, initrd: null,
     cmdline: parametros(gpu, ancho, alto, dpi),
     display: { width: ancho, height: alto },
     ...(gpu ? { gpu: true, gl: { module: new URL(integrado ? './assets/virgl.mjs' : compositor, import.meta.url), forwarder: false } } : {}),
@@ -169,6 +184,7 @@ export async function arrancar({ canvas, gpu, ancho, disco, internet, integrado 
       await shell('if [ "$(settings get global bluetooth_on)" != 0 ]; then cmd bluetooth_manager disable; fi', 30000)
         .catch(() => eventos.aviso('Si Android muestra un error de Bluetooth, pulsa Atrás.'));
     }
+    if (internet) await conectarWifi(shell).catch(() => eventos.aviso('Android no se ha conectado a internet. Apágalo y vuelve a abrir Waze.'));
     await teclado.despertar();
     despertar = setInterval(() => teclado.despertar(), 20000);
     // Ajustes de este Android virtual. No se cambian permisos de aplicaciones.

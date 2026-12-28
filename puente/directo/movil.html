@@ -25,6 +25,7 @@
         <progress id="barra" max="100" hidden></progress>
         <p id="lectura" role="status">Comprobando el navegador…</p>
         <p id="error" role="alert" hidden></p>
+        <p id="caida" role="status" hidden></p>
         <button id="arrancar" class="principal" type="button" disabled>Cargar Waze</button>
         <p id="conectado" hidden>Internet de Waze: conectado · <button id="quitar" class="enlace" type="button">Quitar</button></p>
         <form id="limite" novalidate>
@@ -42,7 +43,7 @@
         <details id="ajustes">
           <summary>Opciones de Android</summary>
           <label>Gráficos
-            <select id="motor"><option value="gpu">WebGL 2</option><option value="cpu">Procesador</option></select>
+            <select id="motor"><option value="gpu">Con la gráfica</option><option value="cpu">Compatible (más lento)</option></select>
           </label>
           <label>Resolución
             <select id="ancho"><option value="360">360 × 780</option><option value="432">432 × 936</option><option value="540">540 × 1170</option></select>
