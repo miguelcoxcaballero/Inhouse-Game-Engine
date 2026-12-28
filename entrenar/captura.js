@@ -16,7 +16,8 @@ function limites(road, i, carril) {
   const p = road.P[i], borde = [p.edge, 0];
   // La geometría pintada ya ha eliminado los tramos centrales muy cortos.
   const interior = p.m > .15 ? [p.inner, 0] : [0, (road.central?.[i] ?? lineaCentral(road, i)) ? 2 : 1];
-  if (p.w2 < 1.2) return [p.m <= .15 ? [-p.edge, 0] : null, interior, borde, null];
+  // El separador aparece con smoothstep(3.05, 3.2, div-inner) en suelo.js.
+  if (p.w2 < 3.125) return [p.m <= .15 ? [-p.edge, 0] : null, interior, borde, null];
   const division = [p.div, 1];
   return carril === 1 ? [null, interior, division, borde] : [interior, division, borde, null];
 }
@@ -51,7 +52,7 @@ export async function foto(indice) {
   // Recorrer el anillo completo sin sesgar los tramos fáciles.
   const s = ((indice*.618033988749895+r()*.005+road.seed*.1568)%1)*road.L;
   const p = road.prof(s);
-  const carril = p.w2>2.2 && r()<.43 ? 1 : 2;
+  const carril = p.w2>=3.125 && r()<.43 ? 1 : 2;
   const lateral = r.range(-.9,.9)*(.28+.72*r());
   const q = road.at(s,road.laneU(s,carril,sentido)+sentido*lateral);
   coche.colocar(s,carril,sentido);
@@ -63,8 +64,12 @@ export async function foto(indice) {
   o.cam.fov = f;
   o.cam.updateProjectionMatrix();
   o.c.pos[1] = r()<.6 ? 1.262 : r.range(1.11,1.53);
-  const sol = r.range(2.5,13.4);
-  cielo.sol.intensity = sol;
+  const hora = cielo.hora || 'mediodia';
+  const intensidad = r.range(2.5,13.4);
+  // El motor nuevo fija la luz del sensor al entrar en persona(false).
+  // La iluminación del perfil no es la de la cámara del jugador.
+  const sol = cielo.H?.sol[1] ?? intensidad;
+  if (!cielo.H) cielo.sol.intensity = sol;
   const conTrafico = r()<.69;
   // Respetar las flotillas, las medidas y las pinturas del propio simulador.
   let dist = r.range(11,48);
@@ -81,13 +86,26 @@ export async function foto(indice) {
   }
   const tiempo = indice*.1;
   window.sim.postura();
-  tra.dibujar(coche,0,tiempo);
+  const noche = hora === 'anochecer';
+  tra.dibujar(coche,+noche,tiempo);
+  if (noche) {
+    // En modo paso solo se dibuja el ojo del piloto. Actualizar los faros
+    // igual que en pintar() sin dibujar otra vez la vista de juego.
+    const faro = sens.escena.children.find(o => o.isSpotLight);
+    if (faro) {
+      faro.intensity = 420;
+      faro.position.set(0,.68,2.05).applyMatrix4(window.sim.Mc);
+      faro.target.position.set(-.4,-.55,22).applyMatrix4(window.sim.Mc);
+    }
+  }
   uCam.value.set(coche.x,coche.y+o.c.pos[1],coche.z);
+  o.cam.matrixWorld.makeRotationY(Math.PI).premultiply(window.sim.Mc);
+  veg.mira?.(o.cam);
   veg.actualizar(uCam.value,s);
   const {px} = await sens.imagen('del',window.sim.Mc,tiempo,false);
   ctx.putImageData(new ImageData(px,640,360),0,0);
   const lineas = verdad(road,o.cam,s,carril,sentido);
   return {jpg:lienzo.toDataURL('image/jpeg',.965).split(',')[1], indice,semilla:road.seed,
     f:180*o.cam.projectionMatrix.elements[5],altura:o.c.pos[1],s,carril,sentido,lateral,
-    via:p.kind,trafico:conTrafico,sol,lineas};
+    via:p.kind,trafico:conTrafico,hora,sol,lineas};
 }

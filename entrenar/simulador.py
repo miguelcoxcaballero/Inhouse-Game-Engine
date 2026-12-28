@@ -81,61 +81,80 @@ def navegador(motor="gl", software=False):
             hilo.join()
 
 
+HORAS = ("mediodia", "tarde", "mediodia", "anochecer")
+
+
+def lotes(cantidad, prueba):
+    """Una carga por hora y semilla. Cada índice siempre tiene la misma luz."""
+    for grupo, semillas, n in (
+        ("entreno", ENTRENO, cantidad),
+        ("prueba", PRUEBA, prueba),
+    ):
+        for j, semilla in enumerate(semillas):
+            d = DATOS / "sim" / grupo / str(semilla)
+            total = (n + len(semillas) - 1 - j) // len(semillas)
+            por_hora = {}
+            for i in range(total):
+                if (d / f"{i:05}.json").is_file() and (d / f"{i:05}.jpg").is_file():
+                    continue
+                hora = HORAS[(i + j) % len(HORAS)]
+                por_hora.setdefault(hora, []).append(i)
+            for hora, pendientes in por_hora.items():
+                yield grupo, semilla, d, hora, pendientes
+
+
 def capturar(cantidad, prueba, motor, software):
     with navegador(motor, software) as (browser, url):
-        for grupo, semillas, n in [
-            ("entreno", ENTRENO, cantidad),
-            ("prueba", PRUEBA, prueba),
-        ]:
-            for j, semilla in enumerate(semillas):
-                d = DATOS / "sim" / grupo / str(semilla)
-                total = (n + len(semillas) - 1 - j) // len(semillas)
-                pendientes = [
-                    i
-                    for i in range(total)
-                    if not (d / f"{i:05}.json").exists()
-                    or not (d / f"{i:05}.jpg").exists()
-                ]
-                if not pendientes:
-                    continue
-                d.mkdir(parents=True, exist_ok=True)
-                p = browser.new_page(viewport={"width": 640, "height": 360})
-                p.on("pageerror", lambda e: print("Error de la escena", e, flush=True))
-                param = "gl&" if motor == "gl" else ""
-                perfil = "simple&sombras=512&hierba=0&" if software else ""
-                print("Cargando", grupo, semilla, len(pendientes), flush=True)
-                p.goto(
-                    f"{url}/index.html?paso&{param}{perfil}dpr=1&ms=0&calidad=baja&semilla={semilla}&trafico=18",
-                    timeout=180000,
-                )
-                p.wait_for_function("window.sim?.listo", timeout=240000)
-                p.evaluate(
-                    "async()=>{window.capturar=(await import('/entrenar/captura.js')).foto}"
-                )
-                backend = p.evaluate("sim.gpu")
-                inicio = time.monotonic()
-                for k, idx in enumerate(pendientes, 1):
-                    muestra = p.evaluate("i=>capturar(i)", idx)
-                    b = base64.b64decode(muestra.pop("jpg"))
-                    if not b.startswith(b"\xff\xd8") or not b.endswith(b"\xff\xd9"):
-                        raise ValueError("JPEG incompleto")
-                    foto = d / f"{idx:05}.jpg"
-                    temporal = foto.with_suffix(".tmp")
-                    temporal.write_bytes(b)
-                    temporal.replace(foto)
-                    guardar(foto.with_suffix(".json"), dict(muestra, motor=backend))
-                    if k in (1, 5, len(pendientes)) or k % 50 == 0:
-                        print(
-                            backend,
-                            grupo,
-                            semilla,
-                            k,
-                            "/",
-                            len(pendientes),
-                            f"{k / (time.monotonic() - inicio):.2f} imágenes/s",
-                            flush=True,
-                        )
-                p.close()
+        for grupo, semilla, d, hora, pendientes in lotes(cantidad, prueba):
+            d.mkdir(parents=True, exist_ok=True)
+            p = browser.new_page(viewport={"width": 640, "height": 360})
+            p.on("pageerror", lambda e: print("Error de la escena", e, flush=True))
+            param = "gl&" if motor == "gl" else ""
+            perfil = "simple&sombras=512&hierba=0&" if software else ""
+            print("Cargando", grupo, semilla, hora, len(pendientes), flush=True)
+            p.goto(
+                f"{url}/index.html?paso&{param}{perfil}hora={hora}&dpr=1&ms=0&calidad=baja&semilla={semilla}&trafico=18",
+                timeout=180000,
+            )
+            p.wait_for_function("window.sim?.listo", timeout=240000)
+            p.evaluate(
+                "async()=>{window.capturar=(await import('/entrenar/captura.js')).foto}"
+            )
+            backend, real, errores = p.evaluate(
+                "[sim.gpu, sim.cielo.hora, sim.errores]"
+            )
+            if hora != real or errores:
+                raise RuntimeError(f"No se pudo iniciar {hora}: {real}, {errores[:2]}")
+            inicio = time.monotonic()
+            for k, idx in enumerate(pendientes, 1):
+                muestra = p.evaluate("i=>capturar(i)", idx)
+                if (muestra["hora"], muestra["semilla"], muestra["indice"]) != (
+                    hora,
+                    semilla,
+                    idx,
+                ):
+                    raise ValueError("La captura no corresponde a la vista solicitada")
+                b = base64.b64decode(muestra.pop("jpg"))
+                if not b.startswith(b"\xff\xd8") or not b.endswith(b"\xff\xd9"):
+                    raise ValueError("JPEG incompleto")
+                foto = d / f"{idx:05}.jpg"
+                temporal = foto.with_suffix(".tmp")
+                temporal.write_bytes(b)
+                temporal.replace(foto)
+                guardar(foto.with_suffix(".json"), dict(muestra, motor=backend))
+                if k in (1, 5, len(pendientes)) or k % 50 == 0:
+                    print(
+                        backend,
+                        grupo,
+                        semilla,
+                        hora,
+                        k,
+                        "/",
+                        len(pendientes),
+                        f"{k / (time.monotonic() - inicio):.2f} imágenes/s",
+                        flush=True,
+                    )
+            p.close()
 
 
 if __name__ == "__main__":
