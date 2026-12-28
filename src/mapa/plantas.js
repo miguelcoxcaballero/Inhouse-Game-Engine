@@ -4,7 +4,7 @@ import { alturaVia } from './alturas.js';
 import { region } from './zonas-edificios.js';
 export const ESPECIES = ['pino', 'pino2', 'olivo', 'naranjo', 'cipres', 'platano', 'encina', 'adelfa', 'romero', 'lentisco', 'palmera', 'platanoG', 'tilo', 'magnolio', 'jacaranda', 'retama', 'pasto', 'chopo', 'roble'];
 const K = Object.fromEntries(ESPECIES.map((k, i) => [k, i])), N = 256, ruido = makeNoise(41);
-const FRANJA = 1; // cuánto se siembra aquí en cunetas y taludes, hasta 17 m de la vía
+const FRANJA = .5; // cuánto se siembra aquí en cunetas y taludes, hasta 17 m de la vía
 export const suelto = (X, Z) => [ruido.fbm(X / 300, Z / 300, 3), ruido.fbm(X / 90 + 9, Z / 90, 2)]; // manchas de arbolado y matorral donde OpenStreetMap no dice nada
 export const USO = { campo: 0, urbano: 1, agua: 2, bosque: 3, matorral: 4, parque: 5, cultivo: 6, vina: 7, prado: 8, roca: 9, huella: 10, plaza: 11, jardin: 12 };
 export function pinta(m, f, c) { let z0 = 1, z1 = 0; for (const g of f.geo) for (let i = 1; i < g.length; i += 2) { if (g[i] < z0) z0 = g[i]; if (g[i] > z1) z1 = g[i]; } for (let j = Math.max(0, Math.floor(z0 * N - .5)), fin = Math.min(N - 1, Math.ceil(z1 * N)); j <= fin; j++) { const y = (j + .5) / N, X = []; for (const g of f.geo) for (let i = 0; i < g.length; i += 2) { const k = (i + 2) % g.length, a = g[i + 1], b = g[k + 1]; if (a > y !== b > y) X.push(g[i] + (y - a) / (b - a) * (g[k] - g[i])); } X.sort((a, b) => a - b); for (let q = 0; q + 1 < X.length; q += 2) for (let i = Math.max(0, Math.ceil(X[q] * N - .5)); i < Math.min(N, X[q + 1] * N - .5); i++) m[j * N + i] = c; } }
