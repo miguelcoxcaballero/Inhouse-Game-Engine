@@ -311,3 +311,19 @@ test('el hueco del teléfono se aparta antes que Android base, aunque el navegad
   real=usado()+10; hueco=await hacerSitio(i,()=>apartar(100,100)); assert.ok(hueco,'borra Android base para hacer sitio'); await hueco();
   real=50; assert.equal(await hacerSitio(i,()=>apartar(4*PARTE,PARTE)),null); assert.equal([...cajas].some(([n])=>n.endsWith('-prueba')),false);
 });
+
+test('la dirección del relevo solo puede ser de workers.dev', async () => {
+  const {direccion}=await import('../directo/rele.mjs');
+  for (const t of ['https://internet-waze.pepe.workers.dev','internet-waze.pepe.workers.dev/',' wss://Internet-Waze.pepe.workers.dev/ '])
+    assert.equal(direccion(t),'wss://internet-waze.pepe.workers.dev/');
+  for (const t of ['','https://dash.cloudflare.com/x','workers.dev','pepe.workers.dev','a.b.workers.dev.malo.es','a.b.workers.dev/x','ws://127.0.0.1:1'])
+    assert.equal(direccion(t),null);
+});
+
+test('el SDK recibe la pantalla táctil y se niega si el texto cambia', async () => {
+  const ctx={self:{},TextDecoder,TextEncoder,Error};
+  runInNewContext(leer('tactil.js'),ctx);
+  const otro=new TextEncoder().encode('x');
+  assert.equal(ctx.self.conTactil('virgl.mjs',otro),otro);
+  for (const n of ['web.mjs','_chunks/core.mjs']) assert.throws(()=>ctx.self.conTactil(n,otro),/ha cambiado/);
+});

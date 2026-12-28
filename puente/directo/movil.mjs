@@ -1,6 +1,6 @@
 import { leerPaquete } from '../navegador/paquete.mjs';
 import { leerFicha, guardarFicha, existeDisco, vigilarDisco, RESERVA, apartar, conDisco, borrarDisco } from './almacen.mjs';
-import { RELE } from './rele.mjs';
+import { direccion, leerRele, guardarRele, probarRele } from './rele.mjs';
 import { disponibilidad, bajarAndroid, hacerSitio, prepararSDK } from './recibir.mjs';
 
 const $ = id => document.getElementById(id);
@@ -17,6 +17,7 @@ let datos = {}, ficha = null, apk, ocupado = false, actualizar = false;
 let worker, soltar, audio, guardable = true, instalada = false;
 let perdido = false;
 let cerrando = false, existe = false, guardar = true;
+let rele = null, internet = null;
 const SIN_GUARDAR = 'Este navegador no deja guardar (ventana de incógnito o disco lleno). Waze funciona igual, pero la próxima vez tendrás que elegir el APK otra vez.';
 
 function refrescar() {
@@ -36,8 +37,14 @@ function refrescar() {
   $('archivos').disabled = $('motor').disabled = $('ancho').disabled = $('arrancar').disabled = ocupado;
 }
 
+function verRele() {
+  rele = leerRele();
+  ver('limite',!rele);
+  ver('conectado',!!rele);
+}
+
 async function preparar() {
-  ver('limite',!RELE);
+  verRele();
   if (parent === window) throw new Error('Abre el móvil con la tecla M en el simulador.');
   if (!navigator.serviceWorker?.controller || !crossOriginIsolated ||
       !globalThis.SharedArrayBuffer || !WebAssembly.Suspending ||
@@ -153,8 +160,8 @@ function manejar({data:m}) {
       break;
     case 'actividad':
       if (cerrando) break;
-      if (m.abierta) { ver('velo', false); estado(RELE ? 'Waze en marcha' : 'Waze sin red', RELE ? 'bien' : 'medio'); }
-      else estado(RELE ? 'Android en marcha' : 'Android sin red');
+      if (m.abierta) { ver('velo', false); estado(internet ? 'Waze en marcha' : 'Waze sin red', internet ? 'bien' : 'medio'); }
+      else estado(internet ? 'Android en marcha' : 'Android sin red');
       break;
     case 'audio': if (audio && !audio.muted) audio.onChunk(m.trozo); break;
     case 'aviso': aviso(m.texto); break;
@@ -177,6 +184,8 @@ async function ejecutar() {
   guardable = guardar;
   if (!guardar) aviso(SIN_GUARDAR);
   await prepararSDK();
+  internet = rele && await probarRele(rele) ? rele : null;
+  if (rele && !internet) aviso('Tu conexión de Cloudflare no responde. Waze arranca sin internet.');
   const gpu = $('motor').value === 'gpu';
   localStorage.setItem('motorWaze',$('motor').value);
   localStorage.setItem('anchoWaze',$('ancho').value);
@@ -190,7 +199,7 @@ async function ejecutar() {
   padre('android.coche',{},[ch.port2]);
   enviar('inicio',{
     canvas:lienzo, gpu, ancho:Number($('ancho').value), archivo:apk,
-    disco:new URL('./image/android-bl-30fe613b.ext4',import.meta.url).href, integrado:true, internet:RELE, guardar,
+    disco:new URL('./image/android-bl-30fe613b.ext4',import.meta.url).href, integrado:true, internet, guardar,
   },[lienzo]);
   ver('inferior');
   const latido = setInterval(() => navigator.serviceWorker.controller?.postMessage('latido'),15000);
@@ -222,6 +231,20 @@ $('cambiar').onclick = () => {
   error(); refrescar();
 };
 $('arrancar').onclick = () => cargar();
+$('limite').onsubmit = async e => {
+  e.preventDefault();
+  const url = direccion($('rele').value);
+  if (!url) return explicar('resultado','Esa dirección no vale. Tiene que acabar en .workers.dev.');
+  $('conectar').disabled = true;
+  explicar('resultado','Comprobando…');
+  const bien = await probarRele(url);
+  $('conectar').disabled = false;
+  if (!bien) return explicar('resultado','No responde. Si la acabas de crear, espera un minuto y prueba otra vez.');
+  try { guardarRele(url); } catch { return explicar('resultado','Este navegador no deja guardar la dirección.'); }
+  explicar('resultado');
+  verRele();
+};
+$('quitar').onclick = () => { guardarRele(null); verRele(); };
 $('ver').onclick = () => ver('velo',false);
 $('apagar').onclick = () => {
   if (cerrando || !worker) return;
