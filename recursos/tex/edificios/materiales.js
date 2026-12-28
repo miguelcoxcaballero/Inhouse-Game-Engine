@@ -199,7 +199,7 @@ function materiales(imagenes) {
   obra.colorNode = muestra.rgb.mul(tinte);
   obra.emissiveNode = muestra.rgb.mul(tinte).mul(rasgo.y).mul(noche);
 
-  const lejos = new THREE.MeshLambertNodeMaterial();
+  const lejos = new THREE.MeshStandardNodeMaterial({ roughness: .92 }); // recibe la luz del cielo: con Lambert las fachadas en sombra salían negras
   lejos.colorNode = muestra.rgb.mul(tinte);
   lejos.emissiveNode = vec3(.83, .51, .23).mul(muestra.a).mul(noche);
 

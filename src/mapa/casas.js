@@ -1,0 +1,20 @@
+// Edificios del mapa en el hilo principal: monta lo que fabrica obrero-casas.js, cambia el detalle cercano sin parpadeos y suelta lo lejano.
+import * as THREE from 'three';
+import { montarEdificios, cargarMaterialesEdificios } from '../mundo/edificios-es.js';
+import { SOL } from '../mundo/cielo.js';
+import { sstep } from '../util.js';
+export class Casas {
+  constructor(red, base, grupo, errores) {
+    this.red = red; this.base = base; this.grupo = grupo; this.Z = new Map(); this.cola = []; this.cerca = []; this.oculta = new Map(); this.ult = null; this.est = { lejosMs: 0, trozos: 0, casas: 0, triLejos: 0, cercaMs: 0, cercaPeor: 0, triCerca: 0, montar: 0, montarPeor: 0 }; const c = new MessageChannel(); this.puerto = c.port1; const W = this.W = new Worker(new URL('./obrero-casas.js', import.meta.url), { type: 'module' }); W.postMessage({ k: 'puerto', puerto: c.port2 }, [c.port2]); W.onerror = e => errores.push('edificios: ' + e.message);
+    W.onmessage = ({ data: m }) => { const E = this.est; if (m.k === 'error') errores.push('edificios: ' + m.t); else if (m.k === 'tesela') { E.casas += m.casas; } else if (m.k === 'lejos') { let z = this.Z.get(m.id); if (!z) this.Z.set(m.id, z = { T: new Map(), viva: true }); z.T.set(m.q, { ...m, orig: m.i.slice() }); E.lejosMs += m.ms; E.trozos++; E.triLejos += m.i.length / 3; if (z.viva) this.cola.push([z, z.T.get(m.q)]); } else if (m.k === 'cerca') { this.nueva = m; E.cercaMs = m.ms; E.cercaPeor = Math.max(E.cercaPeor, m.ms); E.triCerca = m.tri; E.casasCerca = m.casas; } };
+    this.listo = cargarMaterialesEdificios().then(m => { this.M = m; this.noche(); });
+  }
+  noche(v = 1 - sstep(-.05, .12, SOL.y)) { this.M.noche.value = v; } // ventanas encendidas según la altura del sol
+  pon(o, id) { const [x, y] = this.base.P.esquina(...id.split('_').map(Number)); o.userData = { x, z: y }; o.position.set(x - this.red.ox, 0, y - this.red.oz); this.grupo.add(o); o.updateMatrixWorld(true); }
+  volcar(n) { while (n-- > 0 && this.cola.length) { const [z, t] = this.cola.shift(); if (!z.viva || t.o) continue; const t0 = performance.now(), d = montarEdificios({ lotes: { lejos: { vertices: t.v, indices: t.i } }, cajas: [], estadisticas: {} }, this.M); t.o = d; this.pon(d.grupo, t.id); const H = this.oculta.get(t.id); if (H) this.tapa(t, H, true); this.est.montarPeor = Math.max(this.est.montarPeor, performance.now() - t0); } }
+  tapa(t, S, si) { const g = t.o?.geometrias.lejos; if (!g) return; const I = g.index; for (let c = 0; c < t.C.length; c += 3) if (S.has(t.C[c])) { const a = t.C[c + 1], n = t.C[c + 2]; if (si) I.array.fill(0, a, a + n); else I.array.set(t.orig.subarray(a, a + n), a); I.addUpdateRange(a, n); I.needsUpdate = true; } }
+  cambia(m) { const t0 = performance.now(), H = new Map(m.R.map(r => [r.id, new Set(r.C)])), viejas = this.cerca; this.cerca = m.R.map(r => { const d = montarEdificios({ lotes: r.lotes, cajas: [], estadisticas: {} }, this.M); this.pon(d.grupo, r.id); return d; }); for (const d of viejas) d.dispose(); for (const [id, z] of this.Z) { const a = this.oculta.get(id) || new Set(), b = H.get(id) || new Set(), sale = new Set([...a].filter(k => !b.has(k))), entra = new Set([...b].filter(k => !a.has(k))); if (sale.size || entra.size) for (const t of z.T.values()) { if (sale.size) this.tapa(t, sale, false); if (entra.size) this.tapa(t, entra, true); } } this.oculta = H; const ms = performance.now() - t0; this.est.montar = ms; this.est.montarPeor = Math.max(this.est.montarPeor, ms); }
+  paso(x, z) { if (this.nueva) { const m = this.nueva; this.nueva = null; this.cambia(m); } else this.volcar(1); const n = this.est.casas; if (!this.ult || Math.hypot(x - this.ult[0], z - this.ult[1]) > 12 || n !== this.ult[2]) { this.ult = [x, z, n]; this.W.postMessage({ k: 'foco', x, z, cal: this.cal || 'alta' }); } }
+  suelta(id) { const z = this.Z.get(id); if (!z?.viva) return; z.viva = false; for (const t of z.T.values()) { t.o?.dispose(); t.o = null; t.i.set(t.orig); } }
+  vuelve(id) { const z = this.Z.get(id); if (!z || z.viva) return; z.viva = true; for (const t of z.T.values()) this.cola.push([z, t]); }
+}
