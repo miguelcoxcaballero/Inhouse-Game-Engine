@@ -137,7 +137,7 @@ function manejar({data:m}) {
     case 'medida':
       poner('avance',Math.floor(m.segundos/60) + ' min ' + m.segundos%60 + ' s · Puedes seguir conduciendo');
       poner('medidas', (m.coche ? Math.round(m.coche.vel*3.6) + ' km/h' : 'Sin coche') +
-        '  ·  ' + (m.gps && m.escritos ? 'GPS ' + decimal(m.frecuencia) + ' Hz' : 'GPS en espera') +
+        '  ·  ' + (m.gps && m.escritos ? 'Envío GPS ' + decimal(m.frecuencia) + ' Hz' : 'GPS en espera') +
         '  ·  ' + decimal(m.fps) + ' FPS');
       break;
     case 'pantalla': ver('ver'); break;
