@@ -110,7 +110,10 @@ def catalogo(ronda, limite=0):
         raise ValueError("Faltan capturas de entrenamiento")
     firma = hashlib.sha256()
     for f in grupos:
-        firma.update(f"{f.parent.name}/{f.name}:{f.stat().st_mtime_ns}".encode())
+        foto = f.with_suffix(".jpg")
+        firma.update(
+            f"{f.parent.name}/{f.name}:{f.stat().st_mtime_ns}:{foto.stat().st_mtime_ns}".encode()
+        )
     cache = DATOS / "cache" / ("v1-" + firma.hexdigest()[:16] + ".npy")
     if cache.exists():
         y = np.load(cache, allow_pickle=False)
@@ -131,11 +134,14 @@ def catalogo(ronda, limite=0):
         raise ValueError("Faltan autoetiquetas de esta ronda")
     firma.update(indice.read_bytes())
     datos = leer(indice)
+    video = leer(DATOS / "video.json")
+    if datos["total"] != video["total"] or datos["fps"] != video["fps"]:
+        raise ValueError("Las etiquetas pertenecen a otro vídeo")
     raices = set()
     for m in datos["muestras"]:
         n = m["fotograma"]
         if (
-            not isinstance(n, int)
+            type(n) is not int
             or es_reserva(n, datos["total"], datos["fps"])
             or n in raices
         ):
@@ -144,7 +150,16 @@ def catalogo(ronda, limite=0):
             )
         raices.add(n)
         foto = DATOS / "video-entreno" / f"{n:08}.jpg"
-        muestras.append((foto, np.array(m["etiquetas"], np.float32), float(m["peso"])))
+        y = np.array(m["etiquetas"], np.float32)
+        peso = float(m["peso"])
+        if (
+            not foto.is_file()
+            or y.shape != (4, 36, 3)
+            or not np.isfinite(y).all()
+            or not 0 < peso < 1
+        ):
+            raise ValueError(f"Autoetiqueta inválida en {n}")
+        muestras.append((foto, y, peso))
     if not raices:
         raise ValueError("Ningún candidato de vídeo superó las comprobaciones")
     return muestras, firma.hexdigest()

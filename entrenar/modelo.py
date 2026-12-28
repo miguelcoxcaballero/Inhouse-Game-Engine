@@ -80,7 +80,10 @@ def perdida(red, rgb, verdad, peso):
     error = F.smooth_l1_loss(x, esperado, beta=5.0, reduction="none") / escala
     dx = (error * mascara).sum() / (mascara.sum() + 1)
     bce = F.binary_cross_entropy_with_logits(p, existe, reduction="none")
-    binaria = (bce * peso[:, None, None]).mean()
+    # En el vídeo una fila sin evidencia es desconocida. Solo la verdad del
+    # simulador supervisa la ausencia de marcas o de límites exteriores.
+    conocidas = ((peso[:, None, None] >= 1) | (existe > 0)).float()
+    binaria = (bce * conocidas * peso[:, None, None]).sum() / (conocidas.sum() + 1)
     votos = (F.one_hot(tipo.long(), 4).float() * existe.unsqueeze(-1)).sum(dim=2)
     clase = F.cross_entropy(t.transpose(1, 2), votos.argmax(-1), reduction="none")
     validas = (votos.sum(-1) > 0).float() * peso[:, None]
