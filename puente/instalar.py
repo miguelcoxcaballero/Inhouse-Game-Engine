@@ -170,16 +170,22 @@ def comprobar_imagen(carpeta):
     ):
         raise SystemExit(
             "La imagen descargada no anuncia traducción ARM64. No se ha cambiado el AVD seleccionado. "
-            "Prueba instalar --api 34 --sin-play o instalar --api 34."
+            "Prueba instalar --api 34 o instalar --api 34 --play."
         )
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--api", type=int, choices=[33, 34, 35], default=34)
-    parser.add_argument(
-        "--sin-play", action="store_true", help="Usar Google APIs sin Play Store"
+    imagen = parser.add_mutually_exclusive_group()
+    imagen.add_argument("--play", action="store_true", help="Incluir Play Store")
+    imagen.add_argument(
+        "--sin-play",
+        action="store_false",
+        dest="play",
+        help="Usar Google APIs sin Play Store (por defecto)",
     )
+    parser.set_defaults(play=False)
     parser.add_argument("--falso", action="store_true", help="Preparar solo Python")
     args = parser.parse_args()
     if args.falso:
@@ -197,7 +203,7 @@ def main():
     env = java()
     BASE.mkdir(parents=True, exist_ok=True)
     sdk()
-    tipo = "google_apis" if args.sin_play else "google_apis_playstore"
+    tipo = "google_apis_playstore" if args.play else "google_apis"
     paquete = f"system-images;android-{args.api};{tipo};x86_64"
     print(
         "Si el SDK muestra condiciones, léelas y contesta en esta consola.", flush=True
@@ -215,7 +221,7 @@ def main():
         env=env,
     )
     comprobar_imagen(SDK / "system-images" / f"android-{args.api}" / tipo / "x86_64")
-    crear_avd(args.api, not args.sin_play, env)
+    crear_avd(args.api, args.play, env)
     if subprocess.run([EMULADOR, "-accel-check"], env=env).returncode:
         print(
             "Activa la virtualización y Plataforma de hipervisor de Windows."

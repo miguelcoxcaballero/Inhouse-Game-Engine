@@ -26,6 +26,30 @@ NOMBRES = [
 
 
 class Imagen(unittest.TestCase):
+    def test_api_34_y_seleccion_de_tienda(self):
+        for opcion, tienda in [
+            ([], False),
+            (["--sin-play"], False),
+            (["--play"], True),
+        ]:
+            with (
+                self.subTest(opcion=opcion),
+                tempfile.TemporaryDirectory() as d,
+                patch("sys.argv", ["instalar", *opcion]),
+                patch.object(instalar, "BASE", Path(d)),
+                patch.object(instalar, "java", return_value={}),
+                patch.object(instalar, "sdk"),
+                patch.object(instalar, "confirmar", return_value=True),
+                patch.object(instalar, "comprobar_imagen") as validar,
+                patch.object(instalar, "crear_avd") as crear,
+                patch("subprocess.run", return_value=SimpleNamespace(returncode=0)),
+                patch("builtins.print"),
+            ):
+                instalar.main()
+                crear.assert_called_once_with(34, tienda, {})
+                nombre = "google_apis_playstore" if tienda else "google_apis"
+                self.assertEqual(validar.call_args.args[0].parent.name, nombre)
+
     def test_detecta_imagen_sin_traduccion(self):
         with tempfile.TemporaryDirectory() as d:
             carpeta = Path(d)

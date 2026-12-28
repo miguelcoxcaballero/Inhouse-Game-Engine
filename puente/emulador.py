@@ -8,6 +8,8 @@ from time import monotonic
 from control import descubrir
 from entorno import ADB, EMULADOR, PUERTO_AVD, SERIE, entorno
 
+TCG = os.name == "posix" and os.environ.get("ANDROID_I_WANT_MY_TCG") == "yes"
+
 
 class ErrorAndroid(Exception):
     pass
@@ -32,6 +34,12 @@ async def ejecutar(*args, timeout=12):
 
 
 async def adb(*args, timeout=12):
+    if TCG:
+        # La instalación de splits grandes puede durar más de 16 minutos sin KVM.
+        if args[0] == "install-multiple":
+            timeout = max(timeout, 10800)
+        elif args[0] == "shell":
+            timeout *= 4
     return await ejecutar(ADB, "-s", SERIE, *args, timeout=timeout)
 
 
@@ -55,12 +63,25 @@ async def arrancar(nombre, opciones):
         "-no-boot-anim",
         "-no-metrics",
         "-gpu",
-        "software" if opciones.software else "host",
+        "swiftshader" if TCG else ("software" if opciones.software else "host"),
     ]
     if not opciones.ventana:
         args.append("-no-window")
-    if os.name == "posix" and os.environ.get("ANDROID_I_WANT_MY_TCG") == "yes":
-        args += ["-accel", "off", "-no-audio"]
+    if TCG:
+        # Solo para ensayos sin KVM en Linux. El reloj virtual más lento evita
+        # que Android reinicie sus servicios antes de terminar el arranque.
+        args += [
+            "-accel",
+            "off",
+            "-no-audio",
+            "-cores",
+            "2",
+            "-memory",
+            "3072",
+            "-qemu",
+            "-icount",
+            "shift=1,align=off,sleep=on",
+        ]
     return await asyncio.create_subprocess_exec(*args, env=entorno())
 
 

@@ -45,8 +45,9 @@ class Android(Dispositivo):
         ancho, alto = map(int, medidas[-1])
         await adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
         await adb("shell", "settings", "put", "system", "user_rotation", "0")
-        await adb("shell", "svc", "power", "stayon", "true")
-        await adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
+        # Evita arrancar otra máquina virtual de Java con svc power.
+        await adb("shell", "settings", "put", "global", "stay_on_while_plugged_in", "7")
+        await adb("shell", "cmd", "input", "keyevent", "KEYCODE_WAKEUP")
         self.actualizar(
             emulador=True, ancho=ancho, alto=alto, error="Comprobando Android"
         )
@@ -60,7 +61,7 @@ class Android(Dispositivo):
         )
         if "arm64-v8a" not in abis or traduccion in ("", "0"):
             raise ErrorPaquete(
-                "Esta imagen no anuncia traducción ARM64. Prueba instalar --api 34 --sin-play o instalar --api 34."
+                "Esta imagen no anuncia traducción ARM64. Prueba instalar --api 34 o instalar --api 34 --play."
             )
         if self.opciones.waze and not self.instalado:
             self.actualizar(error="Instalando el APKM de Waze")
@@ -75,7 +76,7 @@ class Android(Dispositivo):
                     await adb("shell", "pm", "path", "com.android.vending")
                 ).startswith("package:"):
                     raise ErrorPaquete(
-                        "El AVD no incluye Play Store. Repite instalar sin --sin-play."
+                        "El AVD no incluye Play Store. Repite instalar con --play."
                     )
                 await adb(
                     "shell",
