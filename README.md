@@ -90,7 +90,7 @@ Solo recibe la imagen delantera, la trasera (640×360) y un GPS a 10 Hz con ruid
 
 - **Carril:** crestas claras en los píxeles, ajuste conjunto de las dos líneas y seguimiento con cabeceo y cambio de rasante. Distingue líneas continuas y discontinuas.
 - **Red de carril:** si el detector no ve el carril, una red pequeña (3 MB, en su propio hilo) mira la misma imagen y propone dónde buscar. El detector tiene que encontrar pintura en las dos líneas; si no, no hay carril. No opina en los cambios de carril. `?red=0` la quita, y si el archivo no se descarga todo sigue igual.
-- **Vehículos:** detector YOLOX-nano ejecutado en el navegador sobre la imagen. La cámara delantera tiene 1280×720 píxeles y se analiza dos veces: entera a la mitad y, a la vez, su centro sin reducir, para los coches lejanos (`src/piloto/fino.js`; se mide con `pruebas/lejos.cjs`). No hay máscaras ni posiciones del simulador. La distancia sale de la base, la anchura y la altura de la caja.
+- **Vehículos:** detector YOLOX-nano ejecutado en el navegador sobre la imagen. La cámara delantera tiene 1280×720 píxeles y se analiza dos veces: entera a la mitad y, a la vez, su centro sin reducir, para los coches lejanos (`src/piloto/fino.js`; se mide con `pruebas/lejos.cjs`). No hay máscaras ni posiciones del simulador. La distancia sale de la base, la anchura y la altura de la caja. Una sombra pintada en el suelo no asoma por encima del horizonte y, medida como coche, sale demasiado baja: por ella no se frena.
 - **Límites:** se leen en la imagen de la señal.
 - **Entorno 360:** une las dos cámaras. En los ángulos muertos los coches se estiman con su última velocidad y se dibujan de otra forma.
 - **Control:** IDM y MOBIL para distancia y huecos, persecución pura para la dirección. Portados de `driver.rs` de Forja.
@@ -118,6 +118,7 @@ Copia el archivo a `modelos/coche.glb` y escribe `["coche.glb"]` en `modelos/lis
 | `node pruebas/lugares-mapa.cjs` | Los 57 lugares del selector cargan calzada |
 | `node pruebas/movil.cjs` | Móvil contra un puente falso: GPS, toques, teclas, imágenes y reconexión |
 | `node pruebas/rapida.mjs 7 .02 90 v=100 camb=20` | Decisiones del piloto con percepción sintética. `real=1` añade los fallos medidos del detector y `frena=10,6` hace frenar al coche de delante |
+| `node pruebas/sombra.mjs` | No frena por la sombra propia (cajas grabadas en la A-3 con el sol bajo detrás) y sí ve coches bajos, en cambio de rasante y con cabeceo |
 | `node pruebas/bucle.cjs 7 .50 .54 v=50` | Bucle cerrado completo, con las imágenes de verdad. `graba=ruta` guarda lo que recibe el piloto para repetirlo |
 | `node pruebas/bucle-mapa.cjs 40.475 -3.805 clase=9 v=100` | Bucle cerrado en el mapa de España: desvío respecto al carril real |
 | `node pruebas/red.cjs foto.rgba focal altura` | La red en el hilo real del piloto: con ella, sin ella y sin el archivo |
