@@ -48,8 +48,11 @@ Con la cámara interior (V) se ve moverse todo: volante, palanca, pedales, freno
 - **Volante:** 16,5 vueltas del aro por cada vuelta de rueda.
 - **Velocímetro:** marca un 3 % más que la velocidad de las ruedas, como los de serie. Va de 0 a 240 y sus ángulos salen de una foto del cuadro real.
 - **Cuadro:** cuentavueltas, combustible, temperatura, testigos y pantalla con total y parcial, que de vez en cuando enseña el consumo. Al arrancar se encienden los testigos unos segundos. Las luces lo iluminan en naranja.
+- **Espejos:** los tres reflejan la carretera y el tráfico. Solo se dibujan en la cámara interior, uno por fotograma, y sin recalcular sombras. `?sin=espejos` los quita.
 - **Intermitente:** vuelve solo al enderezar tras un giro.
 - **Cambio manual:** el embrague es automático y el motor corta a 6400 rpm. No deja reducir si se pasaría de 6200, ni meter marcha atrás en movimiento. Desde punto muerto en marcha entra la primera marcha que no se pase de vueltas. El piloto usa siempre el automático.
+
+Las piezas se modelan en `herramientas/megane/mandos.py` (Python con `bpy`), que genera `recursos/modelos/megane/mandos.glb`.
 
 ## Móvil con la app real
 
@@ -83,7 +86,7 @@ Copia el archivo a `modelos/coche.glb` y escribe `["coche.glb"]` en `modelos/lis
 | --- | --- |
 | `node pruebas/aislamiento.mjs` | El piloto no puede leer nada del simulador |
 | `node pruebas/fisica.mjs` | 0-100, velocidad máxima, frenada y agarre |
-| `node pruebas/mandos.mjs` | Agujas, palanca en H, pedales, volante, intermitente y cambio manual |
+| `node pruebas/mandos.mjs` | Agujas, palanca en H, pedales, volante, intermitente, testigos, espejos y cambio manual |
 | `node pruebas/movil.cjs` | Móvil contra un puente falso: GPS, toques, teclas, imágenes y reconexión |
 | `node pruebas/rapida.mjs 7 .02 90 v=100 camb=20` | Decisiones del piloto con percepción sintética |
 | `node pruebas/bucle.cjs 7 .50 .54 v=50` | Bucle cerrado completo, con las imágenes de verdad |
