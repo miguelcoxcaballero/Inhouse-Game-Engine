@@ -6,8 +6,7 @@ export class Memoria {
   vacia() { this.img = []; this.rec = []; this.libres = []; }
   cerca(L, t) { let m = null; for (const q of L) if (!m || Math.abs(q.t - t) < Math.abs(m.t - t)) m = q; return m; }
   nueva() { return this.libres.pop() || new Uint8Array(this.tam); }
-  // ¿toca pasar una imagen de este instante? A «hz» pasadas por segundo
-  pon(t, px) { if (this.img.length && (t < this.img[this.img.length - 1].t || t - this.img[this.img.length - 1].t > 1)) this.vacia(); /* otro sitio, o un corte: los recuerdos ya no valen */ const a = this.cerca(this.img, t - PASO); this.img.push({ t, px }); while (this.img.length > 2 && this.img[1].t <= t - PASO + .026) this.libres.push(this.img.shift().px); return a && Math.abs(a.t - (t - PASO)) < .06 ? a : null; }
+  pon(t, px) { const u = this.img[this.img.length - 1]; if (u && (t < u.t || t - u.t > 1)) this.vacia(); /* otro sitio, o un corte: los recuerdos ya no valen */ this.img.push({ t, px }); while (this.img.length > 8) this.libres.push(this.img.shift().px); const a = this.cerca(this.img, t - PASO); return Math.abs(a.t - (t - PASO)) < .06 ? a : null; }
   recuerdos(t, q) { q.fill(0); let n = 0; for (let k = 1; k <= N; k++) { const r = this.cerca(this.rec, t - k * PASO); if (!r || Math.abs(r.t - (t - k * PASO)) > .11) continue; q.set(r.f, (N - k) * 4 * F); n++; } return n; }
   recuerda(t, f) { this.rec.push({ t, f: Float32Array.from(f) }); while (this.rec[0].t < t - PASO * N - .15) this.rec.shift(); }
 }

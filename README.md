@@ -124,7 +124,7 @@ Copia el archivo a `modelos/coche.glb` y escribe `["coche.glb"]` en `modelos/lis
 | `node pruebas/bucle-mapa.cjs 40.475 -3.805 clase=9 v=100` | Bucle cerrado en el mapa de España: desvío respecto al carril real |
 | `node pruebas/openpilot.mjs grabación salida.json` | Qué ve openpilot en una grabación. Con `repite.mjs … op=salida.json` se compara el piloto con y sin él |
 | `node pruebas/pinta-sombras.mjs grabación salida tipo=banda` | Pinta sombras en una grabación y repite el detector |
-| `node pruebas/openpilot-gpu.cjs grabación` | El hilo de openpilot en un navegador, sin el juego |
+| `node pruebas/openpilot-gpu.cjs grabación` | El hilo de openpilot en un navegador, sin el juego (`openpilot-hilo.cjs`: el hilo del piloto entero con él) |
 | `node pruebas/red.cjs foto.rgba focal altura` | La red en el hilo real del piloto: con ella, sin ella y sin el archivo |
 | `node pruebas/mapa-piloto.mjs nudo clase=9 n=8 T=15` | Lo mismo sin gráficos, con muchas salidas al azar por zona |
 
