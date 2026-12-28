@@ -27,7 +27,7 @@ function F(x, y, z, liso) { // liso: la chapa de debajo, sin molduras
   const fm = z - (2.2 + morroY(y) - .30 * Math.pow(px, 2.7) - .035 * px * px + (y > .6 && y < .80 ? .012 * sstep(.085, .035, ax) * sstep(.60, .66, y) : 0)), fz = -z - (2.2 + zagaY(y) - .17 * Math.pow(px, 3.2) - .03 * px * px + .016 * sstep(.916, .934, y) * sstep(1.02, .96, y) * sstep(.53, .47, ax));
   let paragM = 0; if (!liso) { const d = Math.abs(y - (z > 0 ? .482 : .553)) / .039; if (d < 1 && Math.abs(z) > 1.6) paragM = .013 * Math.sqrt(1 - d ** 4) * sstep(z > 0 ? 1.735 : 1.61, z > 0 ? 1.775 : 1.66, Math.abs(z)); }
   let b = smax(ax - w - paragM, y - c, .075); b = smax(b, fm - paragM, .10); b = smax(b, fz - paragM, .09); b = smax(b, bajo(z) - y, .034);
-  if (y > .80) { const t = clamp((y - .93) / .42, -.08, 1.2), wg = cabW(z) - .175 * t - .028 * t * t; let g = smax(ax - wg, y - (techo(z) - .036 * (ax / .6) ** 2), .075); g = smax(g, (z - (PARA(y) - .17 * (ax / .7) ** 2)) * .50, .045); g = smax(g, (-z + (LUNA(y) + .075 * (ax / .65) ** 2)) * .52, .055); b = smin(b, g, .018); }
+  if (y > .80) { const t = clamp((y - .93) / .42, -.08, 1.2), wg = cabW(z) - .175 * t - .028 * t * t; let g = smax(ax - wg, y - (techo(z) - .036 * (ax / .6) ** 2), .075); g = smax(g, (z - (PARA(y) - .17 * (ax / .7) ** 2)) * .50, .045); g = smax(g, (-z + (LUNA(y) + .075 * (ax / .65) ** 2)) * .52, .055); b = smin(b, g, .018 + .020 * sstep(.95, .55, z) * sstep(-1.40, -1.0, z)); }
   return b;
 }
 // --- malla: rayos desde una espina interior; solo medio coche y espejo
