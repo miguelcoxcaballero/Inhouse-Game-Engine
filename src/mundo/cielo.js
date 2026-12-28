@@ -15,7 +15,7 @@ export const SOL = new THREE.Vector3(Math.cos(EL) * Math.cos(AZ), Math.sin(EL), 
 const colorCielo = d => { const u = atan(d.z, d.x).div(Math.PI * 2).add(.5), e = asin(d.y.clamp(-1, 1)), v = float(1).sub(float(Math.PI / 2).sub(e).div(Math.PI * 1060 / 2048)); return texture(T.cielo, vec2(u, v.clamp(.002, .998))).rgb.pow(2.2).mul(5); };
 
 class SombrasCascada extends THREE.ShadowBaseNode { // cada cascada es un cuadrado alrededor del foco: sirve para cualquier cámara
-  constructor(luz, semis, tam) { super(luz); this.semis = semis; this.foco = new THREE.Vector3(); this.uFoco = uniform(this.foco); this.luces = []; this.nodos = []; this.tam = tam; this.listo = false; }
+  constructor(luz, semis, tam) { super(luz); this.semis = semis; this.foco = new THREE.Vector3(); this.uFoco = uniform(this.foco); this.uFocoMovil = uniform(this.foco).setGroup(renderGroup); this.luces = []; this.nodos = []; this.tam = tam; this.listo = false; }
   _init() {
     this.listo = true;
     this.semis.forEach((h, i) => {
@@ -28,9 +28,26 @@ class SombrasCascada extends THREE.ShadowBaseNode { // cada cascada es un cuadra
   setup(b) {
     if (!this.listo) this._init(b);
     return Fn(b => {
-      this.setupShadowPosition(b); const d = positionWorld.sub(this.uFoco), ret = vec4(1).toVar(), m = max(max(d.x.abs(), d.y.abs()), d.z.abs()).toVar(); const n = this.semis.length;
-      const poner = i => { const lim = this.semis[i] * .70; if (i === n - 1) { If(m.lessThan(lim), () => { ret.assign(mix(this.nodos[i], vec4(1), smoothstep(lim * .8, lim, m))); }); } else If(m.lessThan(lim), () => { ret.assign(this.nodos[i]); }).Else(() => poner(i + 1)); };
-      poner(0); return ret;
+      // El centro cambia al mover el coche aunque el objeto receptor no
+      // se mueva. El grupo de render lo actualiza también en suelos estáticos.
+      this.setupShadowPosition(b); const d = positionWorld.sub(mix(this.uFoco, this.uFocoMovil, uVista)), ret = vec4(1).toVar(), m = max(max(d.x.abs(), d.y.abs()), d.z.abs()).toVar(); const n = this.semis.length;
+      // Cada mapa se lee una sola vez. En una franja al final de su alcance
+      // se mezcla con la cascada siguiente, sin dibujar otra pasada de sombra.
+      // Las cámaras del piloto conservan los cortes originales (uVista = 0).
+      for (let i = 0; i < n; i++) {
+        const fin = this.semis[i] * .70;
+        const previo = i ? this.semis[i - 1] * .70 : 0;
+        const banda = Math.min(7, previo * .16);
+        let dentro = m.lessThan(fin);
+        if (i) dentro = dentro.and(m.greaterThanEqual(float(previo).sub(uVista.mul(banda))));
+        If(dentro, () => {
+          let luz = this.nodos[i];
+          if (i === n - 1) luz = mix(luz, vec4(1), smoothstep(fin * .8, fin, m));
+          if (i) luz = mix(ret, luz, smoothstep(previo - banda, previo, m));
+          ret.assign(luz);
+        });
+      }
+      return ret;
     })();
   }
   updateBefore() {

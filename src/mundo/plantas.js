@@ -7,7 +7,8 @@ import { SOL, H } from './cielo.js';
 import { uCam } from './suelo.js';
 import { rng, clamp, lerp, sstep, TAU } from '../util.js';
 export const A2C = { v: true };
-const MARGEN = 9; // metros que se recorren entre dos repartos
+export const PASO_ARBOL = 4;
+const MARGEN = 9; // margen para completar el fundido incluso al saltarse un reparto
 const FILAS = 5, ALTO = 4 / FILAS; // el atlas de hojas tiene 4 columnas y 5 filas (herramientas/materia/hojas.py)
 const S3 = () => vec3(SOL.x, SOL.y, SOL.z), cel = i => [(i % 4) / 4, 1 - (Math.floor(i / 4) + 1) / FILAS];
 const E = { // celdas del atlas y forma de cada especie
@@ -228,7 +229,27 @@ export class Vegetacion {
   especies() { return E; }
   detalle(k) { for (const t of Object.values(this.tipos)) { t.d0 ||= [...t.d]; t.d = t.d0.map((v, i) => i === 0 ? v * k : i === 1 ? v * Math.max(k, .6) : v); } this.kd = k; this.ult.y = 1; this.ultL = null; } // acerca o aleja el paso a mallas sencillas e impostores
   // de las plantas cercanas K [distancia², planta], las más próximas llevan la malla completa, las siguientes la sencilla y el resto la placa: así un bosque cerrado no cuesta más que uno claro
-  niveles(t, K, a, pon) { K.sort((x, y) => x[0] - y[0]); const [n, z] = this.borde(t, K, t.d[1], q => Math.sqrt(q[0])); for (let i = 0; i < K.length; i++) { const d = K[i][0]; if (i < n) pon(K[i][1], d < a && i < t.tope[0] ? 0 : 1); if (i >= n || Math.sqrt(d) > z) pon(K[i][1], 2); } }
+  niveles(t, K, a, pon) {
+    K.sort((x, y) => x[0] - y[0]);
+    const [n, inicio] = this.borde(t, K, t.d[1], q => Math.sqrt(q[0]));
+    let plazas = t.tope[0];
+    for (let j = 0; j < K.length; j++) {
+      const [d, i, zona] = K[j];
+      if (j < n) {
+        // El índice de la planta es estable dentro de la tesela, aunque cambie
+        // su puesto en la lista. Su memoria se libera junto con la tesela.
+        const origen = zona || t, salto = zona ? 7 : 1, id = i / salto;
+        const L = origen.copas ||= new Uint8Array(origen.P.length / (zona ? 7 : 2));
+        const margen = (Math.imul(id + 1, 0x9e3779b1) >>> 24) / 4250 - .03;
+        const f = L[id] === 1 ? 1.055 + margen : L[id] === 2 ? .945 + margen : 1;
+        const cerca = plazas > 0 && d < a * f * f;
+        if (cerca) plazas--;
+        L[id] = cerca ? 1 : 2;
+        pon(i, cerca ? 0 : 1, zona);
+      }
+      if (j >= n || inicio <= 0 || d > inicio * inicio) pon(i, 2, zona);
+    }
+  }
   // hasta dónde llega la malla de una especie, con K ordenada: su distancia o la de la primera que ya no cabe. Devuelve desde dónde hace falta también la placa
   borde(t, K, d1, de) { const n = t.tope[0] + t.tope[1], e = Math.min(d1, K.length > n ? de(K[n]) : 1e9), fe = Math.max(4, e - MARGEN); for (const L of t.n) for (const o of L) o.userData.fe = fe; for (const b of t.b) for (const X of b.S) for (const o of X) o.userData.fe = fe; return [n, fe - BANDA(fe) - MARGEN]; }
   // reparte lo elegido en b (n plantas) entre las mallas de delante y las de detrás, de cerca a lejos
@@ -270,12 +291,22 @@ export class Vegetacion {
     q = out.map(a => a.map(b => new Float32Array(b))); this.trozos.set(k, q); if (this.trozos.size > 60) this.trozos.delete(this.trozos.keys().next().value); return q;
   }
   actualizar(p, s, forzar) {
-    if (!forzar && !this.ult.y && Math.hypot(p.x - this.ult.x, p.z - this.ult.z) < 7) return; this.ult.set(p.x, 0, p.z);
+    if (!forzar && !this.ult.y && Math.hypot(p.x - this.ult.x, p.z - this.ult.z) < PASO_ARBOL) return; this.ult.set(p.x, 0, p.z);
     for (const t of Object.values(this.tipos)) {
       const c = [0, 0, 0], [a, b, d] = t.d.map(v => v * v), M = t.M, P = t.P, C = t.C, K = [], L = t.b[2], m2 = Math.min(L.max, L.max * (this.kd || 1) * 1.2);
       const pon = (i, l) => { const o = t.b[l]; if (c[l] >= (l === 2 ? m2 : o.max)) return; const k = c[l]++, A = o.A, B = o.B, k16 = k * 16, i16 = i * 16; for (let j = 0; j < 16; j++) A[k16 + j] = M[i16 + j]; B[k * 3] = C[i * 3]; B[k * 3 + 1] = C[i * 3 + 1]; B[k * 3 + 2] = C[i * 3 + 2]; if (l === 2) { A[k16 + 4] = A[k16 + 6] = 0; A[k16 + 5] = 1; } };
-      for (let i = 0, n = P.length / 2; i < n; i++) { const dx = P[2 * i] - p.x, dz = P[2 * i + 1] - p.z, q = dx * dx + dz * dz; if (q < b) K.push([q, i]); else if (q < d) pon(i, 2); }
-      this.niveles(t, K, a, pon); t.b.forEach((b, l) => this.reparte(b, c[l], p));
+      // Reservar primero las placas de transición. Al llenarse el lote solo
+      // se pierden ejemplares lejanos, nunca la copa que se está fundiendo.
+      const lejos = t.fondo ||= new Uint32Array(L.max);
+      let nf = 0;
+      for (let i = 0, n = P.length / 2; i < n; i++) {
+        const dx = P[2 * i] - p.x, dz = P[2 * i + 1] - p.z, q = dx * dx + dz * dz;
+        if (q < b) K.push([q, i]);
+        else if (q < d && nf < m2) lejos[nf++] = i;
+      }
+      this.niveles(t, K, a, pon);
+      for (let j = 0; j < nf && c[2] < m2; j++) pon(lejos[j], 2);
+      t.b.forEach((b, l) => this.reparte(b, c[l], p));
     }
     const n = [0, 0, 0], k0 = Math.floor(s / 16), T_ = Math.ceil(this.road.L / 16), R = Math.round(this.cal.hierba * Math.min(1, .3 + .7 * (this.kd || 1))); if (R) for (let k = -R; k <= R; k++) { const q = this.trozo(((k0 + k) % T_ + T_) % T_); q.forEach(([m, c], t) => { const o = this.hie[t], c0 = Math.min(m.length / 16, o.instanceMatrix.count - n[t]); if (c0 <= 0) return; o.instanceMatrix.array.set(m.subarray(0, c0 * 16), n[t] * 16); o.instanceColor.array.set(c.subarray(0, c0 * 3), n[t] * 3); n[t] += c0; }); }
     this.hie.forEach((o, t) => this.sube([o], n[t]));
