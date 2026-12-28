@@ -1,7 +1,7 @@
 // Este worker solo controla la carpeta del teléfono. No interviene en las
 // peticiones del juego. Android sale de la caché o, si no cupo, de la red.
 'use strict';
-importScripts('./catalogo.js');
+importScripts('./catalogo.js', './tactil.js');
 const paquete = 'unkernel@0.3.0-261211-8c60aa6/dist/';
 const lista = new Map([
   ['web.mjs', [518984, 'ccdec27a04d1ad6439ed2aafce2cef2943b85384b41242b6c2c3cb739185fc90']],
@@ -53,9 +53,10 @@ async function archivo(ruta, seguridad, comprobar) {
     if (!b) return new Response('Falta el componente ' + clave, {status:502});
     await cache.put(llave, new Response(b)).catch(() => {});
   }
-  return new Response(b, {headers:{
+  const cuerpo = self.conTactil(clave, b);
+  return new Response(cuerpo, {headers:{
     ...seguridad, 'Content-Type':clave.endsWith('.mjs') ? 'text/javascript' : 'application/wasm',
-    'Cache-Control':'no-store', 'Content-Length':String(largo),
+    'Cache-Control':'no-store', 'Content-Length':String(cuerpo.byteLength),
   }});
 }
 // Android sin modificar, de la rama android-base de este repositorio. Sin la caché HTTP, que repite los 503.

@@ -30,7 +30,15 @@ a{color:var(--azul);text-underline-offset:2px}
 #archivos{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 #guardada,#lectura{color:#106449;font-weight:600}
 #lectura:empty,#faltan:empty{display:none}
-#limite{padding:11px 12px;background:#fff5df;color:#714716;border-radius:12px;font-size:.91em}
+#limite{padding:11px 12px;background:#fff5df;color:#714716;border-radius:12px;font-size:.91em;margin-top:12px}
+#limite p,#limite ol{color:inherit;margin:4px 0 7px}
+#limite ol{padding-left:18px}
+#limite div{display:flex;gap:5px}
+#limite input{flex:1 1 0;width:0;border:1px solid #dcc79d;border-radius:9px;padding:8px;background:#fff}
+#conectar{background:var(--azul);color:#fff}
+#resultado{margin:7px 0 0!important}
+#conectado{color:#106449}
+.enlace{background:none;padding:0;color:var(--azul);font-weight:500;text-decoration:underline}
 #error,#aviso,#borrar,#si{color:#a52118;font-size:.9em}
 details{border-top:1px solid #e1e6eb;padding-top:12px;margin-top:16px}
 summary{font-size:.92em;color:#43556a}

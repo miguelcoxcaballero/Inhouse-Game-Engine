@@ -8,9 +8,9 @@ Una página web no puede abrir conexiones de red normales. Este relevo las abre 
 
 ## Ponerlo en marcha (una vez)
 
-1. Abre https://deploy.workers.cloudflare.com/?url=https://github.com/miguelcoxcaballero/Inhouse-Game-Engine/tree/simulador-conduccion/puente/rele y entra con tu cuenta de Cloudflare, o crea una gratuita.
+1. Abre https://deploy.workers.cloudflare.com/?url=https://github.com/miguelcoxcaballero/Inhouse-Game-Engine/tree/simulador-conduccion/puente/rele y entra con tu cuenta de Cloudflare, o crea una gratuita. Te pedirá también conectar GitHub, porque guarda ahí su copia del programa.
 2. Acepta la publicación. Cloudflare da una dirección parecida a `https://internet-waze.NOMBRE.workers.dev`. Al abrirla debe decir «Internet para Waze: funcionando.».
-3. Pon esa dirección, con `wss://`, en `puente/directo/rele.mjs`, y añádela a `connect-src` en `puente/directo/movil.html`.
+3. Pégala en el simulador, en la pantalla del móvil, y pulsa **Conectar**. Se queda en ese navegador.
 
 La cabecera `Origin` la pone el navegador; un programa ajeno podría falsificarla. Por eso la lista de destinos es corta. Si dejas de usarlo, bórralo en el panel de Cloudflare.
 
