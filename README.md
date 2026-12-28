@@ -18,8 +18,15 @@ Rama independiente: no comparte historial con `main`, donde está el motor Forja
 | `?movil` | Abre con el móvil a la derecha (también con M; se recuerda) |
 | `?puente=8766` | Otro puerto para el puente del móvil |
 | `?gl` | Fuerza WebGL2 en lugar de WebGPU |
+| `?mapa=es&lat=40.4968&lon=-3.6460` | España real, empezando en esas coordenadas |
 
 Tramos: autovía hasta 0,40; convencional hasta 0,50; avenida hasta 0,60; calle hasta 0,70; puerto de montaña hasta el final.
+
+### Mapa real de España
+
+Con `?mapa=es` las calles, los edificios y la altitud se descargan por zonas alrededor del coche. De momento solo se conduce a mano: no hay piloto, tráfico, semáforos ni señales.
+
+El trazado, los sentidos, los puentes y los túneles vienen de OpenStreetMap. El número de carriles, las anchuras, las marcas y las pendientes máximas son estimaciones por tipo de vía (`CLASES` en `src/mapa/grafo.js`), porque las teselas no los traen. Las alturas de puentes y túneles se calculan: OpenStreetMap solo dice qué vía pasa por encima.
 
 ## Controles
 
@@ -83,6 +90,7 @@ Copia el archivo a `modelos/coche.glb` y escribe `["coche.glb"]` en `modelos/lis
 | --- | --- |
 | `node pruebas/aislamiento.mjs` | El piloto no puede leer nada del simulador |
 | `node pruebas/fisica.mjs` | 0-100, velocidad máxima, frenada y agarre |
+| `node pruebas/mapa.mjs` | Mapa de España: nudos, gálibos, pendientes y recorridos en cinco zonas reales. Hoy da fallos conocidos en nudos muy enredados |
 | `node pruebas/mandos.mjs` | Agujas, palanca en H, pedales, volante, intermitente y cambio manual |
 | `node pruebas/movil.cjs` | Móvil contra un puente falso: GPS, toques, teclas, imágenes y reconexión |
 | `node pruebas/rapida.mjs 7 .02 90 v=100 camb=20` | Decisiones del piloto con percepción sintética |
@@ -103,4 +111,4 @@ Los FPS en una tarjeta gráfica real están sin medir.
 
 ## Licencias
 
-Texturas y modelos CC0 de Poly Haven, YOLOX-nano (Apache 2.0), onnxruntime-web y three.js (MIT). Detalle en `recursos/LICENCIAS.md`.
+Mapa de España: © OpenStreetMap (ODbL), OpenMapTiles, OpenFreeMap y altitud CC BY 4.0 scne.es vía Mapterhorn. Texturas y modelos CC0 de Poly Haven, YOLOX-nano (Apache 2.0), onnxruntime-web y three.js (MIT). Detalle en `recursos/LICENCIAS.md`.
