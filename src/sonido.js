@@ -13,6 +13,12 @@ export class Sonido {
   tono(f, t0, d, vol = .16, tipo = 'sine') { if (!this.a) return; const A = this.a, o = A.createOscillator(), g = A.createGain(), t = A.currentTime + t0; o.type = tipo; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0008, t + d); o.connect(g).connect(this.m); o.start(t); o.stop(t + d + .05); }
   golpe(v) { const k = clamp(v / 14, .1, 1); this.tono(70, 0, .35, .5 * k, 'triangle'); this.tono(180, 0, .12, .2 * k, 'square'); }
   tic(on) { this.tono(on ? 1500 : 1150, 0, .028, .10, 'square'); }
+  ruido(f, q, t0, d, vol) { if (!this.a) return; const A = this.a, t = A.currentTime + t0, s = A.createBufferSource(), b = A.createBiquadFilter(), g = A.createGain(); if (!this.bl) { this.bl = A.createBuffer(1, A.sampleRate >> 1, A.sampleRate); const x = this.bl.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1; } s.buffer = this.bl; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0006, t + d); s.connect(b).connect(g).connect(this.m); s.start(t, Math.random() * .2); s.stop(t + d + .02); }
+  cambio(k = 1) { this.ruido(900, 1.5, 0, .05, .16 * k); this.ruido(420, 1.2, .17, .08, .30 * k); this.ruido(1700, 3, .18, .03, .10 * k); } // sale la marcha, entra la nueva
+  palanca(k = 1) { this.ruido(2100, 3, 0, .03, .30 * k); }
+  pedal(k = 1) { this.ruido(160, 1, 0, .09, .35 * k); }
+  carraca(sube, k = 1) { if (sube) for (let i = 0; i < 6; i++) this.ruido(1500 + i * 90, 5, i * .028, .022, .34 * k); else { this.ruido(1100, 3, 0, .04, .26 * k); this.ruido(300, 1.2, .11, .08, .30 * k); } }
+  goma(k = 1) { this.ruido(620, 1.4, 0, .16, .05 * k); }
   activar() { this.tono(587, 0, .22); this.tono(880, .11, .4); }
   desactivar() { this.tono(740, 0, .2); this.tono(494, .12, .42); }
   fija(sube) { this.tono(sube ? 1050 : 840, 0, .05, .07); }

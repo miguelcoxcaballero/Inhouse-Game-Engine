@@ -33,10 +33,23 @@ Tramos: autovía hasta 0,40; convencional hasta 0,50; avenida hasta 0,60; calle 
 | ↓ dos veces | Activar o desactivar el piloto |
 | ↑ / ↓ con el piloto activo | Subir o bajar la velocidad fijada de 5 en 5 km/h |
 | H, E, R | Luces, claxon, recolocar el coche |
+| G | Cambio automático o manual |
+| Z, X en manual | Bajar y subir de marcha (R, punto muerto, 1 a 5) |
+| L, N | Limpiaparabrisas (parado, lento, rápido), antiniebla |
 | K, P, Tab | Calidad, comparar percepción y realidad, ocultar la pantalla lateral |
 | M | Mostrar u ocultar el móvil |
 
 Frenar o girar desactiva el piloto. Acelerar lo anula mientras se mantiene.
+
+## Mandos del coche
+
+Con la cámara interior (V) se ve moverse todo: volante, palanca, pedales, freno de mano, palancas de la columna y cuadro.
+
+- **Volante:** 16,5 vueltas del aro por cada vuelta de rueda.
+- **Velocímetro:** marca un 3 % más que la velocidad de las ruedas, como los de serie. Va de 0 a 240 y sus ángulos salen de una foto del cuadro real.
+- **Cuadro:** cuentavueltas, combustible, temperatura, testigos y pantalla con total y parcial, que de vez en cuando enseña el consumo. Al arrancar se encienden los testigos unos segundos. Las luces lo iluminan en naranja.
+- **Intermitente:** vuelve solo al enderezar tras un giro.
+- **Cambio manual:** el embrague es automático y el motor corta a 6400 rpm. No deja reducir si se pasaría de 6200, ni meter marcha atrás en movimiento. Desde punto muerto en marcha entra la primera marcha que no se pase de vueltas. El piloto usa siempre el automático.
 
 ## Móvil con la app real
 
@@ -70,6 +83,7 @@ Copia el archivo a `modelos/coche.glb` y escribe `["coche.glb"]` en `modelos/lis
 | --- | --- |
 | `node pruebas/aislamiento.mjs` | El piloto no puede leer nada del simulador |
 | `node pruebas/fisica.mjs` | 0-100, velocidad máxima, frenada y agarre |
+| `node pruebas/mandos.mjs` | Agujas, palanca en H, pedales, volante, intermitente y cambio manual |
 | `node pruebas/movil.cjs` | Móvil contra un puente falso: GPS, toques, teclas, imágenes y reconexión |
 | `node pruebas/rapida.mjs 7 .02 90 v=100 camb=20` | Decisiones del piloto con percepción sintética |
 | `node pruebas/bucle.cjs 7 .50 .54 v=50` | Bucle cerrado completo, con las imágenes de verdad |

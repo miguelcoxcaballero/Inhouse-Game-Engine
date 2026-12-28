@@ -1,14 +1,15 @@
-// Habitáculo fijo: asientos, salpicadero, consola, guarnecidos. Lo que se mueve está en mandos.js. x+ = izquierda del conductor.
+// Habitáculo fijo del Megane: salpicadero, consola, asientos y guarnecidos en cuatro mallas (plástico, tela, moqueta y rotulación) más el espejo. Lo que se mueve está en mandos.js. x+ = izquierda del conductor.
 import * as THREE from 'three';
-import { vec3 } from 'three/tsl';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { clamp, lerp } from '../util.js';
-import { ZD, ZT, RR, F, perfil, superficie, normalEn } from './forma.js';
-import { taller, hue } from './taller.js';
+import { Lote, Horno, redondo } from './cabina-malla.js';
+import { materiales } from './cabina-mat.js';
+import { tablero } from './cabina-tablero.js';
+import { asientos } from './cabina-asientos.js';
+import { revestimiento } from './cabina-revest.js';
+// sitios que se dejan libres para mandos.js: cuadro (hueco de .36 x .15 bajo la visera), base de la palanca, ranura del freno de mano y pedales
+export const PUESTOS = { cuadro: [.36, .945, .60], palanca: [0, .47, .30], freno: [0, .45, -.02], pedales: { gas: [.25, .35, .95], freno: [.36, .35, .95], embrague: [.47, .35, .95] } };
 export function cabina(yo, g) {
-  const { P, add } = taller(), G = [];
-  for (const x of [.36, -.36]) { add(hue(.50, .16, .52), x, .50, .02, -.12, 0, 0, G); add(hue(.48, .62, .15), x, .80, -.30, -.28, 0, 0, G); add(hue(.27, .16, .09, .6), x, 1.17, -.42, -.2, 0, 0, G); } add(hue(1.22, .16, .50), 0, .52, -.80, -.1, 0, 0, G); add(hue(1.22, .56, .15), 0, .80, -1.10, -.36, 0, 0, G); for (const x of [.36, -.36]) add(hue(.26, .13, .08, .6), x, 1.09, -1.20, -.2, 0, 0, G);
-  add(hue(1.40, .26, .52, .5), 0, .80, .74); add(hue(.42, .11, .28, .6), .36, .925, .62); add(new THREE.BoxGeometry(1.44, .02, .36), 0, .925, -1.42); add(new THREE.BoxGeometry(1.5, .03, 2.6), 0, .27, -.2); add(new THREE.BoxGeometry(.24, .22, 1.0), 0, .40, .25); 
-  add(hue(.23, .07, .05, .7), 0, 1.235, .40); add(new THREE.BoxGeometry(.02, .07, .02), 0, 1.285, .42);
-  const o = new THREE.Mesh(mergeGeometries(P), yo.mat('#1d1f21', .8)), t = new THREE.Mesh(mergeGeometries(G), yo.mat('#3a3e43', .95)); for (const q of [o, t]) { q.castShadow = true; q.receiveShadow = true; g.add(q); }
+  const P = new Lote(), T = new Lote(), M = new Lote(), R = new Lote(), m = materiales(yo), h = new Horno(); tablero(P, R); asientos(P, T, M); const Me = revestimiento(P, T, M, R);
+  for (const l of [P, T, M]) h.ocupa(l); for (const l of [P, T, M, R]) h.cuece(l); yo.hornear = (geo, M4) => h.geometria(geo, M4); // para que mandos dé a sus piezas la misma luz de ventanillas
+  for (const [l, mat, som] of [[P, m.plas, true], [T, m.tela, true], [M, m.moq, false], [R, m.rot, false]]) g.add(l.malla(mat, som));
+  const E = new Lote(); E.tinta('#ffffff', .05).losa(redondo(.212, .052, .022, 8), Me, { h: .003, r: .001 }); const e = E.malla(yo.mat('#aeb6bc', .05, 1), false); g.add(e); yo.espejoInterior = e;
 }
