@@ -26,7 +26,7 @@ Tramos: autovía hasta 0,40; convencional hasta 0,50; avenida hasta 0,60; calle 
 
 ### Mapa real de España
 
-Se abre con **J** o con el botón «Conducir por España»: hay 57 lugares en la lista y también acepta coordenadas. Las calles, los edificios y la altitud se descargan por zonas alrededor del coche. Hay tráfico (`src/mapa/trafico.js`). El piloto está en pruebas en este mapa y viene apagado; `?piloto` lo permite. En autovías y carreteras con líneas mantiene el carril y en calles sin líneas se niega a activarse, pero en cambios de rasante bruscos (A-7 junto a Paterna, autovía de Lerma) puede leer una curva que no existe y salirse. No elige ruta en los cruces ni entiende los semáforos.
+Se abre con **J** o con el botón «Conducir por España»: hay 57 lugares en la lista y también acepta coordenadas. Las calles, los edificios y la altitud se descargan por zonas alrededor del coche. Hay tráfico (`src/mapa/trafico.js`). El piloto se activa donde ve las dos líneas del carril: autovías, nacionales y calles con marcas. En calles sin líneas se niega, y si las líneas se acaban en marcha avisa («Toma el control»). No elige ruta en los cruces ni entiende los semáforos.
 
 El trazado, los sentidos, los puentes y los túneles vienen de OpenStreetMap. El número de carriles, las anchuras, las marcas y las pendientes máximas son estimaciones por tipo de vía (`CLASES` en `src/mapa/grafo.js`), porque las teselas no los traen. Las alturas de puentes y túneles se calculan: OpenStreetMap solo dice qué vía pasa por encima.
 
@@ -112,7 +112,7 @@ Copia el archivo a `modelos/coche.glb` y escribe `["coche.glb"]` en `modelos/lis
 | `node pruebas/suelo-mapa.cjs 40.4838,-3.6773` | La altura que pisa el coche coincide con la calzada, en un navegador |
 | `node pruebas/lugares-mapa.cjs` | Los 57 lugares del selector cargan calzada |
 | `node pruebas/movil.cjs` | Móvil contra un puente falso: GPS, toques, teclas, imágenes y reconexión |
-| `node pruebas/rapida.mjs 7 .02 90 v=100 camb=20` | Decisiones del piloto con percepción sintética |
+| `node pruebas/rapida.mjs 7 .02 90 v=100 camb=20` | Decisiones del piloto con percepción sintética. `real=1` añade los fallos medidos del detector y `frena=10,6` hace frenar al coche de delante |
 | `node pruebas/bucle.cjs 7 .50 .54 v=50` | Bucle cerrado completo, con las imágenes de verdad. `graba=ruta` guarda lo que recibe el piloto para repetirlo |
 | `node pruebas/bucle-mapa.cjs 40.475 -3.805 clase=9 v=100` | Bucle cerrado en el mapa de España: desvío respecto al carril real |
 | `node pruebas/red.cjs foto.rgba focal altura` | La red en el hilo real del piloto: con ella, sin ella y sin el archivo |
