@@ -149,6 +149,21 @@ async function bloque(n, i, avisar) {
   return cola.get(n);
 }
 
+// La imagen pública viene en ruso y con la hora de Bucarest. Se cambian al leer el disco, con textos del mismo
+// largo, después de comprobar su huella: así vale también para un Android ya descargado o ya instalado.
+const AJUSTES = [[504101101, 'ru-RU', 'es-ES'], [1945808986, 'ru-RU', 'es-ES'],
+  [1945809013, 'Europe/Bucharest', 'Europe/Madrid\n\n\n']];
+self.enEspanol = (salida, a) => {
+  for (const [pos, antes, ahora] of AJUSTES) {
+    // Un texto partido entre dos lecturas se cambia igual, byte a byte.
+    const desde = Math.max(0, a - pos), hasta = Math.min(antes.length, a + salida.length - pos);
+    let igual = desde < hasta;
+    for (let k = desde; k < hasta; k++) igual &&= salida[pos + k - a] === antes.charCodeAt(k);
+    if (igual) for (let k = desde; k < hasta; k++) salida[pos + k - a] = ahora.charCodeAt(k);
+  }
+  return salida;
+};
+
 async function rango(evento) {
   const r = evento.request;
   try {
@@ -180,6 +195,7 @@ async function rango(evento) {
       }));
     }
     await Promise.all(tareas);
+    self.enEspanol(salida, a);
     if (descargado || cache) {
       for (const ventana of await self.clients.matchAll({ type: 'window' })) {
         if (new URL(ventana.url).pathname === raizWeb.pathname + (publico ? 'movil.html' : '')) ventana.postMessage({ k: 'lectura', descargado, cache });

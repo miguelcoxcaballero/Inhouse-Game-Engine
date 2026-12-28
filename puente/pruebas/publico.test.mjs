@@ -343,3 +343,40 @@ test('el SDK recibe la pantalla táctil y se niega si el texto cambia', async ()
   assert.deepEqual(L,['3,3,47,0','3,3,57,0','3,3,53,16384','3,3,54,8192','3,1,330,1','3,0,0,0',
     '3,3,47,0','3,3,53,19660','3,3,54,8192','3,0,0,0', '3,3,47,0','3,3,57,-1','3,1,330,0','3,0,0,0']);
 });
+
+test('Android se une al wifi simulado y avisa si no puede', async () => {
+  const {conectarWifi}=await import('../directo/motor.mjs');
+  const simular = tras => { const o=[]; return [o, async c => { o.push(c); return c==='cmd wifi status' && o.filter(x=>x.includes('connect-network')).length>=tras ? 'Wifi is connected to "Home-WiFi-5G"' : ''; }]; };
+  const nada=async()=>{};
+  let [o,sh]=simular(0); await conectarWifi(sh,nada); assert.deepEqual(o,['cmd wifi status']);
+  [o,sh]=simular(2); await conectarWifi(sh,nada); assert.equal(o.filter(x=>x.includes('connect-network')).length,2); assert.ok(o.includes('cmd wifi set-wifi-enabled enabled'));
+  [o,sh]=simular(99); await assert.rejects(conectarWifi(sh,nada),/Sin wifi/);
+});
+
+test('Android sale en español y con la hora de Madrid, aunque la lectura parta los textos', () => {
+  const s={location:{href:'https://x.test/directo/publica.js',origin:'https://x.test'},addEventListener(){}};
+  s.self=s; runInNewContext(leer('aislar.js'),Object.assign(s,{URL,Map,Uint8Array,Math}));
+  const pos=1945808986, texto='ru-RU\npersist.sys.timezone=Europe/Bucharest\n';
+  const bien='es-ES\npersist.sys.timezone=Europe/Madrid\n\n\n\n';
+  const b=Buffer.from('persist.sys.locale='+texto), a=pos-19;
+  for (const corte of [0,b.length,...Array.from({length:b.length},(_,i)=>i)]) {
+    const partes=[b.subarray(0,corte),b.subarray(corte)].map(x=>new Uint8Array(x));
+    s.enEspanol(partes[0],a); s.enEspanol(partes[1],a+corte);
+    assert.equal(Buffer.concat(partes).toString(),'persist.sys.locale='+bien);
+  }
+  const otro=new Uint8Array(Buffer.from('xx-XX')); s.enEspanol(otro,pos);
+  assert.equal(Buffer.from(otro).toString(),'xx-XX');
+});
+
+test('una caída queda apuntada y un cierre normal no', async t => {
+  const m=new Map(), antes=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}});
+  t.after(()=>antes?Object.defineProperty(globalThis,'localStorage',antes):delete globalThis.localStorage);
+  const d=await import('../directo/diario.mjs');
+  assert.equal(d.ultimaCaida(false),null);
+  d.empezarDiario('gpu',1000); d.apuntar('Arrancando Android',3000); d.apuntar('',4000); d.apuntar('',134000);
+  assert.deepEqual(d.ultimaCaida(false),{gpu:true,fase:'Arrancando Android'});
+  assert.equal(d.ultimaCaida(true),null);
+  d.cerrarDiario(); d.apuntar('tarde'); assert.equal(d.ultimaCaida(false),null);
+  m.set('diarioWaze','{'); assert.equal(d.ultimaCaida(false),null);
+});

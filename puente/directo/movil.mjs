@@ -1,5 +1,6 @@
 import { leerPaquete } from '../navegador/paquete.mjs';
-import { leerFicha, guardarFicha, existeDisco, vigilarDisco, RESERVA, apartar, conDisco, borrarDisco } from './almacen.mjs';
+import { leerFicha, guardarFicha, existeDisco, vigilarDisco, RESERVA, DISCO, apartar, conDisco, borrarDisco } from './almacen.mjs';
+import { empezarDiario, apuntar, cerrarDiario, ultimaCaida } from './diario.mjs';
 import { direccion, leerRele, guardarRele, probarRele } from './rele.mjs';
 import { disponibilidad, bajarAndroid, hacerSitio, prepararSDK } from './recibir.mjs';
 
@@ -17,7 +18,7 @@ let datos = {}, ficha = null, apk, ocupado = false, actualizar = false;
 let worker, soltar, audio, guardable = true, instalada = false;
 let perdido = false;
 let cerrando = false, existe = false, guardar = true;
-let rele = null, internet = null;
+let rele = null, internet = null, compatible = false;
 const SIN_GUARDAR = 'Este navegador no deja guardar (ventana de incógnito o disco lleno). Waze funciona igual, pero la próxima vez tendrás que elegir el APK otra vez.';
 
 function refrescar() {
@@ -57,6 +58,13 @@ async function preparar() {
   const tam = localStorage.getItem('anchoWaze');
   if (['360','432','540'].includes(tam)) $('ancho').value = tam;
   if (localStorage.getItem('motorWaze') === 'cpu') $('motor').value = 'cpu';
+  const { held } = await navigator.locks.query();
+  const caida = ultimaCaida(held.some(l => l.name === DISCO));
+  if (caida) {
+    compatible = caida.gpu;
+    if (compatible) $('motor').value = 'cpu';
+    explicar('caida','La última vez Android se cerró de golpe en «' + caida.fase + '».' + (compatible ? ' Ahora se abre en modo compatible, que va más lento. Lo cambias en Opciones de Android.' : ''));
+  }
   refrescar();
   padre('android.listo');
 }
@@ -124,6 +132,7 @@ function fallo(t) {
   cerrando = false;
   estado('Error de Android','mal');
   if (worker) {
+    cerrarDiario();
     ver('durante'); ver('previo',false); ver('velo'); ver('volver'); ver('ver',false);
     poner('fase','Android se ha detenido');
     poner('avance', t);
@@ -141,8 +150,10 @@ function manejar({data:m}) {
     case 'fase':
       poner('fase',m.texto + (m.porcentaje != null ? ' · ' + m.porcentaje + ' %' : ''));
       estado(m.texto);
+      apuntar(m.texto);
       break;
     case 'medida':
+      apuntar();
       poner('avance',Math.floor(m.segundos/60) + ' min ' + m.segundos%60 + ' s · Puedes seguir conduciendo');
       poner('medidas', (m.coche ? Math.round(m.coche.vel*3.6) + ' km/h' : 'Sin coche') +
         '  ·  ' + (m.gps && m.escritos ? 'Envío GPS ' + decimal(m.frecuencia) + ' Hz' : 'GPS en espera') +
@@ -160,6 +171,7 @@ function manejar({data:m}) {
       break;
     case 'actividad':
       if (cerrando) break;
+      apuntar(m.abierta ? 'Waze en marcha' : 'Android en marcha');
       if (m.abierta) { ver('velo', false); estado(internet ? 'Waze en marcha' : 'Waze sin red', internet ? 'bien' : 'medio'); }
       else estado(internet ? 'Android en marcha' : 'Android sin red');
       break;
@@ -187,7 +199,8 @@ async function ejecutar() {
   internet = rele && await probarRele(rele) ? rele : null;
   if (rele && !internet) aviso('Tu conexión de Cloudflare no responde. Waze arranca sin internet.');
   const gpu = $('motor').value === 'gpu';
-  localStorage.setItem('motorWaze',$('motor').value);
+  if (!compatible) localStorage.setItem('motorWaze',$('motor').value);
+  empezarDiario($('motor').value);
   localStorage.setItem('anchoWaze',$('ancho').value);
   const lienzo = $('tel').transferControlToOffscreen();
   worker = new Worker(new URL('./terminal.mjs',import.meta.url), {type:'module',name:'Android del simulador'});
@@ -199,7 +212,7 @@ async function ejecutar() {
   padre('android.coche',{},[ch.port2]);
   enviar('inicio',{
     canvas:lienzo, gpu, ancho:Number($('ancho').value), archivo:apk,
-    disco:new URL('./image/android-bl-30fe613b.ext4',import.meta.url).href, integrado:true, internet, guardar,
+    disco:new URL('./image/android-bl-30fe613b.ext4',import.meta.url).href, integrado:true, internet, guardar, memoria:compatible ? 2048 : 3072,
   },[lienzo]);
   ver('inferior');
   const latido = setInterval(() => navigator.serviceWorker.controller?.postMessage('latido'),15000);
@@ -210,6 +223,7 @@ async function ejecutar() {
     poner('volver','Recargar el simulador');
   }) : () => {};
   await fin;
+  cerrarDiario();
   dejar();
   clearInterval(latido);
   worker.terminate();
@@ -231,6 +245,7 @@ $('cambiar').onclick = () => {
   error(); refrescar();
 };
 $('arrancar').onclick = () => cargar();
+$('motor').onchange = () => { compatible = false; };
 $('limite').onsubmit = async e => {
   e.preventDefault();
   const url = direccion($('rele').value);
@@ -312,7 +327,7 @@ for (const [evento,fase] of Object.entries({
 movil.oncontextmenu = e => e.preventDefault();
 addEventListener('blur', () => { dedos.clear(); enviar('soltar'); });
 addEventListener('pagehide', () => {
-  if (worker) { enviar('apagar'); worker.terminate(); soltar?.(); }
+  if (worker) { cerrarDiario(); enviar('apagar'); worker.terminate(); soltar?.(); }
   audio?.close().catch(() => {});
 });
 addEventListener('pageshow', e => { if (e.persisted) location.reload(); });

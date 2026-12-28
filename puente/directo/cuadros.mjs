@@ -15,10 +15,18 @@ export function convertir(origen, destino) {
   return cambios !== 0;
 }
 
+function copiar(origen, destino) {
+  if (destino.every((v, i) => v === origen[i])) return false;
+  destino.set(origen);
+  return true;
+}
+
 export function dibujar(vm, canvas, acelerado, presentar, fallo) {
   const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
   if (!ctx) throw new Error('No se pudo crear la pantalla.');
   let fin = false, anterior = null, imagen, salida;
+  // La distribución de npm no publica readRawFrame: allí readFrame ya da los colores en el orden del lienzo.
+  const crudo = typeof vm.readRawFrame === 'function';
 
   async function pintar() {
     while (!fin) {
@@ -37,7 +45,7 @@ export function dibujar(vm, canvas, acelerado, presentar, fallo) {
         else await pausa(15);
       } else {
         const inicio = performance.now();
-        const f = await vm.readRawFrame();
+        const f = await (crudo ? vm.readRawFrame() : vm.readFrame());
         if (fin) return;
         if (!f) {
           await pausa(80);
@@ -55,7 +63,7 @@ export function dibujar(vm, canvas, acelerado, presentar, fallo) {
           }
           // La vista compartida solo es válida hasta la siguiente lectura.
           const src = new Uint32Array(data.buffer, data.byteOffset, width * height);
-          if (convertir(src, salida)) {
+          if (crudo ? convertir(src, salida) : copiar(src, salida)) {
             ctx.putImageData(imagen, 0, 0);
             presentar();
           }
@@ -64,6 +72,6 @@ export function dibujar(vm, canvas, acelerado, presentar, fallo) {
       }
     }
   }
-  pintar().catch(() => { if (!fin) fallo('Se ha perdido la pantalla de Android.'); });
+  pintar().catch(e => { console.warn('pantalla:', e); if (!fin) fallo('Se ha perdido la pantalla de Android.'); });
   return () => { fin = true; };
 }
