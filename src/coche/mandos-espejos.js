@@ -2,10 +2,10 @@
 // No los ve el piloto: los cristales están en la capa 1, la del coche propio, y las texturas no salen de aquí.
 import * as THREE from 'three';
 import { texture, uniform, uv, vec2, vec3, float, mix, abs, max, min, length, smoothstep, clamp } from 'three/tsl';
-import { redondo } from './cabina-malla.js';
 const OJO = new THREE.Vector3(.36, 1.16, -.12), V = (...a) => new THREE.Vector3(...a), CIELO = 9000;
+const pot = (v, e) => Math.sign(v) * Math.abs(v) ** e, vuelta = (n, f) => Array.from({ length: n }, (_, i) => f(Math.cos(i / n * 2 * Math.PI), Math.sin(i / n * 2 * Math.PI)));
 // contorno del cristal lateral, el mismo que en exterior.js
-const lateral = s => { const G = c => Math.sign(c) * Math.abs(c) ** .70, P = []; for (let i = 0; i < 48; i++) { const a = i / 48 * 2 * Math.PI, x = G(Math.cos(a)) * .095 * .876, y = G(Math.sin(a)) * .062 * .876, u = Math.min(1, Math.max(0, x * s / .19 + .5)), t = Math.min(1, u / .62), k = .66 + .34 * t * t * (3 - 2 * t); P.push([x, y * k + .020 * (1 - k)]); } return P; };
+const lateral = s => vuelta(48, (c, d) => { const x = .0755 * pot(c, .6), t = Math.min(1, Math.max(0, (-.03 - x) / .05)); return [s * x, .0505 * pot(d, .6) * (1 - .10 * t * t * (3 - 2 * t))]; });
 class Espejo {
   // c: centro, n: normal del cristal, P: contorno [derecha del conductor negada = +x del coche, arriba], mira: hacia dónde debe verse, conv: 1 plano; menos, convexo; capas que dibuja
   constructor(yo, { c, n, P, mira, conv, w, h, coche, luneta }) {
@@ -28,14 +28,16 @@ export class Espejos {
   constructor(render, escena, cielo, yo, cal = {}) {
     this.R = render; this.escena = escena; this.cielo = cielo; this.yo = yo; this.L = []; this.i = 0; this.ms = 0; this.dib = 0; const q = cal.dpr >= 1 && cal.msaa ? 1 : .5, tam = (w, h) => ({ w: w * q, h: h * q });
     const I = yo.espejoInterior; if (I) { // cristal central: plano; su sitio sale de la malla de cabina
-      const P = I.geometry.attributes.position, N = I.geometry.attributes.normal, n = V(), c = V(), v = V(); let k = 0, m = -1e9; const H = {}; for (let i = 0; i < N.count; i++) { v.fromBufferAttribute(N, i); if (v.z < -.9) { const q = v.toArray().map(t => t.toFixed(3)).join(); H[q] = (H[q] || 0) + 1; if (H[q] > k) { k = H[q]; n.copy(v); } } } n.normalize(); /* la normal que más se repite es la de la cara; los biseles no cuentan */ I.geometry.computeBoundingBox(); I.geometry.boundingBox.getCenter(c); for (let i = 0; i < P.count; i++) m = Math.max(m, v.fromBufferAttribute(P, i).sub(c).dot(n)); c.addScaledVector(n, m + .0004);
-      if (k) this.L.push(new Espejo(yo, { c, n, P: redondo(.206, .047, .020, 8), mira: V(0, -.018, -1), conv: 1, ...tam(512, 128), luneta: true })); }
-    for (const s of [1, -1]) { const n = V(-Math.sin(s * .16), 0, -Math.cos(s * .16)), c = V(s * .932, .978, .665).addScaledVector(n, .0252); this.L.push(new Espejo(yo, { c, n, P: lateral(s), mira: V(s * .13, -.035, -1), conv: .40, ...tam(256, 176), coche: true })); }
+      const P = I.geometry.attributes.position, N = I.geometry.attributes.normal, n = V(), c = V(), v = V(); let k = 0, m = -1e9; I.updateMatrix(); const H = {}; for (let i = 0; i < N.count; i++) { v.fromBufferAttribute(N, i).transformDirection(I.matrix); if (v.z < -.9) { const q = v.toArray().map(t => t.toFixed(3)).join(); H[q] = (H[q] || 0) + 1; if (H[q] > k) { k = H[q]; n.copy(v); } } } n.normalize(); /* la normal que más se repite es la de la cara; los biseles no cuentan */ I.geometry.computeBoundingBox(); I.geometry.boundingBox.getCenter(c).applyMatrix4(I.matrix); for (let i = 0; i < P.count; i++) m = Math.max(m, v.fromBufferAttribute(P, i).applyMatrix4(I.matrix).sub(c).dot(n)); c.addScaledVector(n, m + .0004);
+      if (k) this.L.push(new Espejo(yo, { c, n, P: vuelta(56, (a, b) => [pot(a, .42) * .1062, pot(b, .42) * .0260]), mira: V(0, -.018, -1), conv: 1, ...tam(512, 128), luneta: true })); }
+    for (const s of [1, -1]) { const n = V(-s * .10, 0, -1).normalize(), c = V(s * .947, .979, .6345 - .0022).addScaledVector(n, .0006); this.L.push(new Espejo(yo, { c, n, P: lateral(s), mira: V(s * .13, -.035, -1), conv: .40, ...tam(256, 176), coche: true })); }
   }
+  // lo de dentro del coche no se ve en los laterales: fuera del reflejo
+  dentro(si) { if (!this.D) { this.D = []; this.yo.grupo.traverse(o => { if (o.isMesh && (o.isSkinnedMesh || o.geometry.attributes._aux) && o.visible) this.D.push(o); }); } for (const o of this.D) o.visible = si; }
   // después de dibujar la imagen principal, para aprovechar sus sombras
   paso(dentro, camara) {
     for (const e of this.L) e.malla.visible = dentro && !!e.lista; if (!dentro || !this.L.length) { if (!dentro) for (const e of this.L) e.lista = false; return; }
     const e = this.L[this.i = (this.i + 1) % this.L.length], t = performance.now(), R = this.R, a = R.getRenderTarget(), M = this.yo.grupo.matrix, esf = this.cielo.esf, n0 = R.info.render.drawCalls, t0 = R.info.render.triangles; const ojo = _c.copy(camara.position).applyMatrix4(_m.copy(M).invert()).clone(); if (ojo.distanceTo(OJO) > .5) ojo.copy(OJO);
-    for (const q of this.L) q.malla.visible = false; this.cielo.congelar(true); esf.scale.setScalar(1000); esf.updateMatrixWorld(); e.dibujar(R, this.escena, M, ojo); R.setRenderTarget(a); esf.scale.setScalar(CIELO); esf.updateMatrixWorld(); this.cielo.congelar(false); e.lista = true; for (const q of this.L) q.malla.visible = !!q.lista; this.ms = this.ms * .9 + (performance.now() - t) * .1; this.dib = R.info.render.drawCalls - n0; this.tri = R.info.render.triangles - t0;
+    for (const q of this.L) q.malla.visible = false; this.dentro(false); this.cielo.congelar(true); esf.scale.setScalar(1000); esf.updateMatrixWorld(); e.dibujar(R, this.escena, M, ojo); R.setRenderTarget(a); esf.scale.setScalar(CIELO); esf.updateMatrixWorld(); this.cielo.congelar(false); e.lista = true; this.dentro(true); for (const q of this.L) q.malla.visible = !!q.lista; this.ms = this.ms * .9 + (performance.now() - t) * .1; this.dib = R.info.render.drawCalls - n0; this.tri = R.info.render.triangles - t0;
   }
 }
