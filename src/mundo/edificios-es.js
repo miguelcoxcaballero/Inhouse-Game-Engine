@@ -400,7 +400,7 @@ function cuerpoVolado(e, f, n, h, lejos) {
   f.muro(w, -e.zocalo, y0, n, -(y0 + e.zocalo) / h, 0, e.tono, F, .8, .7); g.muro(w, y0, y1, n, 0, (y1 - y0) / h, e.tono, F, .95, 1.04);
   const pon = (P, N, U, t, m, ao) => { lote.reservar(4, 6); lote.indices(); P.forEach((p, i) => lote.vertice(p[0], p[1], p[2], N[0], N[1], N[2], U[i][0], U[i][1], t, m, 0, ao)); }, t = color(e.tono), c = color(0xc9c4b8), A = [x, z], B = [x + dx * w, z + dz * w], C0 = [g.x, g.z], D = [g.x + dx * w, g.z + dz * w], U = [[0, 0], [V, 0], [V, y1 - y0], [0, y1 - y0]], T = [[0, 0], [w, 0], [w, V], [0, V]];
   pon([[A[0], y0, A[1]], [C0[0], y0, C0[1]], [C0[0], y1, C0[1]], [A[0], y1, A[1]]], [-dx, 0, -dz], U, t, e.muro, .85); pon([[D[0], y0, D[1]], [B[0], y0, B[1]], [B[0], y1, B[1]], [D[0], y1, D[1]]], [dx, 0, dz], U, t, e.muro, .85);
-  pon([[A[0], y0, A[1]], [B[0], y0, B[1]], [D[0], y0, D[1]], [C0[0], y0, C0[1]]], [0, -1, 0], T, c, MURO.revoco, .6); pon([[C0[0], y1, C0[1]], [D[0], y1, D[1]], [B[0], y1, B[1]], [A[0], y1, A[1]]], [0, 1, 0], T, c, MURO.hormigon, .96);
+  pon([[A[0], y0, A[1]], [B[0], y0, B[1]], [D[0], y0, D[1]], [C0[0], y0, C0[1]]], [0, -1, 0], T, c, MURO.revoco, .6); if (e.pisos < 7) /* más arriba no se ve desde la calle */ pon([[C0[0], y1, C0[1]], [D[0], y1, D[1]], [B[0], y1, B[1]], [A[0], y1, A[1]]], [0, 1, 0], T, c, MURO.hormigon, .96);
 }
 // Un cuadrilátero por muro. Las ventanas, el material y el desgaste los pone src/mundo/fachada.js
 function pared(e, f, lejos, patio, tapada) {
@@ -436,7 +436,7 @@ export function datosEdificios(lista, opciones = {}, cache, reutilizar) {
     const local = e.distancia < CERCA * k;
     lotes.lejos.suelo = lotes.obra.suelo = e.suelo;
     cubierta(e, lotes.lejos, local ? lotes.obra : null);
-    atico(e, lotes.lejos); if (e.distancia < 62 * k) azotea(e, lotes.obra); else if (e.pisos > 3 && !e.nave) azotea(e, lotes.lejos, true); // el casetón se ve en el perfil de toda la calle
+    atico(e, lotes.lejos); if (e.distancia < 62 * k) azotea(e, lotes.obra); else if (e.pisos > 4 && !e.nave && e.llave % 5 < 2) azotea(e, lotes.lejos, true); // el casetón se ve en el perfil de toda la calle
     for (const a of [e.caja.planta, ...e.caja.agujeros]) {
       for (let i = 0; i < a.length; i++) {
        const patio = a !== e.caja.planta;
