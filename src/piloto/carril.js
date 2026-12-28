@@ -50,9 +50,13 @@ export class Carril {
   // px: RGBA; dt desde la imagen anterior; v, r: velocidad y guiñada estimadas por el piloto
   paso(px, dt, v, r, lc = 1.71, cajas = null) {
     this.predecir(dt, v, r, lc); this.crestas(px, cajas); let s = null;
-    if (this.x) { s = this.ajustar(this.x, this.P, .55, 5); if (s && !this.valido(s)) s = null; if (!s) this.perdido += dt; }
+    if (this.x) { this.cabecear(); s = this.ajustar(this.x, this.P, .55, 5); if (s && !this.valido(s)) s = null; if (!s) this.perdido += dt; }
     if (!this.x || this.perdido > .7) { const a = this.adquirir(); if (a) { const P = new Float64Array(N * N); for (let i = 0; i < N; i++) P[i * N + i] = SIG0[i] ** 2; const q = this.ajustar(a, P, .5, 8); if (q && this.valido(q)) { s = q; for (const o of this.oc) { o.h.fill(0); o.n.fill(0); } } } }
     if (s) { this.x = s.x; this.P = s.P; this.perdido = 0; this.inf = s; const c = Math.min(1, (s.n[0] + s.n[1]) / 28); this.conf += (c - this.conf) * Math.min(1, dt * 5); this.ocupar(); } else this.conf *= Math.exp(-dt / .5); if (this.perdido > 1.6) { this.x = null; this.conf = 0; } return this.salida();
+  }
+  cabecear() { // el morro sube y baja al frenar o acelerar: se busca antes el cabeceo que mejor encaja con las crestas
+    const { w, f } = this.cam, x = this.x, c0 = x[5], y = x.slice(); let m0 = 0, mb = -1, cb = c0; for (let j = -8; j <= 8; j++) { y[5] = c0 + j * .005; let s = 0; for (const L of this.pk) { const X = this.X(L.v, y[5], y[6]); if (X < 6 || X > 60) continue; for (const k of [-.5, .5]) { const u = w / 2 + f * this.Y(y, k, X) / X, win = Math.max(2.5, .12 * f / X); let b = 0; for (let i = 0; i < L.u.length; i++) { const d = Math.abs(L.u[i] - u); if (d < win) b = Math.max(b, Math.min(1, L.r[i] / 22) * (1 - d / win)); } s += b; } } s -= Math.abs(j) * .15; if (!j) m0 = s; if (s > mb) { mb = s; cb = y[5]; } }
+    if (cb !== c0 && mb > m0 * 1.12 + 1.5) { x[5] = cb; this.P[5 * N + 5] = Math.max(this.P[5 * N + 5], .006 ** 2); }
   }
   valido(s) { const x = s.x; return s.n[0] + s.n[1] >= 14 && Math.max(s.n[0] / Math.max(8, s.e[0]), s.n[1] / Math.max(8, s.e[1])) > .33 && Math.abs(x[0]) < 3.2 && x[4] > 2.95 && x[4] < 3.95; }
   ocupar() { // ¿hay marca en cada medio metro recorrido? Distingue continua de discontinua y mide su periodo

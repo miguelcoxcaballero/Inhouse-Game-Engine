@@ -32,7 +32,7 @@ export class Piloto {
   carrilAhora(t) { // lleva lo visto hasta el instante actual con el movimiento propio
     const L = this.L; if (!L || L.y0 === undefined) return null; const dt = clamp(t - this.tL, 0, .6), [, v, r] = this.mov.en(t - dt / 2), ds = v * dt; return { ...L, y0: L.y0 + L.psi * ds + L.c * ds * ds / 2 - r * dt * COCHE.camEje, psi: L.psi + L.c * ds - r * dt, c: L.c + L.c1 * ds };
   }
-  vCurva(L) { let m = 99; const lim = Math.min(L.alcance + 5, 60); for (let X = 0; X <= lim; X += 4) { const k = Math.max(Math.abs(L.c + L.c1 * Math.min(X, 45)), .0004), vx = Math.sqrt(2.3 / k); m = Math.min(m, Math.sqrt(vx * vx + 2 * 1.3 * Math.max(0, X - 4))); } if (L.alcance < 55) m = Math.min(m, 4.5 + L.alcance * .42); return m; }
+  vCurva(L) { this.alc = Math.max(L.alcance, (this.alc || 60) - .15); let m = 99; const lim = Math.min(L.alcance + 5, 60); for (let X = 0; X <= lim; X += 4) { const k = Math.max(Math.abs(L.c + L.c1 * Math.min(X, 45)), .0004), vx = Math.sqrt(2.3 / k); m = Math.min(m, Math.sqrt(vx * vx + 2 * 1.3 * Math.max(0, X - 4))); } if (this.alc < 55) m = Math.min(m, 4.5 + this.alc * .42); return m; }
   tic(t, mandos) { // a la cadencia del bucle principal
     const dt = clamp(t - (this.t ?? t), 0, .1); this.t = t; this.mov.paso(t, this.activo ? this.ord : null); const v = this.mov.v, L = this.carrilAhora(t); this.Lh = L; this.ent.vp = v; this.ent.mover(t, v, this.mov.r); if (L) { const q = this.ent.L; if (q) Object.assign(q, L); } this.V = this.ent.lista(); this.lider = this.ent.delante(this.V); this.sentido();
     if (this.activo) {
