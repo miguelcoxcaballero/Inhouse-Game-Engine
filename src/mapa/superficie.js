@@ -26,8 +26,8 @@ export class Superficie {
   // terreno encajado con las vías en superficie: taludes donde no hay muro, y siempre por debajo del firme
   suelo(x, z, celda = 4) {
     const T = this.T(x, z), m = this.cs ||= []; let nm = 0; for (const { v, i } of this.G.en(x, z)) { if (v.br[i] === 2) continue; const p = proy(v, i, x, z), d = p.d - (p.u < 0 ? v.pl[i] + v.al[i] : v.pr_[i] + v.ar[i]); if (d > 20) continue; let k = 0; while (k < nm && m[k].v !== v) k++; if (k === nm) { if (!m[nm]) m.push({ v: null, d: 0, y: 0, b: 0, mu: 0 }); nm++; } else if (d >= m[k].d) continue; const o = m[k]; o.v = v; o.d = d; o.y = lerp(v.y[i], v.y[i + 1], p.t); o.b = v.br[i]; o.mu = v.mu[i]; } if (!nm) return T;
-    let n = 0, s = 0, tope = 1e9; for (let k = 0; k < nm; k++) { const q = m[k]; if (q.b === 1) { if (q.d < 1.5) tope = Math.min(tope, q.y - CANTO - .5); continue; } if (q.mu === 1 && q.d > 0) continue; const dh = q.y - T; if (q.mu === 2) { tope = Math.min(tope, q.y - .4 + Math.max(0, q.d - 1) * .8); continue; } const w = 1 - sstep(0, 3 + Math.min(17, 1.6 * Math.abs(dh)), q.d); n += w * dh; s += w; if (q.d < celda) tope = Math.min(tope, q.y - .4 * (1 - sstep(.4, celda, q.d)) + Math.max(0, q.d) * .6); }
-    return Math.min(T + n / Math.max(1, s), tope);
+    let n = 0, s = 0, tope = 1e9; for (let k = 0; k < nm; k++) { const q = m[k]; if (q.b === 1) { if (q.d < 1.5) tope = Math.min(tope, q.y - CANTO - .5); continue; } if (q.mu === 1 && q.d > 0) continue; const dh = q.y - T; if (q.mu === 2) { tope = Math.min(tope, q.y - .4 + Math.max(0, q.d - 1) * .8); continue; } const w = 1 - sstep(0, 3 + Math.min(17, 1.6 * Math.abs(dh)), q.d), c = 1 / (.25 + Math.max(0, q.d)) ** 2; n += w * dh * c; s += c; if (q.d < celda) tope = Math.min(tope, q.y - .4 * (1 - sstep(.4, celda, q.d)) + Math.max(0, q.d) * .6); }
+    return Math.min(T + (s ? n / s : 0), tope); // junto a una calzada manda ella: la hondura de otra vecina ya no le quita la tierra de debajo
   }
 }
 
