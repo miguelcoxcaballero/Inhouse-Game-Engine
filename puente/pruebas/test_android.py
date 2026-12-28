@@ -164,9 +164,12 @@ class Adaptador(unittest.IsolatedAsyncioTestCase):
         metodo, gps = self.control.llamar.call_args.args
         self.assertEqual(metodo, "setGps")
         self.assertEqual(
-            (gps.latitude, gps.longitude, gps.altitude, gps.speed, gps.bearing),
-            (39.47, -0.376, 15, 27.8, 184.5),
+            (gps.latitude, gps.longitude, gps.altitude, gps.bearing),
+            (39.47, -0.376, 15, 184.5),
         )
+        self.assertAlmostEqual(gps.speed * 1852 / 3600, 27.8)
+        await self.control.gps(dict(lat=39.47, lon=-0.376, alt=15, vel=0, rumbo=184.5))
+        self.assertEqual(self.control.llamar.call_args.args[1].speed, 0)
 
 
 class Supervision(unittest.IsolatedAsyncioTestCase):
