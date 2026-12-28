@@ -1,0 +1,168 @@
+"""Conjunto balanceado de entrenamiento. Nunca se descubren imágenes recorriendo todo datos/."""
+
+import hashlib
+from pathlib import Path
+import cv2
+import numpy as np
+from comun import DATOS, ENTRENO, FILAS, leer
+from geometria import proyectar
+
+cv2.setNumThreads(1)
+
+
+def lluvia(img, rng):
+    # Desenfoque vertical, velo y trazos inclinados a varias profundidades.
+    h, w = img.shape[:2]
+    reflejo = cv2.GaussianBlur(img, (3, 5), 0.7, 1.7)
+    a = cv2.addWeighted(img, 0.55, reflejo, 0.32, 13)
+    velo = np.zeros((h, w), np.uint8)
+    dx = int(rng.integers(-4, 4))
+    for x, y, n in rng.integers((0, 0, 4), (w, h, 16), (115, 3)):
+        cv2.line(
+            velo,
+            (int(x), int(y)),
+            (int(x + dx), int(y + n)),
+            int(22 + n),
+            1,
+            cv2.LINE_AA,
+        )
+    v = cv2.GaussianBlur(velo, (3, 3), 0.65)
+    return cv2.add(a, cv2.merge([v, v, v]))
+
+
+def sombra(img, rng):
+    h, w = img.shape[:2]
+    mask = np.full((h, w), 255, np.uint8)
+    y = int(rng.integers(h // 3, h))
+    ang = int(rng.integers(-h // 3, h // 3))
+    grosor = int(rng.integers(h // 20, h // 4))
+    cv2.fillConvexPoly(
+        mask,
+        np.array(
+            [[0, y], [w, y + ang], [w, y + ang + grosor], [0, y + grosor]], np.int32
+        ),
+        int(rng.integers(108, 192)),
+    )
+    return cv2.multiply(
+        img, cv2.merge([cv2.GaussianBlur(mask, (7, 7), 2.0)] * 3), scale=1 / 255
+    )
+
+
+def variar(bgr, etiquetas, rng):
+    a = etiquetas.copy()
+    if rng.random() < 0.5:
+        bgr = cv2.flip(bgr, 1)
+        a = a[::-1].copy()
+        a[:, :, 0] = 639 - a[:, :, 0]
+    # Traslación horizontal y cizalla con su transformación exacta para cada fila.
+    if rng.random() < 0.4:
+        giro = rng.uniform(-0.13, 0.13)
+        delta = rng.uniform(-18.0, 18.0)
+        a[:, :, 0] += delta + giro * (FILAS - 180)
+        a[:, :, 1] *= (a[:, :, 0] >= 0) & (a[:, :, 0] < 640)
+        bgr = cv2.warpAffine(
+            bgr,
+            np.float32([[1, giro, (delta - 180 * giro) / 2], [0, 1, 0]]),
+            (320, 180),
+            borderMode=cv2.BORDER_REPLICATE,
+        )
+    if rng.random() < 0.65:
+        color = rng.uniform(0.78, 1.18) * np.array(
+            [rng.uniform(0.92, 1.08), 1, rng.uniform(0.92, 1.08)]
+        )
+        lut = np.clip(
+            np.arange(256)[:, None] * color + rng.uniform(-18, 20), 0, 255
+        ).astype(np.uint8)
+        bgr = cv2.LUT(bgr, lut.reshape(256, 1, 3))
+    if rng.random() < 0.25:
+        bgr = sombra(bgr, rng)
+    if rng.random() < 0.17:
+        bgr = lluvia(bgr, rng)
+    if rng.random() < 0.24:
+        bgr = cv2.GaussianBlur(bgr, (3, 3), rng.uniform(0.4, 1.6))
+    if rng.random() < 0.26:
+        jpg = cv2.imencode(
+            ".jpg", bgr, [cv2.IMWRITE_JPEG_QUALITY, int(rng.integers(39, 87))]
+        )[1]
+        bgr = cv2.imdecode(jpg, cv2.IMREAD_COLOR)
+    return bgr, a
+
+
+def imagen(ruta, escala=False):
+    a = cv2.imdecode(
+        np.fromfile(ruta, dtype=np.uint8),
+        cv2.IMREAD_REDUCED_COLOR_2 if escala else cv2.IMREAD_COLOR,
+    )
+    if a is None:
+        raise ValueError(f"No se puede leer {ruta}")
+    return a
+
+
+def catalogo(ronda, limite=0):
+    grupos = []
+    for sem in ENTRENO:
+        d = DATOS / "sim" / "entreno" / str(sem)
+        for f in sorted(d.glob("*.json")):
+            if f.with_suffix(".jpg").is_file():
+                grupos.append(f)
+    if limite:
+        grupos = grupos[:limite]
+    if not grupos:
+        raise ValueError("Faltan capturas de entrenamiento")
+    firma = hashlib.sha256()
+    for f in grupos:
+        firma.update(f"{f.parent.name}/{f.name}:{f.stat().st_mtime_ns}".encode())
+    cache = DATOS / "cache" / ("v1-" + firma.hexdigest()[:16] + ".npy")
+    if cache.exists():
+        y = np.load(cache, allow_pickle=False)
+    else:
+        y = np.stack([proyectar(leer(f))[0] for f in grupos])
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        tmp = cache.with_suffix(".tmp")
+        with tmp.open("wb") as fp:
+            np.save(fp, y)
+        tmp.replace(cache)
+    muestras = [(f.with_suffix(".jpg"), y[i], 1.0) for i, f in enumerate(grupos)]
+    if not ronda:
+        return muestras, firma.hexdigest()
+    from video import es_reserva
+
+    indice = DATOS / "video-entreno" / f"ronda-{ronda}.json"
+    if not indice.is_file():
+        raise ValueError("Faltan autoetiquetas de esta ronda")
+    firma.update(indice.read_bytes())
+    datos = leer(indice)
+    raices = set()
+    for m in datos["muestras"]:
+        n = m["fotograma"]
+        if (
+            not isinstance(n, int)
+            or es_reserva(n, datos["total"], datos["fps"])
+            or n in raices
+        ):
+            raise ValueError(
+                "Intento de incluir reserva o duplicados en el entrenamiento"
+            )
+        raices.add(n)
+        foto = DATOS / "video-entreno" / f"{n:08}.jpg"
+        muestras.append((foto, np.array(m["etiquetas"], np.float32), float(m["peso"])))
+    if not raices:
+        raise ValueError("Ningún candidato de vídeo superó las comprobaciones")
+    return muestras, firma.hexdigest()
+
+
+class Vistas:
+    def __init__(self, muestras, epoca, semilla=2026):
+        self.muestras = muestras
+        self.epoca = epoca
+        self.semilla = semilla
+
+    def __len__(self):
+        return len(self.muestras)
+
+    def __getitem__(self, i):
+        f, y, peso = self.muestras[i]
+        rng = np.random.default_rng([self.semilla, self.epoca, i])
+        img, y = variar(imagen(f, True), y, rng)
+        rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+        return rgb.transpose(2, 0, 1).copy(), y, np.float32(peso)
