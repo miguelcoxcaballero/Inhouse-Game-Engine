@@ -6,8 +6,9 @@ export const clima = uniform(new THREE.Vector2(.25, 0)); // x: 0 secano, 1 corni
 export const pon = (lat, lon, alto) => { const h = lat > 42.9 && lon < -1.2 || lat > 41.9 && lon < -7.4 ? 1 : lat > 42.2 && lon > 0 ? .7 : lat > 42.3 ? .55 : lat > 40.8 && lon > 1.2 ? .45 : lat < 38.6 ? .12 : .25; clima.value.set(Math.min(1, h + Math.max(0, alto - 900) / 2500), 0); };
 const gris = (c, k) => mix(vec3(dot(c, vec3(.3, .59, .11))), c, k), con = capa;
 export const distancia = () => positionWorld.sub(cameraPosition).length();
-// Todas las repeticiones dividen a 2048 m: el origen del mapa se mueve en múltiplos de eso
-export function ruidosMonte(p) { const a = ruido(p.div(1024)), b = ruido(p.yx.div(256).add(.37)), c = ruido(p.div(64)), d = ruido(p.yx.div(16).add(.19)); return { a, b, c, d }; }
+// El origen del mapa se mueve en múltiplos de 2048 m, así que todo tiene que repetirse ahí. Cada capa va girada con coeficientes enteros (i·x + j·z, i·z − j·x, partido por 2048): cumple eso y ninguna rejilla encaja con otra. Con 1024/256/64/16 rectos las calvas del campo salían en cuadrícula.
+const giro = (p, i, j) => vec2(p.x.mul(i / 2048).add(p.y.mul(j / 2048)), p.y.mul(i / 2048).sub(p.x.mul(j / 2048)));
+export function ruidosMonte(p) { const a = ruido(giro(p, 2, 1)), b = ruido(giro(p, 7, 3).add(.37)), w = b.rg.sub(.5).mul(.45), c = ruido(giro(p, 27, 17).add(w)), d = ruido(giro(p, 101, 79).add(.19).add(w.yx.mul(1.6))); return { a, b, c, d }; }
 const cresta = v => float(1).sub(abs(v.sub(.5)).mul(5)).clamp(0, 1);
 // q: suelo ya mezclado de cerca; bos, mat: cuánto arbolado y matorral hay de por sí (0..1); cul: cultivo; roc: roca declarada
 export function monte(q, { p, bos, mat, cul = float(0), roc = float(0), libre = float(1), R = ruidosMonte(p), dist = distancia(), cerca = 1 }) {
