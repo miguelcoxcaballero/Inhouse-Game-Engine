@@ -36,7 +36,7 @@ const OBRA_MOD = {
   madrid: [[MURO.ladrillo, .74], [MURO.revoco, .12], [MURO.azulejo, .06], [MURO.hormigon, .08]],
   barcelona: [[MURO.ladrillo, .42], [MURO.revoco, .34], [MURO.azulejo, .14], [MURO.granito, .1]],
   valencia: [[MURO.ladrillo, .52], [MURO.revoco, .28], [MURO.azulejo, .2]],
-  norte: [[MURO.ladrillo, .58], [MURO.revoco, .18], [MURO.azulejo, .14], [MURO.granito, .1]],
+  norte: [[MURO.ladrillo, .72], [MURO.revoco, .09], [MURO.azulejo, .11], [MURO.granito, .08]],
   andalucia: [[MURO.revoco, .56], [MURO.ladrillo, .36], [MURO.azulejo, .08]],
   castilla: [[MURO.ladrillo, .76], [MURO.revoco, .24]],
   costa: [[MURO.revoco, .8], [MURO.ladrillo, .1], [MURO.azulejo, .1]]
@@ -237,7 +237,7 @@ function preparar(d, zona, semilla, foco, cache) {
 function epoca(zona, d, area, r) {
   if (zona === 'industrial' || zona === 'urbanizacion') return null;
   const alto = +d.altura || 0, n = +d.plantas || (alto ? (alto - 4) / 3 + 1 : 4), pueblo = zona === 'castilla' || zona === 'andalucia';
-  const vieja = (n > 7.6 ? .1 : n > 6.4 ? .45 : 1) * (area < 140 ? .8 : area < 280 ? .55 : area < 600 ? .28 : .12) * (pueblo && n > 3.6 ? .3 : 1) * (zona === 'costa' ? .7 : 1);
+  const vieja = (n > 7.6 ? .1 : n > 6.4 ? .45 : 1) * (area < 140 ? .8 : area < 280 ? .55 : area < 600 ? .28 : .12) * (pueblo && n > 3.6 ? .3 : 1) * (zona === 'costa' ? .7 : 1) * (zona === 'norte' && n > 4.6 ? .45 : 1); // en el norte, de cinco plantas para arriba casi todo es de los 60-70
   if (n < 3.6 && pueblo && area < 450 || r() < vieja) return null;
   const q = r(), T = n > 6.6 ? [.52, .2, .1] : n > 3.6 ? [.4, .1, .34] : [.22, .1, .4]; return q < T[0] ? TIPO.terrazas : q < T[0] + T[1] ? TIPO.bandas : q < T[0] + T[1] + T[2] ? TIPO.bloque : TIPO.nuevo;
 }
