@@ -4,8 +4,8 @@
 const WMTS = 'https://wmts-mapa-lidar.idee.es/lidar?service=WMTS&request=GetTile&version=1.0.0&layer=EL.GridCoverageDSM&style=default&format=image/png&tilematrixset=GoogleMapsCompatible&tilematrix=15', N = 512;
 export const plantasDeRojo = r => Math.max(1, Math.min(24, 10.077 + 2.615 * r / 100 - 3.44 * r * r / 1e4));
 export async function lamina(baja, x, y) { // tesela z14 -> rojo de cada píxel que es edificio, 0 donde no lo es
-  const o = new OffscreenCanvas(N, N), g = o.getContext('2d', { willReadFrequently: true }); await Promise.all([0, 1, 2, 3].map(async k => { const i = k & 1, j = k >> 1, r = await baja(`${WMTS}&tilerow=${y * 2 + j}&tilecol=${x * 2 + i}`); if (!r) return; const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }); g.drawImage(b, i * 256, j * 256); b.close(); }));
-  const d = g.getImageData(0, 0, N, N).data, R = new Uint8Array(N * N); for (let i = 0; i < R.length; i++) { const a = d[i * 4]; if (a - d[i * 4 + 1] > 35 && d[i * 4 + 3]) R[i] = a; } return R;
+  const o = new OffscreenCanvas(N, N), g = o.getContext('2d', { willReadFrequently: true }); let n = 0; await Promise.all([0, 1, 2, 3].map(async k => { const i = k & 1, j = k >> 1, r = await baja(`${WMTS}&tilerow=${y * 2 + j}&tilecol=${x * 2 + i}`); if (!r) return; n++; const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }); g.drawImage(b, i * 256, j * 256); b.close(); }));
+  if (!n) return null; const d = g.getImageData(0, 0, N, N).data, R = new Uint8Array(N * N); for (let i = 0; i < R.length; i++) { const a = d[i * 4]; if (a - d[i * 4 + 1] > 35 && d[i * 4 + 3]) R[i] = a; } return R;
 }
 const dentro = (P, x, y) => { let s = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if (P[i][1] > y !== P[j][1] > y && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) s = !s; return s; };
 export function medir(R, planta, L) { // plantas del edificio (planta en metros desde la esquina de la tesela, de lado L), o 0 si no hay píxeles bastantes
