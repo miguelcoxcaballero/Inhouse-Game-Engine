@@ -1,6 +1,7 @@
 // Sustituto de Fleet en trafico.js. El módulo deja los recursos listos antes de
 // construir la primera instancia. Ambos perfiles comparten los vértices del GLB.
 import * as THREE from 'three';
+import { nivelEstable } from './mundo/detalle.js';
 import { attribute, Fn, If, dot, normalGeometry, normalLocal, float, floor, mix, mod, output, smoothstep, texture, uv, vec2, vec3, vec4, positionGeometry } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SPECS } from './cars.js';
@@ -487,8 +488,10 @@ export class Fleet {
       let lod = this.nivel;
       if (lod === null) {
         if (this.grupo.camara) {
-          const d2 = local.setFromMatrixPosition(fila.base).distanceToSquared(this.grupo.camara);
-          lod = d2 < cerca * cerca ? 0 : d2 < lejos * lejos ? 1 : 2;
+          const d = local.setFromMatrixPosition(fila.base).distanceTo(this.grupo.camara);
+          // La fila y la flota de destino pueden cambiar. La identidad acompaña al vehículo.
+          lod = nivelEstable(d, cerca, lejos, fila.id?.detalle);
+          if (fila.id) fila.id.detalle = lod;
         } else {
           lod = this.baseLOD;
         }
