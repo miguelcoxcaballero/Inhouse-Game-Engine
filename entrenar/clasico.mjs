@@ -20,7 +20,7 @@ while(completa(config)&&completa(rgb)) {
   const ms=performance.now()-inicio;
   const lineas=[-1.5,-.5,.5,1.5].map(k=>Array.from({length:36},(_,i)=>{
     if(!r.ok)return [0,0];
-    const d=c.X(170+i*5,r.cab,r.g);
+    const d=c.X(170+i*5,r.cab,r.g,r.g1);
     const x=320+f*c.Y(c.x,k,d)/d;
     return d>0&&x>=0&&x<640?[x,1]:[0,0];
   }));

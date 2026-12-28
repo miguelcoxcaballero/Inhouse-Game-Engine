@@ -16,6 +16,7 @@ from comun import (
     SALIDAS,
     FILAS,
     DISTANCIAS,
+    ESCENAS,
     DESARROLLO,
     PRUEBA,
     leer,
@@ -23,8 +24,6 @@ from comun import (
 )
 from geometria import proyectar, a_filas, dibujar
 from lote import imagen, lluvia, sombra
-
-from comun import ESCENAS
 
 
 def cargar_sim(semillas=PRUEBA):
@@ -35,7 +34,7 @@ def cargar_sim(semillas=PRUEBA):
             if m["semilla"] != sem or m["indice"] != int(f.stem):
                 raise ValueError("Semilla o índice de prueba incorrecto")
             y, control = proyectar(m)
-            etiquetas = [m["via"]]
+            etiquetas = [m["via"], m.get("hora", "mediodia")]
             if m["trafico"]:
                 etiquetas.append("trafico")
             n = m["indice"]
@@ -213,7 +212,7 @@ def resumir(datos, metodo):
             px=percentiles([v[0] for v in medidos]),
             m=percentiles([v[1] for v in medidos]),
         )
-    for grupo in ("total", *ESCENAS):
+    for grupo in ("total", *ESCENAS, "mediodia", "tarde", "anochecer"):
         serie = [
             correcta(r[metodo])
             for r in datos
