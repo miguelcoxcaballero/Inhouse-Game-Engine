@@ -1,7 +1,8 @@
 // Arranque y bucle principal del simulador.
 import * as THREE from 'three';
 import { Road } from './road.js';
-import { Fleet } from './cars.js';
+import { Megane } from './megane.js';
+import { sustituto } from './glb.js';
 import { cargarTexturas } from './mundo/base.js';
 import { crearCielo, SOL } from './mundo/cielo.js';
 import { terreno, calzada, uCam } from './mundo/suelo.js';
@@ -21,7 +22,7 @@ async function arrancar() {
   await cargarTexturas(f => { $('barra').style.width = 5 + f * 35 + '%'; }); await carga('Trazando carretera', .42); const road = S.road = new Road(semilla), escena = S.escena = new THREE.Scene(); const cielo = S.cielo = crearCielo(render, escena, cal);
   await carga('Levantando terreno', .5); const mundo = new THREE.Group(); escena.add(mundo); const sin = (q.get('sin') || '').split(','); if (!sin.includes('terreno')) S.nv = terreno(road, mundo); if (!sin.includes('calzada')) calzada(road, mundo); await carga('Señales y biondas', .66); if (!sin.includes('via')) equipar(road, escena); await carga('Construyendo ciudad', .72); if (!sin.includes('ciudad')) ciudad(road, escena, cal); await carga('Plantando', .84); const veg = S.veg = sin.includes('veg') ? { actualizar() { } } : new Vegetacion(road, escena, cal);
   const s0 = (q.has('s') ? +q.get('s') : .02) * road.L, coche = S.coche = new Coche(road, s0); if (q.has('v')) coche.vx = +q.get('v') / 3.6;
-  const yo = S.yo = new Fleet('compacto', 1, { ego: true, size: 2048 }).addTo(escena); yo.count(1); yo.setColor(0, new THREE.Color('#9aa1a6'));
+  await carga('Montando el Megane', .9); const yo = S.yo = await sustituto('modelos/coche.glb') || new Megane({ tam: cal.dpr > 1 ? 4096 : 2048 }); escena.add(yo.grupo);
   const ent = S.ent = new Entrada(render.domElement), cam = S.cam = new Camara(innerWidth / innerHeight), son = S.son = new Sonido(), img = S.img = new Imagen(render, escena, cam.c, cal); if (q.has('cam')) cam.modo = +q.get('cam');
   addEventListener('resize', () => { cam.c.aspect = innerWidth / innerHeight; cam.c.updateProjectionMatrix(); render.setSize(innerWidth, innerHeight); });
   const M = S.M = new THREE.Matrix4(), susp = new THREE.Matrix4(), eu = new THREE.Euler(), luces = S.luces = { izq: 0, der: 0, on: 0, faros: 0, t: 0 }; let acum = 0; const DT = 1 / 120;
@@ -29,7 +30,7 @@ async function arrancar() {
   S.mover = dt => { eventos(); const o = S.orden = ent.paso(dt, coche); acum = Math.min(acum + dt, .1); while (acum >= DT) { coche.paso(DT, o); acum -= DT; } };
   S.pintar = dt => {
     eu.set(-coche.pit0, Math.PI / 2 - coche.yaw, -coche.rol0, 'YXZ'); M.makeRotationFromEuler(eu).setPosition(coche.x, coche.y0, coche.z); eu.set(-(coche.pit - coche.pit0), 0, -(coche.rol - coche.rol0)); susp.makeRotationFromEuler(eu); susp.setPosition(0, coche.y - coche.y0, 0); luces.t += dt; const pr = (luces.izq || luces.der) && luces.t % .72 < .38; if (pr !== luces.on) { luces.on = pr; son.tic(pr); }
-    yo.set(0, M, coche.rueda, -coche.dir, coche.freno > .02 ? 1 : 0, pr && luces.izq ? 1 : 0, pr && luces.der ? 1 : 0, luces.faros, susp); yo.commit(); S.Mc = M.clone().multiply(susp); cam.actualizar(dt, coche, ent, S.Mc, road); yo.body.visible = cam.modo !== 3; uCam.value.copy(cam.c.position); cielo.seguir(new THREE.Vector3(coche.x, coche.y, coche.z)); cielo.esf.position.copy(cam.c.position); veg.actualizar(cam.c.position, coche.info.s); son.paso(coche, ent.k('KeyE'), cam.modo === 3); coche.choque = 0; img.dibujar();
+    yo.actualizar(M, susp, coche.rueda, -coche.dir); yo.luces(coche.freno > .02 || coche.mano > .5 ? 1 : 0, luces.faros, pr && luces.izq ? 1 : 0, pr && luces.der ? 1 : 0); S.Mc = M.clone().multiply(susp); cam.actualizar(dt, coche, ent, S.Mc, road); uCam.value.copy(cam.c.position); cielo.seguir(new THREE.Vector3(coche.x, coche.y, coche.z)); cielo.esf.position.copy(cam.c.position); veg.actualizar(cam.c.position, coche.info.s); son.paso(coche, ent.k('KeyE'), cam.modo === 3); coche.choque = 0; img.dibujar();
   };
   await carga('Compilando sombreadores', .93); S.mover(DT); S.pintar(DT); $('carga').remove(); S.listo = true; let ant = performance.now(), nf = 0, tf = ant;
   if (!q.has('paso')) render.setAnimationLoop(() => { const t = performance.now(), dt = Math.min((t - ant) / 1000, .1); ant = t; S.mover(dt); S.pintar(dt); nf++; if (t - tf > 500) { $('fps').textContent = `${Math.round(nf * 1000 / (t - tf))} FPS · ${gpu} · ${nivel}`; $('vel').textContent = Math.round(Math.abs(coche.vx) * 3.6); $('marcha').textContent = coche.atras ? 'R' : coche.marcha; nf = 0; tf = t; } });
