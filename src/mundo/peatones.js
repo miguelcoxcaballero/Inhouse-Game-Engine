@@ -9,7 +9,7 @@ export class Gente {
   punto(v, d, s, a, mira, O) {
     let i = 0, j = v.n - 1; if (s < 1 || s > v.L - 1) return null; while (j - i > 1) { const m = i + j >> 1; v.s[m] > s ? j = m : i = m; } const t = (s - v.s[i]) / (v.s[i + 1] - v.s[i]), tx = lerp(v.tx[i], v.tx[i + 1], t), tz = lerp(v.tz[i], v.tz[i + 1], t), W = d < 0 ? v.pl : v.pr_, u = d * (lerp(W[i], W[i + 1], t) + a), x = lerp(v.x[i], v.x[i + 1], t) - tz * u, z = lerp(v.z[i], v.z[i + 1], t) + tx * u, y = alturaVia(v, i, x, z) + .14, q = { x, y, z, tx, tz };
     if (!mira) return q; const A = d < 0 ? v.al : v.ar, S = this.red.sup; if (!v.urb[i] || v.br[i] || v.mu[i] || v.med && v.med[i] & (d < 0 ? 1 : 2) || Math.min(A[i], A[i + 1]) < a + .4) return null;
-    let mal = false; S.cubre(x, z, (o, k, uu, dd, w) => { if (o !== v && !o.br[k] && dd < w + .45 && Math.abs(o.y[k] - y) < 2.5) mal = true; }, 1); if (mal) return null; for (const o of S.D.en(x, z)) if (Math.hypot(o.x - x, o.z - z) < o.r + .4) return null; // calzada de otra calle o de un cruce
+    let mal = false; S.cubre(x, z, (o, k, uu, dd, w) => { if (!o.br[k] && dd < w + (o === v ? .15 : .45) && Math.abs(o.y[k] - y) < 2.5) mal = true; }, 1); if (mal) return null; for (const o of S.D.en(x, z)) if (Math.hypot(o.x - x, o.z - z) < o.r + .4) return null; // calzada de otra calle o de un cruce
     for (const m of S.M.en(x, z)) { const ax = m[2] - m[0], az = m[3] - m[1], l = ax * ax + az * az || 1, w = clamp(((x - m[0]) * ax + (z - m[1]) * az) / l, 0, 1); if (m[5] > y + .3 && m[4] < y + 1.6 && Math.hypot(x - m[0] - ax * w, z - m[1] - az * w) < .38) return null; } // fachadas y muros
     for (const o of O) if ((o.x - x) ** 2 + (o.z - z) ** 2 < o.m) return null; return q;
   }
