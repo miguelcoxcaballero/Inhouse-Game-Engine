@@ -101,3 +101,42 @@ class Editor(CasoTemporal):
         guardar(self.datos / "video.json", dict(total=540000, prueba=self.ids[:1] * 300, fps=30))
         with self.assertRaises(ValueError):
             list(evaluar.anotaciones())
+
+    def test_trazar_deshacer_guardar_y_volver_en_chromium(self):
+        import shutil
+        from playwright.sync_api import sync_playwright
+
+        self.servir()
+        with sync_playwright() as pw:
+            instalado = shutil.which("chromium")
+            navegador = pw.chromium.launch(
+                headless=True, executable_path=instalado, channel=None if instalado else "chromium"
+            )
+            p = navegador.new_page(viewport={"width": 1280, "height": 900})
+            p.set_default_timeout(15000)
+            p.goto(f"http://127.0.0.1:{self.puerto}/")
+            p.get_by_text("Fotograma 1 de 300", exact=True).wait_for()
+            canvas = p.locator("#vista")
+            b = canvas.bounding_box()
+
+            def punto(x, y):
+                canvas.click(position={"x": x * b["width"] / 640, "y": y * b["height"] / 360})
+
+            p.locator("#tipo").select_option(label="Discontinua")
+            punto(200, 260)
+            p.locator("#guardar").click()
+            self.assertIn("dos filas", p.locator("#error").inner_text())
+            punto(220, 220)
+            p.locator("#deshacer").click()
+            punto(260, 200)
+            p.locator("#lluvia").check()
+            p.locator("#guardar").click()
+            p.get_by_text("Fotograma 2 de 300", exact=True).wait_for()
+            self.assertEqual(p.locator("#estado").inner_text(), "1 de 300 revisados")
+            p.locator("#prev").click()
+            p.get_by_text("Fotograma 1 de 300", exact=True).wait_for()
+            self.assertTrue(p.locator("#lluvia").is_checked())
+            guardado = leer(self.d / f"{self.ids[0]:08}.json")
+            np.testing.assert_allclose(guardado["lineas"][1], [[200, 260, 1], [260, 200, 1]], atol=1)
+            self.assertEqual([x[2] for x in guardado["lineas"][1]], [1, 1])
+            navegador.close()
