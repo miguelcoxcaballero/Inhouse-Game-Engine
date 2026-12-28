@@ -4,7 +4,11 @@ La aplicación Android original de Waze se ejecuta en una pestaña de Chrome o E
 
 **Estado de la prueba.** Se ha visto arrancar Waze 5.30.5.0, responder a un toque y recibir posiciones del coche según los contadores de Android. La carga del mapa y la navegación giro a giro siguen pendientes de comprobación en una red compatible. Consulta [las medidas y sus límites](PRUEBAS.md).
 
-## Arranque rápido en Windows 11
+## Prueba web sin instalar nada en el PC
+
+Abre la dirección HTTPS de la prueba en Chrome o Edge de escritorio. Elige el paquete una vez y pulsa **Iniciar Waze**. Cuando vuelvas al mismo sitio en el mismo perfil, pulsa **Continuar**. El teléfono se conserva en el navegador. Consulta [uso, almacenamiento y alojamiento de la versión web](directo/README.md). La prueba necesita un servidor que ofrezca Android y su conexión de red. Este repositorio contiene el código y la documentación.
+
+## Opción local en Windows 11
 
 Descomprime el ZIP y haz doble clic en **`puente\navegador.cmd`**. También puedes abrir PowerShell en la carpeta que contiene ese archivo y ejecutar lo siguiente.
 
@@ -130,7 +134,7 @@ El puente contesta al conectar y cuando cambia el estado.
 {"k":"estado","emulador":true,"waze":true,"ancho":1080,"alto":2340,"error":null}
 ```
 
-- **Vídeo.** Cada mensaje binario contiene un JPEG completo, normalmente de 540 × 1170 píxeles. La resolución del estado corresponde al móvil. El objetivo es de 20 a 30 imágenes por segundo. El estado del Android web indica 1440 × 3120 y el del AVD 1080 × 2340. El ritmo real depende de la GPU, el hipervisor y la carga. Hay como máximo un envío pendiente de pong y una imagen reemplazable por cliente. El navegador gestiona el pong de WebSocket sin mensajes JSON adicionales. El cliente de prueba conserva solo la última imagen pendiente de decodificar.
+- **Vídeo.** Cada mensaje binario contiene un JPEG completo, normalmente de 540 × 1170 píxeles. La resolución del estado corresponde al móvil. El objetivo es de 20 a 30 imágenes por segundo. El estado del Android web indica 1440 × 3120 y el del AVD 1080 × 2340. El ritmo real depende de la GPU, el hipervisor y la carga. Hay como máximo un envío pendiente de pong y una imagen reemplazable por cliente. El navegador gestiona el pong de WebSocket sin mensajes JSON adicionales. El puente espera hasta 75 segundos para el saludo y la confirmación de imagen si el navegador está compilando la escena. Este margen de conexión es independiente de la parada del GPS. El cliente de prueba conserva solo la última imagen pendiente de decodificar.
 - **GPS.** Envía unas diez muestras por segundo en grados decimales, altitud en metros, velocidad en m/s, rumbo horario desde el norte y tiempo en ms. El puente entrega la última posición al GNSS de Android web o a `setGps` del AVD hasta cuatro veces por segundo. Tras desconectar o pasar 1,5 s sin datos, se mantiene esa posición con velocidad cero. La última pestaña que envía GPS tiene el control. Cierra la prueba al conducir en el simulador.
 - **Entrada.** Normaliza `x,y` de 0 a 1 desde la esquina superior izquierda del vídeo, excluyendo los márgenes. Mantén el mismo identificador desde `baja` hasta `sube`. Se admiten hasta diez dedos. El texto se limita a 1024 bytes UTF-8 imprimibles. Una secuencia inválida o un mensaje desconocido cierra la conexión con 1008. Al reconectar vuelve a mandar el saludo.
 - **Trayecto de prueba.** Unos 723 m por Carrer del Taquígraf Martí y Gran Via del Marqués del Túria. El cliente calcula distancias y rumbos sobre la polilínea y reduce velocidad antes del giro y de la llegada. Geometría de [OSRM](https://project-osrm.org/) con datos [© OpenStreetMap contributors, ODbL](https://www.openstreetmap.org/copyright). La prueba no descarga mapas para el esquema.
