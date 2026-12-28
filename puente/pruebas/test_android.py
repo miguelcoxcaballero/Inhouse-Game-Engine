@@ -15,6 +15,7 @@ import android
 import apkm
 import instalar
 import control
+import emulador
 import mensajes_pb2 as pb
 
 NOMBRES = [
@@ -100,6 +101,46 @@ class Paquete(unittest.IsolatedAsyncioTestCase):
                     ):
                         await apkm.instalar(ruta, 440, adb)
                 self.assertFalse(archivos[0].parent.exists())
+
+    async def test_sesion_tcg_limpia_copias_y_abandona_si_falla(self):
+        for fallo in ["", "copia", "escritura", "commit"]:
+            with self.subTest(fallo=fallo), tempfile.TemporaryDirectory() as carpeta:
+                ruta = Path(carpeta) / "prueba.apkm"
+                with ZipFile(ruta, "w") as z:
+                    for nombre in NOMBRES + ["../otro.apk", "base;orden.apk"]:
+                        z.writestr(nombre, b"prueba")
+                llamadas = []
+
+                async def adb(*args, **kw):
+                    llamadas.append(args)
+                    if "stat" in args:
+                        return "0" if fallo == "copia" else "6"
+                    if "install-create" in args:
+                        self.assertEqual(args[-1], "24")
+                        return "Success: created install session [23]"
+                    if "install-write" in args:
+                        self.assertEqual(args[-3], "23")
+                        if fallo == "escritura":
+                            return "Failure [INSTALL_FAILED_INVALID_APK]"
+                    if "install-commit" in args and fallo == "commit":
+                        raise TimeoutError()
+                    return "" if "mkdir" in args else "Success"
+
+                if fallo:
+                    with self.assertRaises(
+                        TimeoutError if fallo == "commit" else apkm.ErrorPaquete
+                    ):
+                        await apkm.instalar(ruta, 440, adb, etapas=True)
+                else:
+                    await apkm.instalar(ruta, 440, adb, etapas=True)
+                copias = [c[-1] for c in llamadas if c[0] == "push"]
+                self.assertEqual(llamadas[-2], ("shell", "rm", "-f", *copias))
+                self.assertEqual(llamadas[-1], ("shell", "rmdir", llamadas[0][-1]))
+                self.assertEqual([Path(c).name for c in copias], NOMBRES[: len(copias)])
+                self.assertEqual(
+                    any("install-abandon" in c for c in llamadas),
+                    fallo in ("escritura", "commit"),
+                )
 
     def test_xapk_y_splits_incompletos(self):
         def elegir(nombres):
@@ -210,13 +251,21 @@ class Supervision(unittest.IsolatedAsyncioTestCase):
         respuestas = iter(["123", "", "456"])
 
         async def responder(*args, **kwargs):
+            if "resolve-activity" in args:
+                return "priority=0\ncom.waze/.FreeMapAppActivity"
+            if "start" in args:
+                self.assertEqual(args[3:5], ("-n", "com.waze/.FreeMapAppActivity"))
+                return "Starting"
             if "pidof" in args:
                 return next(respuestas)
 
         movil.pausa = AsyncMock(
             side_effect=[None, None, None, None, asyncio.CancelledError()]
         )
-        with patch("android.adb", side_effect=responder) as adb:
+        with (
+            patch("android.adb", side_effect=responder) as adb,
+            patch("android.usuario_listo", return_value=True),
+        ):
             with self.assertRaises(asyncio.CancelledError):
                 await movil.mantener_waze()
         self.assertEqual(len([c for c in adb.await_args_list if "start" in c.args]), 2)
@@ -224,6 +273,57 @@ class Supervision(unittest.IsolatedAsyncioTestCase):
             [e["waze"] for e in estados], [False, True, False, False, True]
         )
         self.assertIn("Nuevo intento", estados[2]["error"])
+
+    async def test_no_arranca_con_perfil_en_reinicio(self):
+        movil = self.crear()
+        movil.pausa = AsyncMock(side_effect=[None, asyncio.CancelledError()])
+        with (
+            patch("emulador.adb", side_effect=["BOOTING", "RUNNING_UNLOCKED"]),
+            patch(
+                "android.adb",
+                side_effect=["com.waze/.LaunchIconSantaActivity", "Starting"],
+            ) as adb,
+            self.assertRaises(asyncio.CancelledError),
+        ):
+            await movil.mantener_waze()
+        self.assertEqual(adb.await_count, 2)
+        self.assertIn("start", adb.await_args.args)
+        self.assertEqual(movil.pausa.await_args_list[0].args, (4,))
+
+    async def test_resuelve_solo_iconos_de_waze(self):
+        for dato in ["No activity found", "otro.app/.Inicio", "com.waze/.A;otro", ""]:
+            with patch("android.adb", return_value=dato) as adb:
+                self.assertIn("icono", await self.crear().lanzar())
+                self.assertEqual(adb.await_count, 1)
+        with patch(
+            "android.adb",
+            side_effect=[
+                "com.waze/com.waze.LaunchActivity",
+                "Error: Activity not started",
+            ],
+        ):
+            self.assertIn("no pudo abrir", await self.crear().lanzar())
+
+    async def test_boot_completed_no_basta_sin_perfil(self):
+        with (
+            patch(
+                "emulador.adb",
+                side_effect=[
+                    "1",
+                    "BOOTING",
+                    "1",
+                    "RUNNING_LOCKED",
+                    "1",
+                    "RUNNING_UNLOCKED",
+                ],
+            ),
+            patch("emulador.es_nuestro", return_value=True),
+            patch("emulador.asyncio.sleep", new=AsyncMock()) as pausa,
+            patch("emulador.descubrir", return_value=(8554, "temporal")) as canal,
+        ):
+            self.assertEqual(await emulador.esperar("AVD", None), (8554, "temporal"))
+        self.assertEqual(pausa.await_count, 2)
+        canal.assert_called_once_with("AVD")
 
     async def test_reconecta_tras_error_y_cierra_canal(self):
         movil = self.crear()
