@@ -15,8 +15,8 @@ export class Senales {
     m /= N * N; let q = 0; for (let i = 0; i < a.length; i++) { a[i] -= m; q += a[i] * a[i]; } q = Math.sqrt(q); if (q / N < 9 || mx < 60) return null; const s = T.map(([v, t]) => { let e = 0; for (let i = 0; i < t.length; i++) e += t[i] * a[i]; return [e / q, v]; }).sort((a, b) => b[0] - a[0]); return { v: s[0][1], p: s[0][0], m: s[0][0] - s[1][0] };
   }
   paso(px, t) { // devuelve el límite cuando la lectura es firme
-    this.vistas = []; for (const c of this.aros(px)) { const r = this.leer(px, c); if (!r || r.p < .55) continue; this.vistas.push({ c, ...r }); if (t - this.t > 2.5) this.votos = {}; this.t = t; const peso = (r.p - .45) * Math.min(1, c[2] / 22) * (.3 + Math.min(1, r.m * 6)) * 4; this.votos[r.v] = (this.votos[r.v] || 0) + peso; }
-    const o = Object.entries(this.votos).sort((a, b) => b[1] - a[1]); if (this.vistas.length && o.length && o[0][1] > 1.6 && o[0][1] > 1.6 * (o[1]?.[1] || 0) && this.rec !== o[0][0] + '@' + this.serie(t)) { this.rec = o[0][0] + '@' + this.serie(t); return +o[0][0]; } return null;
+    this.vistas = []; for (const c of this.aros(px)) { const r = this.leer(px, c); if (!r || r.p < .55) continue; this.vistas.push({ c, ...r }); if (t - this.t > 2.5) { this.votos = {}; this.nv = {}; } (this.nv ||= {})[r.v] = (this.nv[r.v] || 0) + 1; this.t = t; const peso = (r.p - .45) * Math.min(1, c[2] / 22) * (.3 + Math.min(1, r.m * 6)) * 4; this.votos[r.v] = (this.votos[r.v] || 0) + peso; }
+    const o = Object.entries(this.votos).sort((a, b) => b[1] - a[1]); const nv = this.nv || {}, tot = Object.values(nv).reduce((a, b) => a + b, 0); if (this.vistas.length && o.length && (o[0][1] > 1.6 || (nv[o[0][0]] >= 3 && nv[o[0][0]] > .7 * tot && o[0][1] > .35)) && o[0][1] > 1.6 * (o[1]?.[1] || 0) && this.rec !== o[0][0] + '@' + this.serie(t)) { this.rec = o[0][0] + '@' + this.serie(t); return +o[0][0]; } return null;
   }
   serie(t) { if (t - (this.ts ?? -9) > 2.5) this.ns = (this.ns || 0) + 1; this.ts = t; return this.ns; }
 }
