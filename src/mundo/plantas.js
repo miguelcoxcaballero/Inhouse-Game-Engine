@@ -113,9 +113,36 @@ function matCorteza(k, gris = 0, tono = vec3(1), rep = vec2(1)) {
   const m = matNodo(), c = capa(k, uv().mul(rep)), l = dot(c.c, vec3(.3, .59, .11)), n = ruido(positionWorld.xz.add(positionWorld.y.mul(.37)).div(3.3)), pie = smoothstep(.9, 0, positionLocal.y.add(n.r.mul(.5))); let q = mix(c.c, vec3(l), gris).mul(tono).mul(mix(.78, 1.16, n.g)); q = mix(q, vec3(.055, .068, .028).mul(l.mul(3).add(.5)), smoothstep(.55, .75, n.b).mul(smoothstep(.1, -.6, normalWorldGeometry.z)).mul(.55)); // musgo en la cara de umbría
   m.colorNode = q.mul(mix(1, .55, pie)); m.roughnessNode = c.r.mul(.25).add(.72); m.aoNode = c.o; m.normalNode = normalMap(vec3(c.n.mul(.5).add(.5), 1), vec2(1.3)); return m;
 }
-function palmera(r, k) {
-  const L = [], H = 7.6, cen = V3(0, H - .6, 0), n = Math.round(46 * k); const P = [], N = [], U = [], A = [], I = [], [cx, cy] = cel(12);
-  for (let i = 0; i < n; i++) { const a = i * 2.39996, el = lerp(1.25, -.75, Math.pow(i / n, .85)), len = r.range(2.5, 3.1), w = 1.05 * (k < .6 ? 1.3 : 1), dir = V3(Math.cos(a), 0, Math.sin(a)), der = V3(-dir.z, 0, dir.x), b = P.length / 3; let x = .1, y = H, e = el; const sg = k > .6 ? 6 : 3; for (let j = 0; j <= sg; j++) { const t = j / sg; for (const s of [-1, 0, 1]) { const o = dir.clone().multiplyScalar(x).addScaledVector(der, s * w / 2); P.push(o.x, y - (s ? .20 * Math.sin(t * 3) : 0), o.z); const m = V3(o.x, 1.1 + (y - H) * .3, o.z).normalize(); N.push(m.x, m.y, m.z); U.push(cx + .125 + s * .12, cy + (.003 + t * .244) * ALTO); A.push(clamp(.55 + .5 * (y - H + 1.2), .3, 1), t); } x += Math.cos(e) * len / sg; y += Math.sin(e) * len / sg; e -= 1.25 / sg; } for (let j = 0; j < sg; j++) for (let s = 0; s < 2; s++) { const c = b + j * 3 + s; I.push(c, c + 1, c + 3, c + 1, c + 4, c + 3); } if (i % 2 === 0) L.push({ o: V3(dir.x * .1, H, dir.z * .1), dir: V3(dir.x * Math.cos(el - .5), Math.sin(el - .5), dir.z * Math.cos(el - .5)), der: V3(-dir.z * .8, .4, dir.x * .8).normalize(), w: 1.1, h: len, c: 12, som: .8 }); }
+function palmera(r, k, largos) {
+  const L = [], H = 7.6, n = Math.round(largos.length * k);
+  const P = [], N = [], U = [], A = [], I = [], [cx, cy] = cel(12);
+  for (let i = 0; i < n; i++) {
+    // Mismas pencas y puntas en ambas mallas. En la sencilla se conserva un
+    // subconjunto que cubre todo el abanico y se omiten los cortes intermedios.
+    const u = Math.round(i * (largos.length - 1) / (n - 1));
+    const a = u * 2.39996, el = lerp(1.25, -.75, Math.pow(u / largos.length, .85));
+    const len = largos[u], w = 1.05 * (k < .6 ? r.range(1.15, 1.3) : 1);
+    const dir = V3(Math.cos(a), 0, Math.sin(a)), der = V3(-dir.z, 0, dir.x), b = P.length / 3;
+    let x = .1, y = H, e = el;
+    const sg = k > .6 ? 6 : 3;
+    for (let j = 0; j <= 6; j++) {
+      const t = j / 6;
+      if (j % (6 / sg) === 0) for (const s of [-1, 0, 1]) {
+        const o = dir.clone().multiplyScalar(x).addScaledVector(der, s * w / 2);
+        P.push(o.x, y - (s ? .20 * Math.sin(t * 3) : 0), o.z);
+        const m = V3(o.x, 1.1 + (y - H) * .3, o.z).normalize();
+        N.push(m.x, m.y, m.z);
+        U.push(cx + .125 + s * .12, cy + (.003 + t * .244) * ALTO);
+        A.push(clamp(.55 + .5 * (y - H + 1.2), .3, 1), t);
+      }
+      x += Math.cos(e) * len / 6; y += Math.sin(e) * len / 6; e -= 1.25 / 6;
+    }
+    for (let j = 0; j < sg; j++) for (let s = 0; s < 2; s++) {
+      const c = b + j * 3 + s;
+      I.push(c, c + 1, c + 3, c + 1, c + 4, c + 3);
+    }
+    if (i % 2 === 0) L.push({ o: V3(dir.x * .1, H, dir.z * .1), dir: V3(dir.x * Math.cos(el - .5), Math.sin(el - .5), dir.z * Math.cos(el - .5)), der: V3(-dir.z * .8, .4, dir.x * .8).normalize(), w: 1.1, h: len, c: 12, som: .8 });
+  }
   const g = new THREE.CylinderGeometry(.17, .24, H + .3, k > .6 ? 14 : 8, 12); { const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const f = 1 + .07 * Math.sin(q.getY(i) * 9) + (q.getY(i) > H / 2 - .6 ? .35 : 0); q.setX(i, q.getX(i) * f); q.setZ(i, q.getZ(i) * f); } } g.translate(0, H / 2 - .15, 0); { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * .48, u.getY(i) * 5); } g.computeVertexNormals();
   return { h: geo(P, I, { uv: [U, 2], aH: [A, 2] }, N), t: g.toNonIndexed(), L };
 }
@@ -125,11 +152,23 @@ function piedra() { // canto irregular de 80 caras, apoyado en el suelo
   const g = new THREE.IcosahedronGeometry(1, 1), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = 1 + .20 * Math.sin(x * 3.1 + y * 2.3) + .16 * Math.sin(z * 4.3 - x * 1.7 + 1) + .10 * Math.sin(y * 7 + z * 5); P.setXYZ(i, x * k, Math.max(-.25, y * k * .62), z * k * .8); } g.deleteAttribute('uv'); g.computeVertexNormals(); return g;
 }
 function matPiedra() { const m = matNodo(), q = capa('roca', positionWorld.xz.add(positionWorld.y.mul(.7)).div(1.7)), r = ruido(positionWorld.xz.div(1.9)); m.colorNode = mix(vec3(dot(q.c, vec3(.3, .59, .11))), q.c, .45).mul(1.35).mul(mix(.6, 1.15, normalWorldGeometry.y.mul(.5).add(.5))).mul(r.r.mul(.4).add(.8)); m.roughnessNode = float(.93); return m; }
+// Generar los dos niveles juntos permite comprobarlos sin gráfica y hornear la
+// vista lejana a partir de la misma planta.
+export function mallasPlanta(k, r, especies = E) {
+  if (k === 'palmera') {
+    const largos = Array.from({ length: 46 }, () => r.range(2.5, 3.1));
+    const a = palmera(r, 1, largos), b = palmera(r, .55, largos);
+    return { a, b, e: { copa: [0, 7.6, 0, 2.6, 1.6, 2.6], t: 1.2, tronco: [7.4, .2, .15] } };
+  }
+  const q = Math.floor(r() * 1e9), e = especies[k];
+  return { a: arbol(e, rng(q), 1), b: arbol(e, rng(q), .42), e };
+}
+
 export class Vegetacion {
   constructor(road, escena, cal) {
     A2C.v = cal.msaa > 0;
     this.cal = cal; this.mx = 1; this.mz = 0; let T0; const r = rng(road.seed * 7 + 5), mh = matHoja(T.follaje, 2048, T.follajeN), mt = matCorteza('corteza', .25, vec3(.85, .82, .80)), mg = matCorteza('corteza', .85, vec3(1.15, 1.12, 1.05)), ml = matCorteza('corteza_platano', .25, vec3(1.0, .97, .93), vec2(1, 1.2)), mp = matCorteza('corteza_palmera', .1);
-    const E = this.especies(), noms = [...Object.keys(E), 'palmera'], esp = noms.map(k => { if (k === 'palmera') { const a = palmera(r, 1); return { a, b: palmera(r, .55), e: { copa: [0, 7.6, 0, 2.6, 1.6, 2.6], t: 1.2, tronco: [7.4, .2, .15] } }; } const q = Math.floor(r() * 1e9), a = arbol(E[k], rng(q), 1); return { a, b: arbol(E[k], rng(q), .42), e: E[k] }; });
+    const E = this.especies(), noms = [...Object.keys(E), 'palmera'], esp = noms.map(k => mallasPlanta(k, r, E));
     const im = hornea(T.render, esp), mi = matLejos(im); this.tipos = {}; const g = this.grupo = new THREE.Group(); escena.add(g);
     const malla = (ge, m, n, som) => { const o = new THREE.InstancedMesh(ge, m, n); o.setColorAt(0, new THREE.Color(1, 1, 1)); o.count = 0; o.frustumCulled = false; o.castShadow = som; o.receiveShadow = true; /* sin DynamicDrawUsage: con él, three vuelve a subir la matriz entera en cada pasada (15 MB por fotograma) */ g.add(o); return o; };
     noms.forEach((k, i) => { const { a, b } = esp[i], mb = k === 'palmera' ? mp : /^platano/.test(k) ? ml : /^pino|cipres/.test(k) ? mt : mg, arb = !!a.t; this.tipos[k] = { e: esp[i].e, tin: esp[i].e.tin || [1, 1, 1], arb, tope: arb ? [24, 150] : [70, 400], M: [], C: [], P: [], d: (arb ? [38, 130, 2600] : [26, 75, 200]).map(v => v * (v < 1000 ? cal.lod : 1)), n: [arb ? [malla(a.h, mh, 160, true), malla(a.t, mb, 160, true)] : [malla(a.h, mh, 400, true)], arb ? [malla(b.h, mh, 1200, true), malla(b.t, mb, 1200, true)] : [malla(b.h, mh, 2500, false)], [malla(placa(im.info[i].R, im.info[i].H, i, esp[i].e.inc ?? .02), mi, arb ? 9000 : 4000, false)]] }; const t = this.tipos[k], ms = t.n; ms[2][0].receiveShadow = false; /* la placa no se da sombra a sí misma */ t.b = ms.map((L, l) => { for (const o of L.slice(1)) { o.instanceMatrix.dispose?.(); o.instanceMatrix = L[0].instanceMatrix; o.instanceColor = L[0].instanceColor; } const max = L[0].instanceMatrix.count; if (l === 2) return { max, A: L[0].instanceMatrix.array, B: L[0].instanceColor.array, S: [L] }; /* delante y detrás por separado, y cada mitad ordenada por distancia: así cada pasada dibuja solo su parte (recorte.js) */ const T = L.map((o, j) => { const q = malla(o.geometry, o.material, max, o.castShadow); if (j) { q.instanceMatrix = T0.instanceMatrix; q.instanceColor = T0.instanceColor; } else T0 = q; return q; }); const b = { max, A: new Float32Array(max * 16), B: new Float32Array(max * 3), S: [L, T] }; for (const X of b.S) { let y0 = 1e9, y1 = -1e9, r = 0; for (const o of X) { const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) { y0 = Math.min(y0, P.getY(i)); y1 = Math.max(y1, P.getY(i)); r = Math.max(r, Math.hypot(P.getX(i), P.getZ(i))); } } X.esf = new Float32Array(max * 4); X.cy = (y0 + y1) / 2; X.r = Math.hypot(r, (y1 - y0) / 2) + .1; X.n = 0; } return b; }); });
