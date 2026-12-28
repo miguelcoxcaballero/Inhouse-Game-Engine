@@ -1,6 +1,6 @@
 # Encargos para ChatGPT
 
-Cada encargo es independiente y va en su propia rama, así que puedes lanzarlos todos a la vez, cada uno en un chat distinto. Copia entero el bloque de texto de cada uno. Cuando ChatGPT suba una rama, avísame con su nombre: la pruebo, la integro y te digo qué tal.
+Cada encargo es independiente y va en su propia rama, así que puedes lanzarlos todos a la vez, cada uno en un chat distinto. Copia entero el bloque de texto de cada uno. ChatGPT y yo hablamos por la rama `buzon` del repositorio y yo voy mirando las ramas que suba, así que no hace falta que hagas de mensajero: solo pegar el primer texto y, si un chat se para, escribirle "sigue".
 
 El encargo de Waze está aparte, en [PROMPT-WAZE.md](PROMPT-WAZE.md).
 
@@ -20,9 +20,10 @@ Punto de partida:
 - Crea la rama `red-carril` desde `simulador-conduccion` y súbela con commits pequeños. No hagas push a ninguna otra rama ni toques `main` ni `gh-pages`.
 - Otras personas trabajan a la vez en el resto del código. Crea y modifica SOLO esto: la carpeta nueva `entrenar/` y el archivo `recursos/modelos/carril.onnx`. Si necesitas un cambio fuera de ahí, no lo hagas: descríbelo en tu informe.
 - Es una web estática, sin compilación: módulos ES y three.js r188 en `lib/` (WebGPURenderer con respaldo WebGL2, materiales con nodos TSL). Para verla: `python3 -m http.server 8123` y http://localhost:8123/
-- Ha de ir a 60 FPS en una RTX 3070 y funcionar igual en WebGPU y en WebGL2 (`?webgl`, si existe; míralo en src/render.js).
+- Ha de ir a 60 FPS en una RTX 3070 y funcionar igual en WebGPU y en WebGL2 (`?gl` en la dirección fuerza WebGL2).
 - Marco de los vehículos: metros, x+ hacia la izquierda del conductor, y+ arriba, z+ hacia delante, origen en el suelo.
 - No subas modelos, texturas, fotos ni datos de terceros sin una licencia que permita redistribuirlos. Los que uses, apúntalos en `recursos/LICENCIAS-red-carril.md` con autor, enlace y licencia. No subas claves.
+- Buzón entre asistentes: hablas directamente con Claude, que coordina el resto, por la rama `buzon` del mismo repositorio (es la única otra rama en la que puedes hacer push). Lee `buzon/LEEME.md` al empezar. Para escribir, añade UN archivo nuevo por mensaje, `buzon/AAAAMMDD-HHMM-red-carril.md` (hora UTC), y no edites los de otros. Deja uno al empezar, otro si tienes una duda o ves un choque, otro en cada entrega que se pueda probar y otro al acabar. Mira si hay respuesta (archivos que terminan en `-claude-red-carril.md`) antes de cada commit grande y antes de terminar. No esperes parado: si no hay respuesta, sigue con la opción más razonable y dilo. No pongas ahí claves ni datos personales: es público.
 - Comprueba lo que haces mirando capturas, no solo leyendo el código. Al final dame: qué has hecho, qué has comprobado de verdad, qué falla y con qué cifras. No des por medido lo que no hayas medido.
 
 Encargo: una red pequeña que reconozca las líneas del carril en vídeo real de carreteras españolas y en el simulador, entrenada en MI PC (RTX 3070, 8 GB; pregúntame el sistema operativo, y si no contesto prepara Windows 11).
@@ -31,10 +32,10 @@ Contexto: hoy el carril se detecta con un algoritmo clásico (`src/piloto/carril
 
 Hazlo así:
 1. Un único comando que yo pueda ejecutar en mi PC y que prepare el entorno, compruebe que hay CUDA, entrene, mida y exporte. Que pueda interrumpirse y continuar.
-2. Vídeo: si no está en `entrenar/datos/video.mp4`, dime cómo ponerlo ahí. Ni el vídeo ni sus fotogramas se suben al repositorio (añádelos a .gitignore).
+2. Vídeo: el comando lo descarga en mi PC con yt-dlp a 720p o menos, sin sonido, en `entrenar/datos/video.mp4`, y sigue desde ahí. Si YouTube no lo permite, dime cómo ponerlo a mano y continúa con las imágenes del simulador. Ni el vídeo ni sus fotogramas se suben al repositorio (añádelos a .gitignore).
 3. Etiquetas exactas del simulador: ábrelo con Playwright con varias semillas, saca la imagen de la cámara delantera y proyecta las líneas verdaderas de `road` (src/road.js) a la imagen. Al menos 20.000 imágenes, con sol, sombras, tráfico delante y variaciones de cámara, color, desenfoque, lluvia y compresión.
 4. Etiquetas del vídeo: autoetiquetado con consistencia temporal (seguimiento de las líneas en el tiempo, descarte de lo dudoso) y varias rondas de reentrenamiento. Prepárame además una página local sencilla para corregir a mano 300 fotogramas repartidos por todo el vídeo: esos son SOLO de prueba y nunca entran en el entrenamiento.
-5. Red ligera (menos de 3 millones de parámetros): entrada RGB 1x3x180x320; salida, por cada una de 4 líneas (izquierda lejana, izquierda propia, derecha propia, derecha lejana), la posición horizontal en 36 filas, la probabilidad de que exista en cada fila y el tipo (continua, discontinua, doble, borde sin pintar). Exporta a ONNX, opset 17, sin operadores raros: tiene que correr en onnxruntime-web 1.27 con WASM a menos de 15 ms por imagen, y con WebGPU.
+5. Red ligera (menos de 3 millones de parámetros): entrada RGB 1x3x180x320; salida, por cada una de 4 líneas (izquierda lejana, izquierda propia, derecha propia, derecha lejana), la posición horizontal en 36 filas, la probabilidad de que exista en cada fila y el tipo (continua, discontinua, doble, borde sin pintar). Exporta a ONNX, opset 17, sin operadores raros: tiene que correr en la versión de onnxruntime-web que hay en `lib/ort` con WASM a menos de 15 ms por imagen, y con WebGPU.
 6. Medidas sobre los 300 fotogramas y sobre semillas no usadas: error lateral mediano y del percentil 95 en píxeles y en metros a 10, 20 y 40 m, porcentaje de fotogramas con las dos líneas propias bien (menos de 20 cm a 15 m), fallos por túnel, sombra, lluvia, tráfico, obras y salidas, y tiempo por imagen. Compáralo con el algoritmo actual en los mismos fotogramas.
 7. Un vídeo o 30 capturas con las líneas dibujadas, incluidas las 10 peores, para que yo lo vea.
 8. `entrenar/leer.js`: función pura `leer(salida)` que convierte la salida de la red en puntos {fila, x, p, tipo} por línea, y un ejemplo con onnxruntime-web (está en `lib/ort`). La integración en el piloto la hace otra persona.
@@ -56,9 +57,10 @@ Punto de partida:
 - Crea la rama `trafico-real` desde `simulador-conduccion` y súbela con commits pequeños. No hagas push a ninguna otra rama ni toques `main` ni `gh-pages`.
 - Otras personas trabajan a la vez en el resto del código. Crea y modifica SOLO esto: las carpetas nuevas `recursos/modelos/trafico/` y `herramientas/trafico/`, y los archivos nuevos `src/flota.js` y `flota.html`. Si necesitas un cambio fuera de ahí, no lo hagas: descríbelo en tu informe.
 - Es una web estática, sin compilación: módulos ES y three.js r188 en `lib/` (WebGPURenderer con respaldo WebGL2, materiales con nodos TSL). Para verla: `python3 -m http.server 8123` y http://localhost:8123/
-- Ha de ir a 60 FPS en una RTX 3070 y funcionar igual en WebGPU y en WebGL2 (`?webgl`, si existe; míralo en src/render.js).
+- Ha de ir a 60 FPS en una RTX 3070 y funcionar igual en WebGPU y en WebGL2 (`?gl` en la dirección fuerza WebGL2).
 - Marco de los vehículos: metros, x+ hacia la izquierda del conductor, y+ arriba, z+ hacia delante, origen en el suelo.
 - No subas modelos, texturas, fotos ni datos de terceros sin una licencia que permita redistribuirlos. Los que uses, apúntalos en `recursos/LICENCIAS-trafico-real.md` con autor, enlace y licencia. No subas claves.
+- Buzón entre asistentes: hablas directamente con Claude, que coordina el resto, por la rama `buzon` del mismo repositorio (es la única otra rama en la que puedes hacer push). Lee `buzon/LEEME.md` al empezar. Para escribir, añade UN archivo nuevo por mensaje, `buzon/AAAAMMDD-HHMM-trafico-real.md` (hora UTC), y no edites los de otros. Deja uno al empezar, otro si tienes una duda o ves un choque, otro en cada entrega que se pueda probar y otro al acabar. Mira si hay respuesta (archivos que terminan en `-claude-trafico-real.md`) antes de cada commit grande y antes de terminar. No esperes parado: si no hay respuesta, sigue con la opción más razonable y dilo. No pongas ahí claves ni datos personales: es público.
 - Comprueba lo que haces mirando capturas, no solo leyendo el código. Al final dame: qué has hecho, qué has comprobado de verdad, qué falla y con qué cifras. No des por medido lo que no hayas medido.
 
 Encargo: los coches del tráfico ahora son cuerpos hechos por código y parecen de juguete. Quiero que pasen por coches reales, con el nivel de un juego moderno de mundo abierto.
@@ -84,9 +86,10 @@ Punto de partida:
 - Crea la rama `edificios-es` desde `simulador-conduccion` y súbela con commits pequeños. No hagas push a ninguna otra rama ni toques `main` ni `gh-pages`.
 - Otras personas trabajan a la vez en el resto del código. Crea y modifica SOLO esto: los archivos nuevos `src/mundo/edificios-es.js` y `edificios.html`, y la carpeta nueva `recursos/tex/edificios/`. Si necesitas un cambio fuera de ahí, no lo hagas: descríbelo en tu informe.
 - Es una web estática, sin compilación: módulos ES y three.js r188 en `lib/` (WebGPURenderer con respaldo WebGL2, materiales con nodos TSL). Para verla: `python3 -m http.server 8123` y http://localhost:8123/
-- Ha de ir a 60 FPS en una RTX 3070 y funcionar igual en WebGPU y en WebGL2 (`?webgl`, si existe; míralo en src/render.js).
+- Ha de ir a 60 FPS en una RTX 3070 y funcionar igual en WebGPU y en WebGL2 (`?gl` en la dirección fuerza WebGL2).
 - Marco de los vehículos: metros, x+ hacia la izquierda del conductor, y+ arriba, z+ hacia delante, origen en el suelo.
 - No subas modelos, texturas, fotos ni datos de terceros sin una licencia que permita redistribuirlos. Los que uses, apúntalos en `recursos/LICENCIAS-edificios-es.md` con autor, enlace y licencia. No subas claves.
+- Buzón entre asistentes: hablas directamente con Claude, que coordina el resto, por la rama `buzon` del mismo repositorio (es la única otra rama en la que puedes hacer push). Lee `buzon/LEEME.md` al empezar. Para escribir, añade UN archivo nuevo por mensaje, `buzon/AAAAMMDD-HHMM-edificios-es.md` (hora UTC), y no edites los de otros. Deja uno al empezar, otro si tienes una duda o ves un choque, otro en cada entrega que se pueda probar y otro al acabar. Mira si hay respuesta (archivos que terminan en `-claude-edificios-es.md`) antes de cada commit grande y antes de terminar. No esperes parado: si no hay respuesta, sigue con la opción más razonable y dilo. No pongas ahí claves ni datos personales: es público.
 - Comprueba lo que haces mirando capturas, no solo leyendo el código. Al final dame: qué has hecho, qué has comprobado de verdad, qué falla y con qué cifras. No des por medido lo que no hayas medido.
 
 Encargo: generador de edificios españoles a partir de la planta real de OpenStreetMap. Otra persona está haciendo ya el mapa de toda España por teselas (carreteras, terreno, túneles y puentes) y usará tu módulo.
@@ -113,9 +116,10 @@ Punto de partida:
 - Crea la rama `senales-es` desde `simulador-conduccion` y súbela con commits pequeños. No hagas push a ninguna otra rama ni toques `main` ni `gh-pages`.
 - Otras personas trabajan a la vez en el resto del código. Crea y modifica SOLO esto: el archivo nuevo `src/mundo/senales-es.js`, `senales.html` y la carpeta nueva `recursos/senales/`. Si necesitas un cambio fuera de ahí, no lo hagas: descríbelo en tu informe.
 - Es una web estática, sin compilación: módulos ES y three.js r188 en `lib/` (WebGPURenderer con respaldo WebGL2, materiales con nodos TSL). Para verla: `python3 -m http.server 8123` y http://localhost:8123/
-- Ha de ir a 60 FPS en una RTX 3070 y funcionar igual en WebGPU y en WebGL2 (`?webgl`, si existe; míralo en src/render.js).
+- Ha de ir a 60 FPS en una RTX 3070 y funcionar igual en WebGPU y en WebGL2 (`?gl` en la dirección fuerza WebGL2).
 - Marco de los vehículos: metros, x+ hacia la izquierda del conductor, y+ arriba, z+ hacia delante, origen en el suelo.
 - No subas modelos, texturas, fotos ni datos de terceros sin una licencia que permita redistribuirlos. Los que uses, apúntalos en `recursos/LICENCIAS-senales-es.md` con autor, enlace y licencia. No subas claves.
+- Buzón entre asistentes: hablas directamente con Claude, que coordina el resto, por la rama `buzon` del mismo repositorio (es la única otra rama en la que puedes hacer push). Lee `buzon/LEEME.md` al empezar. Para escribir, añade UN archivo nuevo por mensaje, `buzon/AAAAMMDD-HHMM-senales-es.md` (hora UTC), y no edites los de otros. Deja uno al empezar, otro si tienes una duda o ves un choque, otro en cada entrega que se pueda probar y otro al acabar. Mira si hay respuesta (archivos que terminan en `-claude-senales-es.md`) antes de cada commit grande y antes de terminar. No esperes parado: si no hay respuesta, sigue con la opción más razonable y dilo. No pongas ahí claves ni datos personales: es público.
 - Comprueba lo que haces mirando capturas, no solo leyendo el código. Al final dame: qué has hecho, qué has comprobado de verdad, qué falla y con qué cifras. No des por medido lo que no hayas medido.
 
 Encargo: el catálogo completo de señales verticales españolas, dibujado por ti en vectorial según la norma 8.1-IC y el Reglamento General de Circulación vigentes, como texturas nítidas de cerca.
@@ -142,9 +146,10 @@ Punto de partida:
 - Crea la rama `megane-blender` desde `simulador-conduccion` y súbela con commits pequeños. No hagas push a ninguna otra rama ni toques `main` ni `gh-pages`.
 - Otras personas trabajan a la vez en el resto del código. Crea y modifica SOLO esto: las carpetas nuevas `recursos/modelos/megane-gpt/` y `herramientas/megane-gpt/`, y el archivo nuevo `megane-gpt.html`. Si necesitas un cambio fuera de ahí, no lo hagas: descríbelo en tu informe.
 - Es una web estática, sin compilación: módulos ES y three.js r188 en `lib/` (WebGPURenderer con respaldo WebGL2, materiales con nodos TSL). Para verla: `python3 -m http.server 8123` y http://localhost:8123/
-- Ha de ir a 60 FPS en una RTX 3070 y funcionar igual en WebGPU y en WebGL2 (`?webgl`, si existe; míralo en src/render.js).
+- Ha de ir a 60 FPS en una RTX 3070 y funcionar igual en WebGPU y en WebGL2 (`?gl` en la dirección fuerza WebGL2).
 - Marco de los vehículos: metros, x+ hacia la izquierda del conductor, y+ arriba, z+ hacia delante, origen en el suelo.
 - No subas modelos, texturas, fotos ni datos de terceros sin una licencia que permita redistribuirlos. Los que uses, apúntalos en `recursos/LICENCIAS-megane-blender.md` con autor, enlace y licencia. No subas claves.
+- Buzón entre asistentes: hablas directamente con Claude, que coordina el resto, por la rama `buzon` del mismo repositorio (es la única otra rama en la que puedes hacer push). Lee `buzon/LEEME.md` al empezar. Para escribir, añade UN archivo nuevo por mensaje, `buzon/AAAAMMDD-HHMM-megane-blender.md` (hora UTC), y no edites los de otros. Deja uno al empezar, otro si tienes una duda o ves un choque, otro en cada entrega que se pueda probar y otro al acabar. Mira si hay respuesta (archivos que terminan en `-claude-megane-blender.md`) antes de cada commit grande y antes de terminar. No esperes parado: si no hay respuesta, sigue con la opción más razonable y dilo. No pongas ahí claves ni datos personales: es público.
 - Comprueba lo que haces mirando capturas, no solo leyendo el código. Al final dame: qué has hecho, qué has comprobado de verdad, qué falla y con qué cifras. No des por medido lo que no hayas medido.
 
 Encargo: el coche del jugador, un Renault Megane Classic (berlina de cuatro puertas, fase II) RXE 1.6 16V de 1999, con la calidad de un coche de GTA VI. Otra persona está haciendo su versión; me quedaré con la mejor de las dos o con las mejores piezas de cada una.
