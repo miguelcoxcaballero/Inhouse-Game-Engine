@@ -1,19 +1,21 @@
-import { serie } from '/navegador/serie.mjs';
-import { instalar, abrirWaze } from '/navegador/instalacion.mjs';
-import { leerPaquete } from '/navegador/paquete.mjs';
-import { controles, conectarGPS, diagnosticoGPS } from '/navegador/entrada.mjs';
+import { serie } from '../navegador/serie.mjs';
+import { instalar, abrirWaze } from '../navegador/instalacion.mjs';
+import { leerPaquete } from '../navegador/paquete.mjs';
+import { controles, conectarGPS, diagnosticoGPS } from '../navegador/entrada.mjs';
 import { DISCO } from './almacen.mjs';
 import { dibujar } from './cuadros.mjs';
 
 const esperar = ms => new Promise(ok => setTimeout(ok, ms));
-const compositor = '/assets/virgl-5a655ceba950b72c/virgl.mjs';
+const compositor = './assets/virgl-5a655ceba950b72c/virgl.mjs';
 
 // Configuración de arranque de la imagen android-wasm con el compositor
 // kwdrm en WebGL2 o el framebuffer de Android en modo de compatibilidad.
 // Se arranca el disco privado, sin restaurar una imagen de RAM ajena.
 function parametros(gpu, ancho, alto, dpi) {
   const cmd = [
-    'console=hvc0', 'root=/dev/wda', 'rw', 'init=/init', 'devtmpfs.mount=0',
+    // Un /dev nuevo en cada arranque evita reutilizar propiedades y nodos obsoletos
+    // de Android al volver a abrir un disco con datos persistentes.
+    'console=hvc0', 'root=/dev/wda', 'rw', 'init=/init', 'devtmpfs.mount=1',
     'test_power.battery_capacity=80', 'test_power.ac_online=off', '--',
     'androidboot.redroid_gpu_mode=' + (gpu ? 'host' : 'guest'),
     'androidboot.selinux=permissive', 'androidboot.console=hvc0',
@@ -24,8 +26,8 @@ function parametros(gpu, ancho, alto, dpi) {
   return cmd.join(' ');
 }
 
-export async function arrancar({ canvas, gpu, ancho, disco, internet }, eventos) {
-  const sdk = await import('/assets/web-B3CKuBQ_.js');
+export async function arrancar({ canvas, gpu, ancho, disco, internet, integrado = false }, eventos) {
+  const sdk = integrado ? await import('./assets/web.mjs') : await import('./assets/web-B3CKuBQ_.js');
   if (!(await sdk.checkSupport()).ok) throw new Error('Actualiza Chrome o Edge de escritorio para ejecutar Android.');
   if (![360, 432, 540].includes(ancho)) throw new Error('Tamaño de pantalla desconocido.');
   const alto = ancho / 6 * 13, dpi = Math.round(ancho * 600 / 1440);
@@ -38,7 +40,7 @@ export async function arrancar({ canvas, gpu, ancho, disco, internet }, eventos)
     worker: true, memoryMiB: 3072, cpus: 4, initrd: null,
     cmdline: parametros(gpu, ancho, alto, dpi),
     display: { width: ancho, height: alto },
-    ...(gpu ? { gpu: true, gl: { module: new URL(compositor, location.href), forwarder: false } } : {}),
+    ...(gpu ? { gpu: true, gl: { module: new URL(integrado ? './assets/virgl.mjs' : compositor, import.meta.url), forwarder: false } } : {}),
     disks: [{ kind: 'http', url: new URL(disco, location.href).href, persist: DISCO }],
     vsock: true,
     ...(internet ? { net: { kind: 'net', backend: { kind: 'wisp', servers: [internet] } } } : {}),
