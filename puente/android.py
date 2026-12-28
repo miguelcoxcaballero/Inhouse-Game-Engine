@@ -122,6 +122,34 @@ class Android(Dispositivo):
                 return
         raise ErrorAndroid("Se perdió la conexión con Android. Reconectando…")
 
+    async def lanzar(self):
+        # MAIN + LAUNCHER con solo "-p" falla en Android 14 cuando el filtro no
+        # incluye DEFAULT. Resolver el icono activo también respeta sus alias.
+        intent = (
+            "-a",
+            "android.intent.action.MAIN",
+            "-c",
+            "android.intent.category.LAUNCHER",
+        )
+        respuesta = await adb(
+            "shell",
+            "cmd",
+            "package",
+            "resolve-activity",
+            "--brief",
+            *intent,
+            "-p",
+            "com.waze",
+            timeout=30,
+        )
+        nombre = respuesta.splitlines()[-1].strip() if respuesta else ""
+        if not re.fullmatch(r"com\.waze/(?:com\.waze)?\.[a-zA-Z0-9_.]+", nombre):
+            return "Android no encuentra el icono de Waze."
+        salida = await adb("shell", "am", "start", "-n", nombre, *intent, timeout=30)
+        if "Error" in salida or "Exception" in salida:
+            return "Android no pudo abrir Waze."
+        return None
+
     async def mantener_waze(self):
         demora = 2
         inicio = monotonic()
@@ -141,18 +169,14 @@ class Android(Dispositivo):
                     if demora == 2
                     else "Waze se cerró. Reabriendo…",
                 )
-                await adb(
-                    "shell",
-                    "am",
-                    "start",
-                    "-a",
-                    "android.intent.action.MAIN",
-                    "-c",
-                    "android.intent.category.LAUNCHER",
-                    "-p",
-                    "com.waze",
-                    timeout=30,
-                )
+                fallo = await self.lanzar()
+                if fallo:
+                    self.actualizar(
+                        waze=False, error=f"{fallo} Reintento en {demora} s."
+                    )
+                    await self.pausa(demora)
+                    demora = min(60, demora * 2)
+                    continue
                 await self.pausa(2)
                 abrir = False
             if re.fullmatch(r"\d+(?: +\d+)*", await adb("shell", "pidof", "com.waze")):

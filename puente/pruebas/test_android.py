@@ -251,6 +251,11 @@ class Supervision(unittest.IsolatedAsyncioTestCase):
         respuestas = iter(["123", "", "456"])
 
         async def responder(*args, **kwargs):
+            if "resolve-activity" in args:
+                return "priority=0\ncom.waze/.FreeMapAppActivity"
+            if "start" in args:
+                self.assertEqual(args[3:5], ("-n", "com.waze/.FreeMapAppActivity"))
+                return "Starting"
             if "pidof" in args:
                 return next(respuestas)
 
@@ -274,13 +279,30 @@ class Supervision(unittest.IsolatedAsyncioTestCase):
         movil.pausa = AsyncMock(side_effect=[None, asyncio.CancelledError()])
         with (
             patch("emulador.adb", side_effect=["BOOTING", "RUNNING_UNLOCKED"]),
-            patch("android.adb", return_value="Starting") as adb,
+            patch(
+                "android.adb",
+                side_effect=["com.waze/.LaunchIconSantaActivity", "Starting"],
+            ) as adb,
             self.assertRaises(asyncio.CancelledError),
         ):
             await movil.mantener_waze()
-        self.assertEqual(adb.await_count, 1)
+        self.assertEqual(adb.await_count, 2)
         self.assertIn("start", adb.await_args.args)
         self.assertEqual(movil.pausa.await_args_list[0].args, (4,))
+
+    async def test_resuelve_solo_iconos_de_waze(self):
+        for dato in ["No activity found", "otro.app/.Inicio", "com.waze/.A;otro", ""]:
+            with patch("android.adb", return_value=dato) as adb:
+                self.assertIn("icono", await self.crear().lanzar())
+                self.assertEqual(adb.await_count, 1)
+        with patch(
+            "android.adb",
+            side_effect=[
+                "com.waze/com.waze.LaunchActivity",
+                "Error: Activity not started",
+            ],
+        ):
+            self.assertIn("no pudo abrir", await self.crear().lanzar())
 
     async def test_boot_completed_no_basta_sin_perfil(self):
         with (
