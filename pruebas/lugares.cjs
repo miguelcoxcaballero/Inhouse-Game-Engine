@@ -9,5 +9,6 @@ const { chromium } = require('playwright'), P = process.env.PORT || 8123; let ma
   await p.fill('#lbus', '48.85, 2.35'); ok(/fuera de España/.test((await n())[0]), 'rechaza París'); await p.fill('#lbus', 'wasd'); ok(await p.evaluate('Math.abs(sim.coche?.v||0)<.01'), 'escribir no mueve el coche');
   if (process.argv[2]) await p.screenshot({ path: process.argv[2] });
   await p.fill('#lbus', 'Toledo'); await Promise.all([p.waitForURL(/mapa=es/), p.keyboard.press('Enter')]); const u = new URL(p.url()); ok(u.searchParams.get('lat') === '39.8628' && u.searchParams.get('gl') !== null, 'Intro lleva a Toledo y conserva los ajustes');
+  await p.goto(`http://localhost:${P}/index.html?gl&calidad=baja&aniso=1&dpr=1&simple`); await p.waitForFunction('document.querySelector("dialog[open]")', null, { timeout: 60000 }).then(() => ok(true, 'al abrir la web sin elegir, pregunta el lugar'), () => ok(false, 'al abrir la web sin elegir, pregunta el lugar')); if (process.argv[2]) await p.screenshot({ path: process.argv[2] });
   ok(!err.length, 'sin errores de página ' + err.join('|').slice(0, 200)); await b.close(); process.exit(mal ? 1 : 0);
 })();

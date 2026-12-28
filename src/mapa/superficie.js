@@ -4,12 +4,12 @@ import { Rejilla } from './grafo.js';
 import { clamp, lerp, sstep } from '../util.js';
 export class Superficie {
   constructor(terreno) { this.T = terreno; this.G = new Rejilla(32); this.D = new Rejilla(32); this.M = new Rejilla(24); this.vias = new Map(); this.r = {}; }
-  meteVia(v) { this.vias.set(v.id, v); for (let i = 0; i + 1 < v.n; i++) { const m = Math.max(v.pl[i] + v.al[i], v.pr_[i] + v.ar[i], v.pl[i + 1] + v.al[i + 1], v.pr_[i + 1] + v.ar[i + 1]) + 20; this.G.mete(Math.min(v.x[i], v.x[i + 1]) - m, Math.min(v.z[i], v.z[i + 1]) - m, Math.max(v.x[i], v.x[i + 1]) + m, Math.max(v.z[i], v.z[i + 1]) + m, { v, i }); } }
+  meteVia(v) { this.vias.set(v.id, v); for (let i = 0; i + 1 < v.n; i++) { const m = Math.max(v.pl[i] + v.al[i], v.pr_[i] + v.ar[i], v.pl[i + 1] + v.al[i + 1], v.pr_[i + 1] + v.ar[i + 1]) + 20; this.G.mete(Math.min(v.x[i], v.x[i + 1]) - m, Math.min(v.z[i], v.z[i + 1]) - m, Math.max(v.x[i], v.x[i + 1]) + m, Math.max(v.z[i], v.z[i + 1]) + m, { v, i, w: m - 19.9 }); } }
   meteDisco(d) { this.D.mete(d.x - d.r, d.z - d.r, d.x + d.r, d.z + d.r, d); }
   meteMuro(m) { this.M.mete(m[0], m[1], m[2], m[3], m); }
   // calzadas y aceras que cubren el punto. f(v, i, y, u, ancho, enAcera)
   cubre(x, z, f, mas = 0) {
-    for (const q of this.G.en(x, z)) { const v = q.v, i = q.i, p = proy(v, i, x, z); if (p.d > 40) continue; const t = tin(v, i, x, z); if (t < -1e-4 && (i > 0 || p.tt < -.001) || t > 1.0001 && (i < v.n - 2 || p.tt > 1.001)) continue; const u = p.u, k = clamp(t, 0, 1), W = u < 0 ? lerp(v.pl[i], v.pl[i + 1], k) : lerp(v.pr_[i], v.pr_[i + 1], k), A = u < 0 ? v.al[i] : v.ar[i], d = p.d; if (d > W + A + mas) continue; f(v, i, u, d, W, A); }
+    for (const q of this.G.en(x, z)) { const v = q.v, i = q.i, p = proy(v, i, x, z); if (p.d > q.w + mas) continue; const t = tin(v, i, x, z); if (t < -1e-4 && (i > 0 || p.tt < -.001) || t > 1.0001 && (i < v.n - 2 || p.tt > 1.001)) continue; const u = p.u, k = clamp(t, 0, 1), W = u < 0 ? lerp(v.pl[i], v.pl[i + 1], k) : lerp(v.pr_[i], v.pr_[i + 1], k), A = u < 0 ? v.al[i] : v.ar[i], d = p.d; if (d > W + A + mas) continue; f(v, i, u, d, W, A); }
   }
   // superficie bajo (x, z) para algo que está a la altura yr
   busca(x, z, yr, o = this.r) {
@@ -25,8 +25,8 @@ export class Superficie {
     let r = false; this.cubre(x, z, (v, i, u, d, W) => { if (r || v === no || d > W - holg) return; const yo = alturaVia(v, i, x, z); if (yo > y - bajo && yo < y + alto) r = true; }); return r || !!this.enDisco(x, z, y); }
   // terreno encajado con las vías en superficie: taludes donde no hay muro, y siempre por debajo del firme
   suelo(x, z, celda = 4) {
-    const T = this.T(x, z), m = new Map(); for (const { v, i } of this.G.en(x, z)) { if (v.br[i] === 2) continue; const p = proy(v, i, x, z), W = (p.u < 0 ? v.pl[i] + v.al[i] : v.pr_[i] + v.ar[i]), d = p.d - W; if (d > 20) continue; const o = m.get(v); if (!o || d < o.d) m.set(v, { d, y: lerp(v.y[i], v.y[i + 1], p.t), b: v.br[i], mu: v.mu[i] }); } if (!m.size) return T;
-    let n = 0, s = 0, tope = 1e9; for (const q of m.values()) { if (q.b === 1) { if (q.d < 1.5) tope = Math.min(tope, q.y - CANTO - .5); continue; } if (q.mu === 1 && q.d > 0) continue; const dh = q.y - T; if (q.mu === 2) { tope = Math.min(tope, q.y - .4 + Math.max(0, q.d - 1) * .8); continue; } const w = 1 - sstep(0, 3 + Math.min(17, 1.6 * Math.abs(dh)), q.d); n += w * dh; s += w; if (q.d < celda) tope = Math.min(tope, q.y - .4 * (1 - sstep(.4, celda, q.d)) + Math.max(0, q.d) * .6); }
+    const T = this.T(x, z), m = this.cs ||= []; let nm = 0; for (const { v, i } of this.G.en(x, z)) { if (v.br[i] === 2) continue; const p = proy(v, i, x, z), d = p.d - (p.u < 0 ? v.pl[i] + v.al[i] : v.pr_[i] + v.ar[i]); if (d > 20) continue; let k = 0; while (k < nm && m[k].v !== v) k++; if (k === nm) { if (!m[nm]) m.push({ v: null, d: 0, y: 0, b: 0, mu: 0 }); nm++; } else if (d >= m[k].d) continue; const o = m[k]; o.v = v; o.d = d; o.y = lerp(v.y[i], v.y[i + 1], p.t); o.b = v.br[i]; o.mu = v.mu[i]; } if (!nm) return T;
+    let n = 0, s = 0, tope = 1e9; for (let k = 0; k < nm; k++) { const q = m[k]; if (q.b === 1) { if (q.d < 1.5) tope = Math.min(tope, q.y - CANTO - .5); continue; } if (q.mu === 1 && q.d > 0) continue; const dh = q.y - T; if (q.mu === 2) { tope = Math.min(tope, q.y - .4 + Math.max(0, q.d - 1) * .8); continue; } const w = 1 - sstep(0, 3 + Math.min(17, 1.6 * Math.abs(dh)), q.d); n += w * dh; s += w; if (q.d < celda) tope = Math.min(tope, q.y - .4 * (1 - sstep(.4, celda, q.d)) + Math.max(0, q.d) * .6); }
     return Math.min(T + n / Math.max(1, s), tope);
   }
 }

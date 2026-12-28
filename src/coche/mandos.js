@@ -8,7 +8,7 @@ import * as CM from './cabina-mat.js';
 import { Logica } from './mandos-logica.js';
 import { Cuadro, SIGNOS, ovalo, PX, en, RPM, VEL, GAS, TEM } from './mandos-cuadro.js';
 // puestos en el marco del coche: [x, y, z, inclinación en x]. La parte de arriba del volante y del cuadro se aleja del conductor.
-export const SITIO = { volante: [.36, .90, .36, .42], cuadro: [.36, .945, .60, .42], palanca: [0, .47, .30, 0], mano: [0, .45, -.13, 0], gas: [.25, .35, .95, 0], freno: [.36, .35, .95, 0], embrague: [.47, .35, .95, 0] };
+export const SITIO = { volante: [.36, .90, .36, .42], cuadro: [.36, .945, .60, .42], palanca: [0, .47, .30, 0], mano: [0, .45, -.13, 0], gas: [.25, .35, .885, 0], freno: [.36, .35, .885, 0], embrague: [.47, .35, .885, 0] };
 const PIVOTE = .255, E = new THREE.Euler(), MX = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().makeRotationFromEuler(E.set(rx, ry, rz)).setPosition(x, y, z);
 // marco local de cada puesto: x a la derecha del conductor, y arriba, z hacia sus ojos
 const marco = ([x, y, z, i]) => MX(x, y, z, i).multiply(MX(0, 0, 0, 0, Math.PI));
@@ -59,7 +59,7 @@ export class Mandos {
   // e: coche de fisica.js (dir en rad de rueda, + a la derecha; gas, freno, mano, embrague, marcha, atras, vx, rpm); x: { izq, der, on, faros, claxon, limpia }
   paso(e, dt, x = {}) {
     const L = this.logica.paso(e, Math.min(dt, .1), x), p = L.palanca, A = this.D, q = {
-      aro: MX(0, 0, 0, 0, 0, -L.aro), palI: MX(0, 0, 0, 0, 0, -.17 * L.inter), palD: MX(0, 0, 0, 0, 0, .12 * L.limpia), palanca: MX(0, 0, 0, -p.largo * .19, 0, -p.lado * .15), gas: MX(0, 0, 0, L.ped.gas * .24), freno: MX(0, 0, 0, L.ped.freno * .20), embrague: MX(0, 0, 0, L.ped.embrague * .36), mano: MX(0, 0, 0, .06 + L.mano * .40), nRpm: MX(0, 0, 0, 0, 0, L.angRpm * RAD), nVel: MX(0, 0, 0, 0, 0, L.angVel * RAD), nGas: MX(0, 0, 0, 0, 0, L.angGas * RAD), nTem: MX(0, 0, 0, 0, 0, L.angTemp * RAD) };
+      aro: MX(0, 0, 0, 0, 0, -L.aro), palI: MX(0, 0, 0, 0, 0, -.17 * L.inter), palD: MX(0, 0, 0, 0, 0, .12 * L.limpia), palanca: MX(0, 0, 0, -p.largo * .19, 0, -p.lado * .15), gas: MX(0, 0, 0, L.ped.gas * .20), freno: MX(0, 0, 0, L.ped.freno * .19), embrague: MX(0, 0, 0, L.ped.embrague * .28), mano: MX(0, 0, 0, .06 + L.mano * .40), nRpm: MX(0, 0, 0, 0, 0, L.angRpm * RAD), nVel: MX(0, 0, 0, 0, 0, L.angVel * RAD), nGas: MX(0, 0, 0, 0, 0, L.angGas * RAD), nTem: MX(0, 0, 0, 0, 0, L.angTemp * RAD) };
     q.cojin = q.aro.clone().multiply(MX(0, 0, -.0035 * L.claxon)); q.anillo = q.palI.clone().multiply(MX(0, 0, 0, L.luz * .7)); this.huesos.forEach(b => { b.matrixWorld.copy(A[b.name]); if (q[b.name]) b.matrixWorld.multiply(q[b.name]); }); this.noche.value = L.noche; this.cuadro.paso(L);
   }
 }
