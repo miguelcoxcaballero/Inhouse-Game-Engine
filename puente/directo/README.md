@@ -9,7 +9,7 @@ Funciona sin instalar ni descargar Android. La posición proviene del coche del 
 ## Waze
 
 1. Pulsa **Cargar Waze** y elige tu propio archivo de Waze: APK universal con biblioteca ARM64, APKM o XAPK completo. El `base.apk` suelto de un paquete dividido no sirve. El archivo no sale de tu navegador.
-2. La página baja sola Android y su núcleo (837 MB, solo la primera vez) de la rama `android-base` de este repositorio, comprueba cada bloque y los guarda. Si se corta, al pulsar otra vez sigue por donde iba.
+2. La página baja sola Android y su núcleo (837 MB) de la rama `android-base` de este repositorio, comprueba cada bloque y los guarda comprimidos. Si se corta, al pulsar otra vez sigue por donde iba. No hace falta liberar espacio: guarda los trozos que quepan y el resto se baja mientras Android los lee. Si el navegador no deja guardar el teléfono (incógnito o disco lleno), Android trabaja en memoria y la próxima vez hay que elegir el APK de nuevo.
 3. Android arranca, instala Waze y lo abre. Puede tardar varios minutos.
 4. Si Waze pide condiciones o permisos, decide personalmente. El móvil usa los datos simulados del coche. La web no solicita el GPS del PC. No uses cuentas personales en este entorno de pruebas.
 5. Pulsa **Apagar** para guardar. En visitas posteriores, en la misma URL y perfil del navegador, pulsa **Abrir Waze**. El instalador solo se invoca si eliges otro paquete. **Poner otro APK** permite sustituirlo por una versión con la misma firma.

@@ -21,7 +21,9 @@ async function activar() {
     scope:carpeta.href, updateViaCache:'none',
   });
   if (registro.scope !== carpeta.href) throw new Error('No se pudo aislar el móvil.');
-  if (registro.active?.state === 'activated') return;
+  // Con una versión nueva publicada hay que esperar a su worker: el anterior no entiende lo que se guarda ahora.
+  if (registro.active) await Promise.race([registro.update().catch(() => {}),new Promise(ok => setTimeout(ok,8000))]);
+  if (!registro.installing && !registro.waiting && registro.active?.state === 'activated') return;
   await new Promise((ok,error) => {
     const sw = registro.installing || registro.waiting || registro.active;
     if (!sw) return error(new Error('No se pudo activar el móvil.'));

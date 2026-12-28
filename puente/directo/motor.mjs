@@ -26,7 +26,7 @@ function parametros(gpu, ancho, alto, dpi) {
   return cmd.join(' ');
 }
 
-export async function arrancar({ canvas, gpu, ancho, disco, internet, integrado = false }, eventos) {
+export async function arrancar({ canvas, gpu, ancho, disco, internet, integrado = false, guardar = true }, eventos) {
   const sdk = integrado ? await import('./assets/web.mjs') : await import('./assets/web-B3CKuBQ_.js');
   if (!(await sdk.checkSupport()).ok) throw new Error('Actualiza Chrome o Edge de escritorio para ejecutar Android.');
   if (![360, 432, 540].includes(ancho)) throw new Error('Tamaño de pantalla desconocido.');
@@ -41,7 +41,7 @@ export async function arrancar({ canvas, gpu, ancho, disco, internet, integrado 
     cmdline: parametros(gpu, ancho, alto, dpi),
     display: { width: ancho, height: alto },
     ...(gpu ? { gpu: true, gl: { module: new URL(integrado ? './assets/virgl.mjs' : compositor, import.meta.url), forwarder: false } } : {}),
-    disks: [{ kind: 'http', url: new URL(disco, location.href).href, persist: DISCO }],
+    disks: [{ kind: 'http', url: new URL(disco, location.href).href, persist: guardar ? DISCO : undefined }],
     vsock: true,
     ...(internet ? { net: { kind: 'net', backend: { kind: 'wisp', servers: [internet] } } } : {}),
     sound: { onChunk: eventos.audio }, soundIn: true, camera: true,

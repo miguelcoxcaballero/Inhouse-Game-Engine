@@ -1,9 +1,12 @@
 // Solo se importan los ficheros base públicos cuyos SHA-256 constan en
 // el catálogo. El paquete del usuario se envía al instalador por otra vía.
+import { RESERVA, espacio } from './almacen.mjs';
 const raiz = new URL('./',import.meta.url);
 const llave = h => new URL('./sistema/cache/' + h, raiz).href;
 const abrir = i => caches.open('android-base-' + i.sha.slice(0,8));
 const marca = i => new URL('./sistema/importado/' + i.sha,raiz).href;
+const numero = n => String(n).padStart(3,'0');
+const llaveGrupo = n => new URL('./sistema/grupo/' + numero(n), raiz).href;
 export const nombreImagen = 'android-bl-30fe613b.ext4';
 export const nombreNucleo = 'unkernel-LNvgrJy9.wasm';
 
@@ -16,7 +19,8 @@ export async function disponibilidad(i) {
   const cache = await abrir(i);
   const lista = new Set((await cache.keys()).map(x => x.url));
   return {
-    imagen: lista.has(marca(i)) && i.bloques.every(h => h === null || lista.has(llave(h))),
+    imagen: (lista.has(marca(i)) && i.bloques.every(h => h === null || lista.has(llave(h)))) ||
+      (!!i.grupos && i.grupos.every((t,n) => lista.has(llaveGrupo(n)))),
     nucleo: lista.has(llave(i.nucleo[1])),
   };
 }
@@ -108,6 +112,9 @@ const espera = ms => new Promise(ok => setTimeout(ok,ms));
 const CORTE = 'Se ha cortado la descarga de Android. Pulsa otra vez y sigue por donde iba.';
 const DANO = 'La descarga de Android llegó dañada. Pulsa otra vez.';
 
+const abrirGzip = b => new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  .catch(() => { throw new Error(DANO); });
+
 // un intento, sin la caché del navegador (guardaba el 503 cinco minutos y lo repetía); si falla, descuenta lo que había sumado
 async function pedir(nombre, llega) {
   let sumado = 0, reloj;
@@ -118,42 +125,53 @@ async function pedir(nombre, llega) {
     const r = await fetch(origen + nombre, {cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer', redirect:'error', signal:corte.signal});
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const cuenta = new TransformStream({transform(b,c) { vivo(); sumado += b.byteLength; llega(b.byteLength); c.enqueue(b); }});
-    return await new Response(r.body.pipeThrough(cuenta).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    return await new Response(r.body.pipeThrough(cuenta)).arrayBuffer();
   } catch (e) { llega(-sumado); throw e; }
   finally { clearTimeout(reloj); }
 }
 
 // GitHub contesta 503 a ratos en un trozo suelto: ese se aparta, siguen los demás y se vuelve a él más tarde.
 // Solo se rinde si en `limite` ms no ha entrado ningún trozo.
-export async function bajarAndroid(i, progreso, {pausas = [2000,5000,15000,30000], limite = 150000} = {}) {
-  const cache = await abrir(i);
+// Guarda los trozos comprimidos (840 MB) y solo los que quepan dejando `reserva` para el teléfono.
+// Los que falten los baja el worker cuando Android los lee, así que la falta de espacio nunca impide arrancar.
+// Devuelve si ha quedado guardado entero.
+export async function bajarAndroid(i, progreso, {pausas = [2000,5000,15000,30000], limite = 150000, reserva = RESERVA} = {}) {
+  const cache = await abrir(i).catch(() => null);
+  if (!cache) return false;
   const hay = new Set((await cache.keys()).map(x => x.url));
+  // Bloques sueltos sin comprimir de versiones anteriores: ocupaban 2 GB.
+  for (const k of [marca(i), ...i.bloques.filter(Boolean).map(llave)]) if (hay.delete(k)) await cache.delete(k);
   const g = grupos(i), tam = i.grupos;
-  const faltan = g.map((l,n) => n).filter(n => g[n].some(h => !hay.has(llave(h))));
-  const {usage, quota} = await navigator.storage.estimate();
-  if (quota - usage < faltan.length * 8 * i.paso + 384 * 1024 ** 2) {
-    throw new Error('No hay espacio en este navegador. Libera unos 3 GB y pulsa otra vez.');
+  let libre = await espacio() - reserva;
+  const plan = [];
+  if (!hay.has(llave(i.nucleo[1])) && libre > i.nucleo[0]) {
+    libre -= i.nucleo[0];
+    plan.push({nombre:'nucleo.gz', cuenta:() => {}, fallos:0, desde:0});
   }
-  const total = tam.reduce((a,b) => a + b,0);
-  let hecho = total - faltan.reduce((a,n) => a + tam[n],0), error, ultimo = Date.now();
+  const faltan = g.map((l,n) => n).filter(n => !hay.has(llaveGrupo(n)));
+  const caben = faltan.filter(n => tam[n] <= libre && (libre -= tam[n],true));
+  const total = caben.reduce((a,n) => a + tam[n],0);
+  let hecho = 0, error, lleno = false, ultimo = Date.now();
   const llega = b => { hecho += b; progreso(Math.min(hecho,total),total); };
-  progreso(hecho,total);
-  const cola = faltan.map(n => ({nombre:String(n).padStart(3,'0') + '.gz', hashes:g[n], cuenta:llega, fallos:0, desde:0}));
-  if (!hay.has(llave(i.nucleo[1]))) cola.unshift({nombre:'nucleo.gz', hashes:null, cuenta:() => {}, fallos:0, desde:0});
+  for (const n of caben) plan.push({nombre:numero(n) + '.gz', grupo:n, cuenta:llega, fallos:0, desde:0});
+  const cola = plan;
   let quedan = cola.length;
+  if (total) progreso(0,total);
   async function guardar(p, b) {
-    if (!p.hashes) {
-      if (!await verificarBytes(b,i.nucleo[1])) throw new Error(DANO);
-      return cache.put(llave(i.nucleo[1]),new Response(b));
+    const claro = await abrirGzip(b);
+    if (p.grupo == null) {
+      if (!await verificarBytes(claro,i.nucleo[1])) throw new Error(DANO);
+      return cache.put(llave(i.nucleo[1]),new Response(claro));
     }
-    for (const [k,h] of p.hashes.entries()) {
-      const trozo = b.slice(k*i.paso,(k+1)*i.paso);
-      if (trozo.byteLength !== i.paso || !await verificarBytes(trozo,h)) throw new Error(DANO);
-      await cache.put(llave(h),new Response(trozo));
+    const l = g[p.grupo];
+    if (claro.byteLength !== l.length*i.paso) throw new Error(DANO);
+    for (const [k,h] of l.entries()) {
+      if (!await verificarBytes(claro.slice(k*i.paso,(k+1)*i.paso),h)) throw new Error(DANO);
     }
+    await cache.put(llaveGrupo(p.grupo),new Response(b));
   }
   async function hilo() {
-    while (quedan && !error) {
+    while (quedan && !error && !lleno) {
       const t = Date.now(), k = cola.findIndex(p => p.desde <= t);
       if (k < 0) {
         if (t - ultimo > limite) { error ??= new Error(CORTE); break; }
@@ -166,10 +184,21 @@ export async function bajarAndroid(i, progreso, {pausas = [2000,5000,15000,30000
         if (navigator.onLine === false || Date.now() - ultimo > limite) { error ??= new Error(CORTE); break; }
         p.desde = Date.now() + pausas[Math.min(p.fallos++,pausas.length - 1)]; cola.push(p); continue;
       }
-      try { await guardar(p,b); ultimo = Date.now(); quedan--; } catch (e) { error ??= e; }
+      try { await guardar(p,b); ultimo = Date.now(); quedan--; }
+      catch (e) { if (e.message === DANO) error ??= e; else lleno = true; }
     }
   }
   await Promise.all([hilo(),hilo(),hilo(),hilo()]);
   if (error) throw error;
-  await cache.put(marca(i),new Response('1'));
+  return !lleno && caben.length === faltan.length;
+}
+
+// Android base se puede volver a bajar; los datos del teléfono no. Si falta sitio, sobra lo primero.
+export async function hacerSitio(i, bytes) {
+  const cache = await abrir(i).catch(() => null);
+  if (!cache) return;
+  for (const r of await cache.keys()) {
+    if (await espacio() >= bytes) return;
+    if (/\/sistema\/(?:grupo|cache|importado)\//.test(r.url) && r.url !== llave(i.nucleo[1])) await cache.delete(r);
+  }
 }

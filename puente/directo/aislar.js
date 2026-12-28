@@ -6,7 +6,7 @@ const disco = new URL('image/android-bl-30fe613b.ext4', raizWeb).pathname;
 const publico = self.baseAndroid;
 const raiz = '30fe613ba91c4621942dfc2faf7cf4d0b60efe16914aab913e1b4456abdd8383';
 const nombre = 'android-base-' + raiz.slice(0, 8);
-const cola = new Map(), memoria = new Map();
+const cola = new Map(), memoria = new Map(), grupos = new Map();
 let datos, almacen;
 const aislamiento = {
   'Cross-Origin-Opener-Policy': 'same-origin',
@@ -31,6 +31,15 @@ async function indice() {
   return i;
 }
 
+// ¿Hay bloques sueltos sin comprimir de una versión anterior completa?
+let sueltos;
+async function suelto(i) {
+  return sueltos ??= (async () => {
+    const cache = await (almacen ??= caches.open(nombre).catch(() => null));
+    return !!await cache?.match(new URL('sistema/importado/' + i.sha, raizWeb).href).catch(() => null);
+  })();
+}
+
 async function esBloque(b, h, tam) {
   if (b.byteLength !== tam) return false;
   const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', b));
@@ -51,7 +60,7 @@ async function leer(n, i, avisar) {
     }
     await cache.delete(llave).catch(() => {});
   }
-  if (publico) throw new Error('Vuelve a elegir la imagen base de Android en este navegador.');
+  if (publico) return deGrupo(n, i, avisar);
   for (let intento = 0; intento < 3; intento++) {
     try {
       const r = await fetch('/sistema/' + n, { cache: 'no-store', redirect: 'error',
@@ -69,7 +78,53 @@ async function leer(n, i, avisar) {
   }
 }
 
+// Ocho bloques comprimidos juntos: de la caché o, si no cabían en ella, de la red en el momento.
+// Android espera a su disco, así que se insiste varios minutos antes de darle un error de lectura.
+async function leerGrupo(g, i, avisar) {
+  const lista = i.bloques.filter(Boolean).slice(g * 8, g * 8 + 8), nn = String(g).padStart(3, '0');
+  const vale = async b => {
+    if (b.byteLength !== lista.length * i.paso) throw new Error('Trozo de Android incompleto.');
+    for (const [k, h] of lista.entries()) {
+      if (!await esBloque(b.slice(k * i.paso, (k + 1) * i.paso), h, i.paso)) throw new Error('Trozo de Android dañado.');
+    }
+    return b;
+  };
+  const cache = await (almacen ??= caches.open(nombre).catch(() => null));
+  const llave = new URL('sistema/grupo/' + nn, raizWeb).href;
+  const local = await cache?.match(llave).catch(() => null);
+  if (local) {
+    try {
+      const b = await vale(await new Response(local.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+      avisar(false, b.byteLength);
+      return b;
+    } catch { await cache.delete(llave).catch(() => {}); }
+  }
+  const fin = Date.now() + 230000;
+  for (let ms = 500; ; ms = Math.min(ms * 2, 15000)) {
+    try {
+      const b = await vale(await publico.bajar(nn + '.gz'));
+      avisar(true, b.byteLength);
+      return b;
+    } catch (e) {
+      if (Date.now() + ms > fin) throw e;
+      await new Promise(ok => setTimeout(ok, ms));
+    }
+  }
+}
+
+async function deGrupo(n, i, avisar) {
+  const orden = i.orden ??= (k => i.bloques.map(h => h ? k++ : -1))(0), g = orden[n] >> 3;
+  let b = grupos.get(g);
+  if (b) grupos.delete(g);
+  else b = leerGrupo(g, i, avisar);
+  grupos.set(g, b);
+  if (grupos.size > 6) grupos.delete(grupos.keys().next().value);
+  try { return new Uint8Array(await b, (orden[n] & 7) * i.paso, i.paso); }
+  catch (e) { if (grupos.get(g) === b) grupos.delete(g); throw e; }
+}
+
 async function bloque(n, i, avisar) {
+  if (publico?.bajar && !await suelto(i)) return i.bloques[n] ? deGrupo(n, i, avisar) : null;
   if (memoria.has(n)) {
     const dato = memoria.get(n);
     memoria.delete(n);
@@ -129,7 +184,8 @@ async function rango(evento) {
 }
 
 async function aislado(r) {
-  const res = await fetch(r);
+  // Siempre revalidado: una mezcla de módulos viejos y nuevos no arrancaría.
+  const res = await (publico ? fetch(r.url, { cache: 'no-cache' }) : fetch(r));
   if (!res.ok || res.redirected || res.type !== 'basic') return res;
   const headers = new Headers(res.headers);
   for (const [k, v] of Object.entries(aislamiento)) headers.set(k, v);
@@ -144,5 +200,5 @@ self.addEventListener('fetch', e => {
   else if (publico && u.pathname.startsWith(raizWeb.pathname + 'assets/')) {
     e.respondWith(publico.archivo(u.pathname.slice(raizWeb.pathname.length), aislamiento, esBloque));
   }
-  else if (['document', 'iframe', 'worker'].includes(r.destination)) e.respondWith(aislado(r));
+  else if (['document', 'iframe', 'worker', ...(publico ? ['script'] : [])].includes(r.destination)) e.respondWith(aislado(r));
 });
