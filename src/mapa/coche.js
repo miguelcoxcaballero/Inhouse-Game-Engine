@@ -1,4 +1,5 @@
 // Física sobre la red real: el mismo coche de siempre con otra superficie bajo las ruedas y otros muros. Sin gráficos (se prueba en node).
+import { cunaEn } from './cunas.js';
 import { Coche } from '../fisica.js';
 import { makeNoise, clamp } from '../util.js';
 import { Superficie } from './superficie.js';
@@ -6,7 +7,7 @@ export class Red { // lo que la física y la cámara esperan de una «carretera�
   constructor(terreno) { this.sup = new Superficie(terreno); this.ox = 0; this.oz = 0; this.noise = makeNoise(18); this.P = [{ city: 0, m: 0, out: 9, pave: 8, edge: 7, sh: 1, sw: 0 }, { city: 1, m: 0, out: 9, pave: 8, edge: 7, sh: 1, sw: 0 }]; this.q = {}; }
   surface(x, z, pista) { const X = x + this.ox, Z = z + this.oz, yr = pista && pista.y !== undefined ? pista.y : 1e9; const o = this.sup.busca(X, Z, yr, this.q), f = { y: o.y, off: o.off, i: { y: o.y }, s: o.s, u: o.u, d: o.d, tx: o.tx, tz: o.tz, grade: 0, P: this.P[o.v && o.v.urb[o.i] ? 1 : 0], v: o.v, j: o.i }; if (o.v) f.grade = (o.v.y[o.i + 1] - o.v.y[o.i]) / (o.v.s[o.i + 1] - o.v.s[o.i]); else if (o.off) { const e = 1.5, gx = (this.sup.suelo(X + e, Z) - this.sup.suelo(X - e, Z)) / 2 / e, gz = (this.sup.suelo(X, Z + e) - this.sup.suelo(X, Z - e)) / 2 / e, g = Math.hypot(gx, gz); f.grade = g; if (g > 1e-6) { f.tx = gx / g; f.tz = gz / g; } } return f; }
   cercana(X, Z, valida = v => true) { let b = null, bd = 1e18; for (const v of this.sup.vias.values()) for (let i = 0; i + 1 < v.n; i++) { if (!valida(v, i)) continue; const d = (v.x[i] - X) ** 2 + (v.z[i] - Z) ** 2; if (d < bd) { bd = d; b = { v, i, d: Math.sqrt(d) }; } } return b; }
-  carril(v, i, sentido = 1) { const n = v.car[i * 2], nb = v.car[i * 2 + 1], w = (v.il[i] + v.ir[i]) / Math.max(1, n + nb); return sentido > 0 || !nb ? v.ir[i] - w / 2 : -v.il[i] + w / 2; } // centro del carril derecho
+  carril(v, i, sentido = 1) { const n = v.car[i * 2], nb = v.car[i * 2 + 1], [xl, xr] = i ? cunaEn(v, i - 1, 1, n, nb) : [0, 0], il = v.il[i] - xl, ir = v.ir[i] - xr, w = (il + ir) / Math.max(1, n + nb); return sentido > 0 || !nb ? ir - w / 2 : -il + w / 2; } // centro del carril derecho
 }
 export class CocheMapa extends Coche {
   colocar() { const r = this.road, o = { x: 0, z: 0, y: 0, yaw: 0 }, X = (this.x ?? 0) + r.ox, Z = (this.z ?? 0) + r.oz, y0 = this.hint?.y; const b = r.cercana(X, Z, (v, i) => v.cl[i] >= 4 && v.s[i] > 5 && v.L - v.s[i] > 5 && (y0 === undefined ? v.br[i] !== 2 : Math.abs(v.y[i] - y0) < 6)) || r.cercana(X, Z); if (b) this.poner(b.v, b.i, y0 !== undefined && Math.cos(this.yaw) * b.v.tx[b.i] + Math.sin(this.yaw) * b.v.tz[b.i] < 0 ? -1 : 1); else this.reposa(0, 0, 0, 0); }
