@@ -30,6 +30,8 @@ async function corre(ruta,conRed,tapa) {
     if(m.k==='gps') P.gps(m.d);
     else if(m.k==='tic') P.tic(m.t,m.mandos);
     else if(m.k==='activar') P.activar(m.si,m.motivo);
+    else if(m.k==='interm') P.intermitente(m.d);
+    else if(m.k==='fija') P.fijar(m.d);
     else if(m.k==='del') {
       if(fs.readSync(F,px,0,N,n*N)!==N) break;
       const im=new Uint8ClampedArray(px);

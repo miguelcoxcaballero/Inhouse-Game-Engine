@@ -44,6 +44,9 @@ def banda(s, c, ancho, borde):
 DURAS = 14_000  # Primera semilla de las tandas difíciles (tanda 16 en genera_sint.py).
 
 
+CRUCES = 16_500  # Desde la tanda 26: lo que quedó mal en el examen (cebras, calzada estrecha sin línea central, curva cerrada).
+
+
 def via(r):
     """Límites pintados de izquierda a derecha: (posición, tipo 0 continua 1 discontinua 2 doble 3 sin pintura)."""
     clase = r.choice(["autovia", "nacional", "secundaria", "calle"], p=[0.36, 0.3, 0.17, 0.17])
@@ -74,7 +77,10 @@ def generar(semilla):
     r = np.random.default_rng(semilla)
     clase, ancho, lin, arcen, vista = via(r)
     dura = semilla >= DURAS  # Tandas con más giro, más curva y calzadas estrechas sin línea central.
-    if dura and r.random() < 0.22:
+    caso = r.choice(["cebra", "estrecha", "cerrada"], p=[0.42, 0.28, 0.3]) if semilla >= CRUCES else ""
+    while caso == "cebra" and clase == "autovia":
+        clase, ancho, lin, arcen, vista = via(r)
+    if caso == "estrecha" or not caso and dura and r.random() < 0.22:
         clase, ancho, b = "secundaria", r.uniform(4.6, 6.2), int(r.choice([0, 1, 3], p=[0.35, 0.5, 0.15]))
         lin, arcen = [(-ancho / 2, b), (ancho / 2, b)], (r.uniform(0.05, 0.6),) * 2
         vista = [None, lin[0], lin[1], None]
@@ -87,6 +93,8 @@ def generar(semilla):
     if dura:
         x0, yaw = float(np.clip(x0 * 1.5, -1.3, 1.3)), yaw * 2.2
     curva = (1.8 if dura else 1) * r.normal(0, 0.0022 if clase == "autovia" else 0.006) * (r.random() < 0.72)
+    if caso == "cerrada":  # Radios de 25 a 125 m.
+        curva = r.choice([-1, 1]) * r.uniform(0.008, 0.04)
     deriva = r.normal(0, 0.00001)
     comba = r.normal(0, 0.00035) * (r.random() < 0.6)
     px = 320 + r.normal(0, 14)
@@ -214,6 +222,14 @@ def generar(semilla):
     if clase == "calle" and r.random() < 0.25:
         dd = r.uniform(6, 30)
         m = (np.abs(d - dd) < 2) * (((s + 50) % 1.0) < 0.5) * (s > a0) * (s < a1) * r.uniform(0.25, 0.95)
+        col = col * (1 - m[..., None]) + blanco * m[..., None]
+
+    if caso == "cebra":
+        dd, sep = r.uniform(5, 28), r.uniform(0.9, 1.15)
+        m = banda(d, dd, r.uniform(2.5, 4.5), dv) * banda((s + r.uniform(0, 1)) % sep, sep / 2, 0.5, borde) * (s > izq - 0.3) * (s < der + 0.3)
+        if r.random() < 0.6:  # Línea de detención de nuestro sentido.
+            m = np.maximum(m, banda(d, dd - r.uniform(3, 4.5), 0.4, dv) * (s > -ancho / 2) * (s < ancho / 2))
+        m = m * r.uniform(0.35, 0.97) * (1 - 0.6 * suave(tex(2, d * 14, s * 20, r) + r.uniform(-1.2, 0.4)))
         col = col * (1 - m[..., None]) + blanco * m[..., None]
 
     # Sombras de árboles, biondas y edificios.

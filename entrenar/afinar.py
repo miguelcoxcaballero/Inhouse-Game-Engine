@@ -62,7 +62,7 @@ class Fuentes:
                 z = np.load(f)
                 y = z["y"]
                 m = memoria(f"sint-{f.stem}", len(y), desempaquetar(z))
-                self.sint += [(m, i, y[i], 1.0) for i in range(len(y))]
+                self.sint += [(m, i, y[i], 1.0) for i in range(len(y))] * (4 if int(f.stem) >= 26 else 1)  # Cebras, estrechas y curvas cerradas salen más.
         r = DATOS / "kv" / f"auto-{self.ronda}.npz"
         if self.ronda and r.is_file() and not self.real:
             z = np.load(r)
