@@ -86,6 +86,7 @@ export class Vegetacion {
     // hierba cercana, por trozos a lo largo de la vía
     this.hie = [malla(mata(r, 13, 1.1, .62, 3), mh, 6000, false), malla(mata(r, 14, 1.0, .50, 3), mh, 6000, false)]; this.trozos = new Map(); this.road = road; this.sembrar(road, r); this.ult = new THREE.Vector3(1e9, 0, 0);
   }
+  detalle(k) { for (const t of Object.values(this.tipos)) { t.d0 ||= [...t.d]; t.d = t.d0.map((v, i) => i < 2 ? v * k : v); } this.ult.y = 1; } // acerca o aleja el paso a mallas sencillas e impostores
   // reparte lo elegido en b (n plantas) entre las mallas de delante y las de detrás, de cerca a lejos
   reparte(b, n, p) {
     if (b.S.length === 1) { this.sube(b.S[0], n); return; } const D = this.dD ||= new Float32Array(4096), I = []; for (let i = 0; i < n; i++) { D[i] = (b.A[i * 16 + 12] - p.x) ** 2 + (b.A[i * 16 + 14] - p.z) ** 2; I.push(i); } I.sort((a, c) => D[a] - D[c]); const c = [0, 0];
