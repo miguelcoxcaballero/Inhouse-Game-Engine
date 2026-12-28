@@ -1,6 +1,6 @@
 // Solo se importan los ficheros base públicos cuyos SHA-256 constan en
 // el catálogo. El paquete del usuario se envía al instalador por otra vía.
-import { RESERVA, espacio } from './almacen.mjs';
+import { espacio } from './almacen.mjs';
 const raiz = new URL('./',import.meta.url);
 const llave = h => new URL('./sistema/cache/' + h, raiz).href;
 const abrir = i => caches.open('android-base-' + i.sha.slice(0,8));
@@ -132,10 +132,10 @@ async function pedir(nombre, llega) {
 
 // GitHub contesta 503 a ratos en un trozo suelto: ese se aparta, siguen los demás y se vuelve a él más tarde.
 // Solo se rinde si en `limite` ms no ha entrado ningún trozo.
-// Guarda los trozos comprimidos (840 MB) y solo los que quepan dejando `reserva` para el teléfono.
+// Guarda los trozos comprimidos (840 MB) y solo los que quepan; el hueco del teléfono se aparta antes (almacen.mjs).
 // Los que falten los baja el worker cuando Android los lee, así que la falta de espacio nunca impide arrancar.
 // Devuelve si ha quedado guardado entero.
-export async function bajarAndroid(i, progreso, {pausas = [2000,5000,15000,30000], limite = 150000, reserva = RESERVA} = {}) {
+export async function bajarAndroid(i, progreso, {pausas = [2000,5000,15000,30000], limite = 150000, reserva = 0} = {}) {
   const cache = await abrir(i).catch(() => null);
   if (!cache) return false;
   const hay = new Set((await cache.keys()).map(x => x.url));
@@ -193,12 +193,16 @@ export async function bajarAndroid(i, progreso, {pausas = [2000,5000,15000,30000
   return !lleno && caben.length === faltan.length;
 }
 
-// Android base se puede volver a bajar; los datos del teléfono no. Si falta sitio, sobra lo primero.
-export async function hacerSitio(i, bytes) {
-  const cache = await abrir(i).catch(() => null);
-  if (!cache) return;
-  for (const r of await cache.keys()) {
-    if (await espacio() >= bytes) return;
-    if (/\/sistema\/(?:grupo|cache|importado)\//.test(r.url) && r.url !== llave(i.nucleo[1])) await cache.delete(r);
+// Android base se puede volver a bajar; los datos del teléfono no. Si no hay sitio para él, se va borrando lo primero.
+// `intentar` aparta el hueco y devuelve algo si lo consigue.
+export async function hacerSitio(i, intentar) {
+  let hueco = await intentar();
+  const cache = !hueco && await abrir(i).catch(() => null);
+  if (!cache) return hueco;
+  const sobran = (await cache.keys()).filter(r => /\/sistema\/(?:grupo|cache|importado)\//.test(r.url) && r.url !== llave(i.nucleo[1]));
+  while (!hueco && sobran.length) {
+    for (const r of sobran.splice(-16)) await cache.delete(r);
+    hueco = await intentar();
   }
+  return hueco;
 }

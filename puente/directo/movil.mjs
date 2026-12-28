@@ -1,5 +1,5 @@
 import { leerPaquete } from '../navegador/paquete.mjs';
-import { leerFicha, guardarFicha, existeDisco, puedeGuardar, conDisco, borrarDisco } from './almacen.mjs';
+import { leerFicha, guardarFicha, existeDisco, RESERVA, apartar, conDisco, borrarDisco } from './almacen.mjs';
 import { RELE } from './rele.mjs';
 import { disponibilidad, bajarAndroid, hacerSitio, prepararSDK } from './recibir.mjs';
 
@@ -71,22 +71,7 @@ async function cargar(files = []) {
       apk = programa;
       actualizar = true;
     }
-    if (!datos.imagen || !datos.nucleo) {
-      estado('Bajando Android');
-      poner('lectura','Bajando Android…');
-      $('barra').value = 0;
-      ver('barra');
-      await bajarAndroid(CATALOGO, (hecho, total) => {
-        $('barra').value = 100*hecho/total;
-        poner('lectura','Bajando Android · ' + Math.floor(100*hecho/total) + ' % de ' + Math.round(total/1e6) + ' MB');
-      });
-      datos = await disponibilidad(CATALOGO);
-    }
-    poner('lectura','Preparando el teléfono…');
-    // Un teléfono ya guardado manda: si falta sitio se tira Android base, que se puede volver a bajar.
-    if (sessionStorage.getItem('sinGuardarWaze')) guardar = false;
-    else if (existe) { guardar = true; await hacerSitio(CATALOGO,512*1024**2); }
-    else guardar = await puedeGuardar();
+    await conDisco(prepararSitio);
   } catch (e) {
     datos = await disponibilidad(CATALOGO).catch(() => ({}));
     ocupado = false;
@@ -103,6 +88,27 @@ async function cargar(files = []) {
     if (!worker) datos = await disponibilidad(CATALOGO).catch(() => datos);
     fallo(e.message);
   }
+}
+
+// Primero el hueco del teléfono y después Android base en lo que sobre.
+async function prepararSitio() {
+  poner('lectura','Preparando el sitio…');
+  guardar = !sessionStorage.getItem('sinGuardarWaze');
+  const hueco = guardar && await hacerSitio(CATALOGO,() => apartar(existe ? RESERVA/4 : RESERVA));
+  if (!existe) guardar = !!hueco;
+  try {
+    if (!datos.imagen || !datos.nucleo) {
+      estado('Bajando Android');
+      poner('lectura','Bajando Android…');
+      $('barra').value = 0;
+      ver('barra');
+      await bajarAndroid(CATALOGO, (hecho, total) => {
+        $('barra').value = 100*hecho/total;
+        poner('lectura','Bajando Android · ' + Math.floor(100*hecho/total) + ' % de ' + Math.round(total/1e6) + ' MB');
+      });
+      datos = await disponibilidad(CATALOGO);
+    }
+  } finally { await (hueco && hueco()); }
 }
 
 function fallo(t) {

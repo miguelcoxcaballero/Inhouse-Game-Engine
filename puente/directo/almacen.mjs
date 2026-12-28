@@ -34,26 +34,35 @@ export async function existeDisco() {
 }
 
 // El teléfono con Waze recién instalado ocupa 183 MiB; se deja margen para sus mapas y rutas.
-export const RESERVA = 640 * 1024 ** 2;
+export const RESERVA = 512 * 1024 ** 2;
 export const espacio = async () => {
   const {quota, usage} = await navigator.storage.estimate().catch(() => ({}));
   return (quota || 0) - (usage || 0);
 };
 
-// ¿Se puede guardar el teléfono? Si no (ventana de incógnito, disco lleno), Android trabaja en memoria.
-// Quedarse sin sitio a medias estropearía el disco de Android, por eso se prueba antes a escribir.
-export async function puedeGuardar(prueba = 384 * 1024 ** 2) {
-  const nombre = DISCO + '-prueba';
+// Aparta sitio de verdad para el teléfono mientras se guarda Android base. El navegador anuncia 10 GB aunque deje
+// mucho menos, y quedarse sin sitio a medias estropearía el disco de Android: solo vale haber escrito.
+// Devuelve la función que suelta el hueco, o null si no cabe (ventana de incógnito, disco lleno).
+const HUECO = DISCO + '-prueba';
+async function soltarHueco() {
+  // Las claves antes que la caché: si no, Chrome sigue contando lo borrado durante un rato.
   try {
-    localStorage.setItem(nombre, '1');
-    localStorage.removeItem(nombre);
-    if (await espacio() < RESERVA) return false;
-    const c = await caches.open(nombre), parte = new Blob([new Uint8Array(32 * 1024 ** 2)]);
-    for (let n = 0; n * parte.size < prueba; n++) await c.put(new URL('./prueba/' + n, import.meta.url).href, new Response(parte));
+    const c = await caches.open(HUECO);
+    for (const k of await c.keys()) await c.delete(k);
+    await caches.delete(HUECO);
+  } catch {}
+}
+export async function apartar(bytes, parte = 32 * 1024 ** 2) {
+  await soltarHueco();
+  try {
+    localStorage.setItem(HUECO, '1');
+    localStorage.removeItem(HUECO);
+    if (await espacio() < bytes) return null;
+    const c = await caches.open(HUECO), b = new Blob([new Uint8Array(parte)]);
+    for (let n = 0; n * parte < bytes; n++) await c.put(new URL('./prueba/' + n, import.meta.url).href, new Response(b));
     await navigator.storage.persist?.().catch(() => false);
-    return true;
-  } catch { return false; }
-  finally { try { await caches.delete(nombre); } catch {} }
+    return soltarHueco;
+  } catch { await soltarHueco(); return null; }
 }
 
 export async function prepararAlmacen() {
