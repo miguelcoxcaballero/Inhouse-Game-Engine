@@ -197,3 +197,19 @@ test('pasar a modo privado corta un texto pendiente y suelta la tecla', async ()
   await new Promise(ok => setTimeout(ok, 110));
   assert.deepEqual(pulsadas, [[30, true], [30, false]]);
 });
+
+test('un APK ARM64 universal llega intacto y base.apk sin arquitectura se rechaza', async () => {
+  const { vm, consola, comandos, bytes } = maquina();
+  const base = ['AndroidManifest.xml', 'classes.dex'];
+  for (const nombres of [base, [...base, 'lib/x86_64/libalgo.so']]) {
+    await assert.rejects(() => leerPaquete(zip(nombres, false)), /ARM64/);
+  }
+  const android = zip([...base, 'lib/arm64-v8a/libalgo.so'], true);
+  const partes = await leerPaquete(android);
+  assert.equal(partes.length, 1);
+  await instalar(vm, consola, partes, () => {});
+  assert.equal(comandos.filter(s => s.includes('install-write')).length, 1);
+  assert.match(comandos[0], /--pkg com\.waze /);
+  assert.deepEqual(Buffer.from(bytes), Buffer.from(await android.arrayBuffer()));
+  await assert.rejects(() => instalar(vm, consola, [{...partes[0], id:'es'}], () => {}));
+});

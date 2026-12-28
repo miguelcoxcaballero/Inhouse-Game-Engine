@@ -50,8 +50,11 @@ async function copiar(vm, consola, numero, parte, progreso) {
 
 export async function instalar(vm, consola, partes, progreso) {
   const total = partes.reduce((suma, p) => suma + p.tam, 0);
-  if (!Number.isSafeInteger(total) || total < 1 || partes.length !== 4) {
-    throw new Error('Se necesitan los cuatro componentes de Waze.');
+  const ids = partes.map(p => p.id).join(',');
+  if (!Number.isSafeInteger(total) || total < 1 ||
+      !['base', 'base,arm64,pantalla,es'].includes(ids) || partes.some(p =>
+        !Number.isSafeInteger(p.tam) || p.tam < 1 || p.tam > 512 * 1024 ** 2)) {
+    throw new Error('Se necesita el APK de Waze o sus cuatro componentes.');
   }
   const inicio = await consola(CMD + 'install-create -r --user 0 --pkg ' + PERFIL + ' -S ' + total);
   const numero = inicio.match(/Success: created install session \[(\d+)\]/)?.[1];
