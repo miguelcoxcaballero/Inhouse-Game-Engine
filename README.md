@@ -20,6 +20,7 @@ Rama independiente: no comparte historial con `main`, donde está el motor Forja
 | `?gl` | Fuerza WebGL2 en lugar de WebGPU |
 | `?mapa=es&lat=40.4968&lon=-3.6460` | España real, empezando en esas coordenadas |
 | `?carril=1` | Sale en el carril izquierdo |
+| `?medir` | Recorrido automático que mide FPS y qué parte del dibujo cuesta más |
 
 Tramos: autovía hasta 0,40; convencional hasta 0,50; avenida hasta 0,60; calle hasta 0,70; puerto de montaña hasta el final.
 
@@ -33,7 +34,9 @@ Los carteles usan la referencia de la vía, el número de salida y las poblacion
 
 Los pasos de peatones, los cedas, los stops y sus líneas también son estimados, según el tipo de vía y la forma del cruce (`src/mapa/pasos.js`): OpenStreetMap los tiene, pero estas teselas no los traen. Las señales verticales salen del catálogo `src/mundo/senales-es.js`.
 
-La vegetación sale del uso del suelo. El árbol de calle se elige por región (`deCalle` en `src/mapa/plantas.js`): no sale de datos de arbolado reales. El estilo de los edificios se elige por región (`src/mapa/zonas-edificios.js`); si OpenStreetMap no da la altura, también la decide el estilo. El tráfico puede usar `sim.mapa.red.carriles` (`src/mapa/carriles.js`): carriles paralelos con su sentido, tramo siguiente y salidas en cada nudo.
+La vegetación sale del uso del suelo y del LiDAR del IGN, que dice dónde hay copas; la especie se elige por región (`deCalle` en `src/mapa/plantas.js`). El estilo de los edificios también va por región (`src/mapa/zonas-edificios.js`): las fachadas no son las reales. Si OpenStreetMap no da la altura, se mide en el LiDAR de superficies, con un error de cerca de una planta. Los edificios que le faltan se piden a Overture. Si alguno de esos servidores no contesta, el mapa se carga sin ese dato.
+
+Los nombres de los comercios son los de OpenStreetMap. El mobiliario usa las posiciones de OpenStreetMap donde las hay y el resto se reparte. Los semáforos, las medianas y los coches aparcados se deducen de la forma de la calle. La edad del asfalto y el desgaste de la pintura cambian por vía y por tramo, y son inventados. El tráfico puede usar `sim.mapa.red.carriles` (`src/mapa/carriles.js`): carriles paralelos con su sentido, tramo siguiente y salidas en cada nudo.
 
 ## Controles
 
@@ -50,6 +53,7 @@ La vegetación sale del uso del suelo. El árbol de calle se elige por región (
 | G | Cambio automático o manual |
 | Z, X en manual | Bajar y subir de marcha (R, punto muerto, 1 a 5) |
 | L, N | Limpiaparabrisas (parado, lento, rápido), antiniebla |
+| O | Cambiar la hora del día |
 | K, P, Tab | Calidad, comparar percepción y realidad, ocultar la pantalla lateral |
 | M | Mostrar u ocultar el móvil |
 | J | Elegir dónde conducir: una ciudad, unas coordenadas o el circuito |
@@ -73,7 +77,7 @@ Las piezas se modelan en `herramientas/megane/mandos.py` (Python con `bpy`), que
 
 La pantalla derecha enseña un emulador de Android con la app real de Waze. No dibuja ningún mapa propio: sin puente solo dice qué falta.
 
-- **Puente:** programa aparte que corre en el mismo ordenador y escucha en `ws://127.0.0.1:8765`. Está en `puente/`, con sus instrucciones; el encargo y el protocolo, en `PROMPT-WAZE.md`. Pasa sus pruebas, pero aquí no se ha podido probar con Waze real.
+- **Puente:** programa aparte que corre en el mismo ordenador y escucha en `ws://127.0.0.1:8765`. Está en `puente/`, con sus instrucciones; el encargo y el protocolo, en `PROMPT-WAZE.md`. El panel ofrece un ZIP con esa carpeta (`descargas/puente-waze.zip`, se rehace con `python herramientas/zip-puente.py`). `navegador.cmd` abre Waze sin modificar dentro de Android en otra pestaña. El archivo de Waze lo pone cada uno: aquí no se distribuye. La carga del mapa y la navegación de Waze en Windows están sin comprobar.
 - **Qué manda el simulador:** posición, velocidad y rumbo a 10 Hz, toques, Atrás, Inicio y texto (se envía con Intro).
 - **Conexión:** solo se intenta con el móvil a la vista. Reintenta a los 1, 2, 4, 8, 15 y 30 s; «Reintentar» lo hace al momento. El navegador anota un error por cada intento fallido y puede pedir permiso para la red local.
 - **Dónde está el coche:** `src/geo.js` coloca el mundo del simulador en Valencia (39.4699, -0.3763), con x al este y z al sur. En el circuito la carretera es inventada y no coincide con las calles de Waze. En el mapa de España la posición es la real.
@@ -84,7 +88,8 @@ La pantalla derecha enseña un emulador de Android con la app real de Waze. No d
 Solo recibe la imagen delantera, la trasera (640×360) y un GPS a 10 Hz con ruido, deriva y retardo. Corre en otro hilo y todo entra por `src/puente.js`. `node pruebas/aislamiento.mjs` falla si algún módulo de `src/piloto/` importa algo del mundo o recibe otro mensaje.
 
 - **Carril:** crestas claras en los píxeles, ajuste conjunto de las dos líneas y seguimiento con cabeceo y cambio de rasante. Distingue líneas continuas y discontinuas.
-- **Vehículos:** detector YOLOX-nano ejecutado en el navegador sobre la imagen. No hay máscaras ni posiciones del simulador. La distancia sale de la base, la anchura y la altura de la caja.
+- **Red de carril:** si el detector no ve el carril, una red pequeña (3 MB, en su propio hilo) mira la misma imagen y propone dónde buscar. El detector tiene que encontrar pintura en las dos líneas; si no, no hay carril. No opina en los cambios de carril. `?red=0` la quita, y si el archivo no se descarga todo sigue igual.
+- **Vehículos:** detector YOLOX-nano ejecutado en el navegador sobre la imagen. La cámara delantera tiene 1280×720 píxeles y se analiza dos veces: entera a la mitad y, a la vez, su centro sin reducir, para los coches lejanos (`src/piloto/fino.js`; se mide con `pruebas/lejos.cjs`). No hay máscaras ni posiciones del simulador. La distancia sale de la base, la anchura y la altura de la caja.
 - **Límites:** se leen en la imagen de la señal.
 - **Entorno 360:** une las dos cámaras. En los ángulos muertos los coches se estiman con su última velocidad y se dibujan de otra forma.
 - **Control:** IDM y MOBIL para distancia y huecos, persecución pura para la dirección. Portados de `driver.rs` de Forja.
@@ -105,11 +110,14 @@ Copia el archivo a `modelos/coche.glb` y escribe `["coche.glb"]` en `modelos/lis
 | `node pruebas/mapa.mjs` | Mapa de España: nudos, gálibos, pendientes y recorridos en cinco zonas reales. Hoy da fallos conocidos en nudos muy enredados |
 | `node pruebas/mandos.mjs` | Agujas, palanca en H, pedales, volante, intermitente, testigos, espejos y cambio manual |
 | `node pruebas/trafico-mapa.mjs` | Tráfico del mapa: solapes, salidas de calzada, atascos y coste |
+| `node pruebas/biondas.mjs` | Quitamiedos: onda hacia la calzada y postes detrás, en el circuito y en diez zonas |
+| `node pruebas/suelo-mapa.cjs 40.4838,-3.6773` | La altura que pisa el coche coincide con la calzada, en un navegador |
 | `node pruebas/lugares-mapa.cjs` | Los 57 lugares del selector cargan calzada |
 | `node pruebas/movil.cjs` | Móvil contra un puente falso: GPS, toques, teclas, imágenes y reconexión |
 | `node pruebas/rapida.mjs 7 .02 90 v=100 camb=20` | Decisiones del piloto con percepción sintética. `real=1` añade los fallos medidos del detector y `frena=10,6` hace frenar al coche de delante |
 | `node pruebas/bucle.cjs 7 .50 .54 v=50` | Bucle cerrado completo, con las imágenes de verdad. `graba=ruta` guarda lo que recibe el piloto para repetirlo |
 | `node pruebas/bucle-mapa.cjs 40.475 -3.805 clase=9 v=100` | Bucle cerrado en el mapa de España: desvío respecto al carril real |
+| `node pruebas/red.cjs foto.rgba focal altura` | La red en el hilo real del piloto: con ella, sin ella y sin el archivo |
 | `node pruebas/mapa-piloto.mjs nudo clase=9 n=8 T=15` | Lo mismo sin gráficos, con muchas salidas al azar por zona |
 
 Medido el 28-12-2026 en un ordenador sin tarjeta gráfica, calidad baja, con cámaras, detector y tráfico reales del simulador (`pruebas/bucle.cjs`). Son recorridos cortos, de 5 a 20 s simulados.
@@ -126,7 +134,16 @@ Medido el 28-12-2026 en un ordenador sin tarjeta gráfica, calidad baja, con cá
 | Montaña | 7 | 0,11 m | 0,36 m | 0 | 0 |
 | Montaña | 21 | 0,24 m | 0,89 m | 0 | 0 |
 
-Los FPS en una tarjeta gráfica real están sin medir.
+En el mapa real de España (`pruebas/bucle-mapa.cjs`, unos 8 s simulados por sitio):
+
+| Sitio | Velocidad | Error medio | Error máximo | Salidas |
+|---|---|---|---|---|
+| A-7, Valencia | 88 km/h | 0,013 m | 0,03 m | 0 |
+| Autovía en Lerma | 100 km/h | 0,009 m | 0,03 m | 0 |
+
+Fallo conocido: a más de 60 m, la distancia al coche de delante puede salir mucho menor que la real y provocar una frenada innecesaria.
+
+Los FPS en una tarjeta gráfica real están sin medir. Para medirlos, abre la página con `?medir` y copia la tabla que sale al final.
 
 ## Licencias
 
