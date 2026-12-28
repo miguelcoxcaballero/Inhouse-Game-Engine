@@ -18,7 +18,10 @@ winget install -e --id Python.Python.3.12 --scope user --source winget || goto f
 "%PY%" -m venv .venv || goto falta
 :deps
 if not exist ".venv\Scripts\python.exe" goto falta
-".venv\Scripts\python.exe" -m pip install --only-binary=:all: -r requirements.txt || exit /b 1
+set "DEPS=requirements.txt"
+if /I "%~1"=="--solo-web" set "DEPS=navegador\requirements.txt"
+".venv\Scripts\python.exe" -m pip install --only-binary=:all: -r "%DEPS%" || exit /b 1
+if /I "%~1"=="--solo-web" exit /b 0
 ".venv\Scripts\python.exe" instalar.py %*
 exit /b %errorlevel%
 :falta
