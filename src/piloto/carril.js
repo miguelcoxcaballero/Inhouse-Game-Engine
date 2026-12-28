@@ -21,8 +21,8 @@ export class Carril {
       const med = S[w] / w; const um = Math.max(7, med * .075); for (let u = 2; u < w - 2; u++) if (r[u] > um && r[u] >= r[u - 1] && r[u] > r[u + 1]) { if (cj.some(c => u > c[0] - 3 && u < c[2] + 3)) continue; const d = r[u - 1] - 2 * r[u] + r[u + 1], s = d < -1e-6 ? clamp(.5 * (r[u - 1] - r[u + 1]) / d, -.5, .5) : 0; L.u.push(u + s); L.r.push(r[u]); }
     }
   }
-  adquirir() { // barrido de rumbo y curvatura: el histograma lateral más afilado con dos líneas a distancia de carril
-    const { w, f } = this.cam, pts = []; for (const L of this.pk) if (L.X > 4 && L.X < 32) L.u.forEach((u, i) => { const Y = (u - w / 2) / f * L.X; if (Math.abs(Y) < 7) pts.push([L.X, Y, Math.min(L.r[i] / 25, 1.6) * Math.min(1.5, Math.sqrt(L.X / 8))]); }); if (pts.length < 25) return null;
+  adquirir(cab) { // barrido de rumbo y curvatura: el histograma lateral más afilado con dos líneas a distancia de carril
+    const { w, f } = this.cam, pts = []; for (const L of this.pk) { const D = cab === undefined ? L.X : this.X(L.v, cab, 0); if (D > 4 && D < 32) L.u.forEach((u, i) => { const Y = (u - w / 2) / f * D; if (Math.abs(Y) < 7) pts.push([D, Y, Math.min(L.r[i] / 25, 1.6) * Math.min(1.5, Math.sqrt(D / 8))]); }); } if (pts.length < 25) return null;
     let mejor = null, H = new Float32Array(300); for (let c = -.02; c <= .0201; c += .0025) for (let p = -.14; p <= .1401; p += .014) {
       H.fill(0); for (const [X, Y, q] of pts) { const y = (Y - p * X - c * X * X / 2 + 7.5) * 20, i = y | 0; if (i > 0 && i < 299) { H[i] += q * (1 - y + i); H[i + 1] += q * (y - i); } }
       for (let i = 60; i < 150; i++) { if (H[i] < 4) continue; const li = H[i - 1] + H[i] + H[i + 1]; for (let d = 62; d <= 76; d++) { const j = i + d; if (j > 298) break; const y0 = ((i + j) / 2) / 20 - 7.5; if (Math.abs(y0) > 1.75) continue; const lj = H[j - 1] + H[j] + H[j + 1], s = Math.min(li, lj) * 1.4 + Math.max(li, lj) - Math.abs(y0) * 3 - Math.abs(p) * 25 - Math.abs(c) * 120; if (lj > 5 && li > 5 && (!mejor || s > mejor.s)) mejor = { s, x: [y0, p, c, 0, d / 20, 0, 0, 0] }; } }
@@ -51,13 +51,19 @@ export class Carril {
   // px: RGBA; dt desde la imagen anterior; v, r: velocidad y guiñada estimadas por el piloto
   paso(px, dt, v, r, lc = 1.71, cajas = null) {
     this.predecir(dt, v, r, lc); this.crestas(px, cajas); let s = null;
-    if (this.x) { this.cabecear(); s = this.ajustar(this.x, this.P, .55, 5); if (s && !this.valido(s)) s = null; if (!s) this.perdido += dt; }
+    if (this.x) { this.cabecear(); s = this.ajustar(this.x, this.P, .55, 5); if (s) s = this.dudar(s, dt); if (s && !this.valido(s)) s = null; if (!s) { this.perdido += dt; this.x[5] = clamp(this.x[5], (this.cabM || 0) - .03, (this.cabM || 0) + .03); } }
     // contraste periódico: si buscando desde cero encaja mucho mejor, el seguimiento se había enganchado a otra cosa
     this.rev = (this.rev || 0) + dt; if (this.une > 0) { this.une -= v * dt; this.rev = 0; if (s && Math.abs(s.x[0]) < .5) this.une = 0; } if (s && this.rev > (s.lejos < 30 ? .35 : .6)) { this.rev = 0; const a = this.adquirir(); if (a) { const P = new Float64Array(N * N); for (let i = 0; i < N; i++) P[i * N + i] = SIG0[i] ** 2; a[5] = s.x[5]; const q = this.ajustar(a, P, .5, 8), n = o => o.n[0] + o.n[1]; if (q && this.valido(q) && (n(q) > n(s) * 1.1 && q.lejos > s.lejos + 10 || q.nota > s.nota * 1.15 + 4) && (Math.abs(q.x[0] - s.x[0]) < 1.2 || s.lejos < 25) && !this.salta(q.x, s.x)) { s = q; for (const o of this.oc) { o.h.fill(0); o.n.fill(0); } } } }
     if (!this.x || this.perdido > (this.conf > .9 ? .5 : .12)) { const a = this.adquirir(); if (a) { const P = new Float64Array(N * N); for (let i = 0; i < N; i++) P[i * N + i] = SIG0[i] ** 2; const q = this.ajustar(a, P, .5, 8); if (q && this.valido(q) && !(this.x && this.perdido < 1.2 && this.salta(q.x, this.x))) { s = q; for (const o of this.oc) { o.h.fill(0); o.n.fill(0); } } } }
     if (s) s = this.seAcaba(s, v * dt);
     if (s && Math.min(s.n[0], s.n[1]) > 12) { const k = Math.min(1, dt / 1.2); this.cabM = (this.cabM || 0) * (1 - k) + s.x[5] * k; this.anM = (this.anM || 3.5) * (1 - k) + s.x[4] * k; }
     if (s) { this.x = s.x; this.P = s.P; this.perdido = 0; this.inf = s; const c = Math.min(1, (s.n[0] + s.n[1]) / 28); this.conf += (c - this.conf) * Math.min(1, dt * 5); this.ocupar(); } else this.conf *= Math.exp(-dt / .5); if (this.perdido > 1.6) { this.x = null; this.conf = 0; } return this.salida();
+  }
+  // Con una sola línea bien puesta, cabeceo, rumbo y ancho se compensan entre sí y el ajuste se va poco a poco. Si la otra línea casi no encaja o el cabeceo es raro, se prueba a empezar de otra forma y gana lo que mejor explica las dos.
+  puntos(s) { return s.nota + 45 * Math.min(1, Math.min(s.n[0] / Math.max(8, s.e[0]), s.n[1] / Math.max(8, s.e[1])) / .28); }
+  dudar(s, dt) {
+    const r = Math.min(s.n[0] / Math.max(8, s.e[0]), s.n[1] / Math.max(8, s.e[1])), cm = this.cabM || 0, raro = r < .16 || Math.abs(s.x[5] - cm) > .035; this.duda = raro ? (this.duda || 0) + dt : 0; if (this.une > 0 || this.duda < .25) return s; let b = s, pb = this.puntos(s) * 1.12 + 4; const P = new Float64Array(N * N), ini = []; for (let i = 0; i < N; i++) P[i * N + i] = SIG0[i] ** 2; { const y = this.x.slice(); y[5] = cm; y[6] = y[7] = 0; y[4] = this.anM || 3.5; ini.push(y); } const a = this.adquirir(cm); if (a) { a[5] = cm; ini.push(a); }
+    for (const y of ini) { const q = this.ajustar(y, P, .5, 8); if (q && this.valido(q) && Math.abs(q.x[0] - s.x[0]) < 1.6 && !this.salta(q.x, s.x) && this.puntos(q) > pb) { b = q; pb = this.puntos(q); } } return b;
   }
   // Mi carril se acaba por la izquierda: la discontinua de la derecha desaparece y solo quedan los dos bordes. El carril pasa a ser el que va pegado al borde derecho.
   seAcaba(s, ds) {
