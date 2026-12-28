@@ -20,6 +20,9 @@
       'releaseAll(){for(let e of[...this.#dedos])this.touchSlot(e,!1);'],
     ['t&4&&(this.#i=[-1,-1]);try{this.#s?.(this.state)}',
       't&4&&(this.#i=[-1,-1]);if(t&8)for(let e of[...this.#dedos])this.touchSlot(e,!1);try{this.#s?.(this.state)}'],
+    ['get state(){return{keyboard:this.keyboardOpen,mouse:this.mouseOpen,tablet:this.tabletOpen}}key(e,t){',
+      'get state(){return{keyboard:this.keyboardOpen,mouse:this.mouseOpen,tablet:this.tabletOpen,touch:!!(this.mask&8)}}key(e,t){'],
+    ['mask:+!!e.keyboard|(e.mouse?2:0)|(e.tablet?4:0)', 'mask:+!!e.keyboard|(e.mouse?2:0)|(e.tablet?4:0)|(e.touch?8:0)'],
     ['case ec.releaseAll:e.releaseAll()}}',
       'case ec.releaseAll:e.releaseAll();break;case 8:e.touchPos(n,r);break;case 9:e.touchSlot(n,!!r)}}'],
   ];
