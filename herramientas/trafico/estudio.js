@@ -1,6 +1,6 @@
 // Escaparate de las mismas instancias y materiales que utiliza el tráfico.
 import * as T from 'three';
-import { Fleet, SPECS, TIPOS } from '../../src/flota.js';
+import { Fleet, SPECS, TIPOS, enJuego } from '../../src/flota.js';
 
 const $ = id => document.getElementById(id);
 const opciones = new URLSearchParams(location.search);
@@ -22,7 +22,6 @@ const render = new T.WebGPURenderer({ antialias: true, alpha: true, forceWebGL: 
 await render.init();
 lienzo.append(render.domElement);
 $('motor').textContent = render.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2';
-if (opciones.has('gl')) for (const enlace of document.querySelectorAll('.prueba')) enlace.href += '?gl';
 if (!document.fullscreenEnabled) $('ampliar').hidden = true;
 render.setPixelRatio(Math.min(2, devicePixelRatio));
 render.toneMapping = T.ACESFilmicToneMapping;
@@ -132,12 +131,30 @@ let noche = false, luces = 0, rodar = false, orbitar = false, roll = 0;
 let azimut = 43, elevacion = 11, zoom = 1, mini = false;
 let sucio = true, programa = null, antes = null, fase = false;
 const base = new T.Matrix4(), pintura = new T.Color();
-const flotas = [];
+const flotas = [[], []], identidades = TIPOS.map(() => ({}));
+let juego = enJuego;
+
+function reflejarSeleccion() {
+  if (mini) return;
+  seleccionar('perfiles', Number(juego));
+  const url = new URL(location.href);
+  url.searchParams.set('flota', juego ? 'juego' : 'estudio');
+  url.searchParams.set('tipo', TIPOS[indice]);
+  url.searchParams.set('nivel', nivel);
+  history.replaceState(null, '', url.href);
+  for (const enlace of document.querySelectorAll('.prueba')) {
+    const destino = new URL(enlace.href);
+    for (const clave of ['gl', 'flota', 'tipo', 'nivel']) {
+      if (url.searchParams.has(clave)) destino.searchParams.set(clave, url.searchParams.get(clave));
+    }
+    enlace.href = destino.href;
+  }
+}
 function cambiarModelo(i) {
   if (flota) flota.count(0);
   indice = i;
   const tipo = TIPOS[i], p = SPECS[tipo];
-  flota = flotas[i] ??= new Fleet(tipo, 1, { nivel }).addTo(escena);
+  flota = flotas[Number(juego)][i] ??= new Fleet(tipo, 1, { nivel, juego }).addTo(escena);
   largo = p.truck ? 15.3 : p.L;
   alto = p.truck ? 3.84 : p.H;
   ancho = p.W;
@@ -161,12 +178,13 @@ function cambiarColor(i) {
   const [nombre, color] = tonos[i];
   $('tono').textContent = nombre;
   seleccionar('colores', i);
-  flota.setColor(0, pintura.set(color), flota);
+  flota.setColor(0, pintura.set(color), identidades[indice]);
   actualizar();
 }
 function cambiarNivel(n) {
   nivel = flota.nivel = n;
   seleccionar('niveles', n);
+  reflejarSeleccion();
   $('triangulos').textContent = entero.format(flota.triangulos[n]) + ' triángulos';
   actualizar();
 }
@@ -308,6 +326,14 @@ tonos.forEach(([nombre, color], i) => {
   $('colores').append(b);
 });
 for (const b of $('angulos').children) b.onclick = () => orientar(+b.dataset.ang);
+for (const b of $('perfiles').children) b.onclick = () => {
+  const nuevo = b.dataset.perfil === 'juego';
+  if (juego === nuevo) return;
+  const previo = zoom;
+  juego = nuevo;
+  cambiarModelo(indice);
+  zoom = previo;
+};
 for (const b of $('niveles').children) b.onclick = () => cambiarNivel(+b.dataset.lod);
 for (const b of $('intermitentes').children) b.onclick = () => {
   luces = luces === +b.dataset.luz ? 0 : +b.dataset.luz;

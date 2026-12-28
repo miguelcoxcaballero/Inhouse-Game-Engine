@@ -1,27 +1,38 @@
 # Comprobaciones de la flota de tráfico
 
-Las pruebas parten de la revisión `d0000e2` del recorrido normal del simulador. Se ejecutaron en Chromium 156.0.8078.79 en Linux con SwiftShader. Este equipo compartido usa renderizado por software. El objetivo de 60 FPS en la RTX 3070 queda sin verificar.
+Se usaron Chromium 156.0.8078.79 en Linux y SwiftShader. Este equipo compartido renderiza por software. El objetivo de 60 FPS en la RTX 3070 queda sin verificar. La sección de recursos corresponde a la última versión. Las primeras medidas del detector se conservan con sus condiciones originales.
 
-## Recursos
+## Recursos actuales
 
-| Tipo | LOD0 alto | LOD1 medio | LOD2 bajo | Tamaño del GLB en bytes |
-| --- | ---: | ---: | ---: | ---: |
-| Utilitario | 37.290 | 6.950 | 1.120 | 1.138.604 |
-| Compacto | 38.556 | 7.132 | 1.140 | 1.183.736 |
-| Berlina | 39.428 | 7.412 | 1.140 | 1.210.188 |
-| Familiar | 38.840 | 7.344 | 1.156 | 1.208.808 |
-| SUV | 39.960 | 7.524 | 1.188 | 1.245.156 |
-| Furgoneta | 35.646 | 7.678 | 1.186 | 1.084.940 |
-| Autobús | 42.900 | 7.484 | 1.116 | 1.386.536 |
-| Camión | 38.094 | 7.760 | 1.186 | 1.020.444 |
+Cada cifra de detalle cuenta todos los triángulos del vehículo, incluidas las ruedas colocadas. El orden de cada columna es alto, medio y bajo.
 
-El total por nivel incluye todas las ruedas colocadas. Los ocho GLB y el atlas compartido de 698.146 bytes suman **10.176.558 bytes**. El atlas es el único mapa del tráfico en carretera. Las miniaturas del estudio se dibujan localmente con los GLB.
+| Tipo | Estudio | Juego | GLB en bytes |
+| --- | ---: | ---: | ---: |
+| Utilitario | 37.290 / 6.950 / 1.120 | 24.500 / 3.906 / 395 | 1.287.280 |
+| Compacto | 38.556 / 7.132 / 1.140 | 24.499 / 3.910 / 395 | 1.332.456 |
+| Berlina | 39.428 / 7.412 / 1.140 | 24.500 / 3.910 / 395 | 1.358.820 |
+| Familiar | 38.840 / 7.344 / 1.156 | 24.500 / 3.910 / 395 | 1.356.444 |
+| SUV | 39.960 / 7.524 / 1.188 | 24.490 / 3.910 / 396 | 1.392.788 |
+| Furgoneta | 35.646 / 7.678 / 1.186 | 24.500 / 3.910 / 395 | 1.236.796 |
+| Autobús | 42.900 / 7.484 / 1.116 | 24.493 / 3.910 / 396 | 1.537.816 |
+| Camión | 38.094 / 7.856 / 1.186 | 24.498 / 3.907 / 394 | 1.171.520 |
+
+Los ocho GLB y el atlas compartido de 698.146 bytes suman **11.372.066 bytes**. El atlas es el único mapa del tráfico en carretera. Las miniaturas del estudio se dibujan localmente con los GLB.
 
 - Khronos glTF Validator 2.0.0-dev.3.10 registró cero errores y cero advertencias en los ocho archivos. Emitió notas informativas sobre atributos que aplica el material de Three.
-- `verificar.py` comprobó escenas, atributos, ruedas compartidas, oclusión ambiental, señales de iluminación y presupuestos de triángulos.
-- El ajuste final de las ruedas lejanas de los pesados pasó de siete a ocho segmentos. En reposo se midió una separación de 48,53 mm en el autobús y 49,52 mm en el camión antes del cambio. Después, el error de altura de cada apoyo fue inferior a 0,001 mm. Los datos de los niveles alto y medio coinciden byte a byte con los anteriores.
+- `verificar.py` comprobó las 48 combinaciones de tipo, perfil y nivel, sus atributos, la oclusión ambiental, el apoyo en el suelo, las ópticas a ambos lados y los presupuestos de triángulos. Volver a ejecutar `ligera.mjs` en la misma máquina produjo los mismos ocho archivos byte a byte.
+- En la primera versión, las ruedas lejanas del autobús y el tráiler quedaban a unos 49 mm del suelo en reposo. Se corrigió su apoyo. En la segunda revisión se añadieron 96 triángulos a la lona de detalle medio del camión para evitar una mancha oscura junto a los perfiles.
 
-## Cámara del piloto
+## Perfil Juego y coordinación de cámaras
+
+Se probaron tanto la rama basada en `5a0be41` con `probar.py` como una copia local de la integración `af6f326` con la nueva flota. En esta última el simulador indica la posición de referencia en cada fotograma y recorta en cada vista por separado.
+
+- En WebGL2 y WebGPU, una escena con cuatro vehículos de un mismo modelo, uno cerca, dos en el nivel medio y otro lejos, produjo siete llamadas. La escena vacía gastó una en la conversión de color. La diferencia fue de **seis llamadas por modelo** en los ocho modelos, con cuatro materiales compartidos. El total osciló entre 32.706 y 32.715 triángulos por grupo. Este pase aislado excluye sombras, espejos, cámaras auxiliares y terreno.
+- La prueba de instancias alternó diez vistas con los mismos vehículos y comprobó una sola actualización de los datos de cada lote. El recorte ocultó y restauró instancias sin incrementar la versión del búfer. Con el recorte de la integración se comprobó también el cambio de geometría en los espejos.
+- En la integración, con una media de 44,79 vehículos, se midieron 1.000 actualizaciones de tráfico aisladas en CPU después de 80 pasos de calentamiento. En las dos ejecuciones la mediana fue de 0,10 ms y el percentil 95 de 0,20 ms. Los tiempos se redondean a 0,10 ms. Son medidas de la actualización de matrices y luces, independientes del coste de dibujar el mundo.
+- Se comprobó el selector del estudio en ambos motores, incluido el regreso al mismo modelo y nivel tras recargar, con anchos de 320 a 1.360 píxeles. La versión de carretera por defecto es Juego.
+
+## Cámara del piloto en la primera versión (`d0000e2`)
 
 Se comparan la flota original y la nueva sobre el mismo recorrido generado con semilla 2026. La cámara delantera de 640 × 360 mira el frontal o la trasera de un único objetivo. Cada pareja comparte la posición, la pintura efectiva, la iluminación y el ruido del sensor. La distancia se mide sobre el trazado hasta la cara más próxima. El detector YOLOX del piloto conserva su preprocesado, sus pesos y sus umbrales.
 
@@ -66,7 +77,7 @@ Se probaron por separado tres acabados en los 40 frontales de los cinco turismos
 
 Se procesaron [48 pares con WebGPU](webgpu-control.csv) en la primera ubicación. Cada celda representa ocho vehículos. Los dos conjuntos sumaron 8/8 aciertos en cada una de las cuatro combinaciones de 15 y 30 m. A 60 m, el original acertó 4/8 de frente y 2/8 de espaldas. La nueva flota acertó 3/8 y 2/8 respectivamente. El total pasó del 79,2 % (38/48) al 77,1 % (37/48). La cobertura de una única ubicación y una única pintura por tipo limita las conclusiones de este control.
 
-## Integración y rendimiento
+## Integración y rendimiento de la primera versión
 
 Se sustituyó en memoria el import de `src/trafico.js` usando `probar.py`. En el arranque normal del simulador se mostraron el asfalto, el terreno, la vegetación y la ciudad. La prueba por pasos utilizó la opción `?paso&calidad=baja&sombras=512&ms=1&simple&sin=veg,ciudad&v=60&s=.034&semilla=2026`, con `&gl` para repetirla en WebGL2.
 

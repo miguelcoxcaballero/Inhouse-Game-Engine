@@ -378,7 +378,10 @@ class Pesado:
         for s in LADOS:
             # Lona tensada con doble dobladillo, bandas y tensores de carraca.
             zetas = rango(zi + .163, zf - .154, (75, 12, 1)[n])
-            alturas = [1.32, 1.473, 1.91, 2.402, 3.47, 3.711] if not n else [1.32, 3.711]
+            # Dos filas interiores evitan que la oclusión de los perfiles
+            # superior e inferior se interpole por toda la lona en LOD1.
+            alturas = ([1.32, 1.473, 1.91, 2.402, 3.47, 3.711],
+                        [1.32, 1.52, 3.50, 3.711], [1.32, 3.711])[n]
             def caida(i, y):
                 return .012 * sin(i * 5.57) * clamp(2.237 - y) + (.006 if i % 3 else -.006)
             m.parche('atlas', [[(s * (1.249 + caida(i, y)), y, z)

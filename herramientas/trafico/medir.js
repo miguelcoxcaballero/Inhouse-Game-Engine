@@ -1,7 +1,7 @@
 // Comparación A/B por pares con el detector y los sensores reales, sin modificar el piloto.
 import * as THREE from 'three';
 import { Fleet as Antes } from '../../src/cars.js';
-import { Fleet as Despues, SPECS, TIPOS } from '../../src/flota.js';
+import { Fleet as Despues, SPECS, TIPOS, enJuego } from '../../src/flota.js';
 import { Road } from '../../src/road.js';
 import { crearRender } from '../../src/render.js';
 import { cargarTexturas } from '../../src/mundo/base.js';
@@ -27,6 +27,8 @@ const casos = [
 const n = Math.min(casos.length, Math.max(1, Math.trunc(Number(q.get('casos'))) || casos.length));
 const distancias = [15, 30, 60], vistas = ['frontal', 'trasera'];
 const datos = { semilla, casos: casos.slice(0, n), umbralIoU: .5, camara: CAMARAS.del, pares: [] };
+datos.perfil = enJuego ? 'juego' : 'estudio';
+$('despues').nextElementSibling.querySelector('small').textContent = enJuego ? 'Juego' : 'Estudio';
 const modelo = new URL('../../recursos/modelos/vehiculos.onnx', import.meta.url);
 
 function llamada(worker, m, transfer = []) {
@@ -202,10 +204,12 @@ $('iniciar').onclick = iniciar;
 $('descargar').onclick = () => {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([JSON.stringify(datos)], {type:'application/json'}));
-  link.download = 'comparacion-flota.json';
+  link.download = 'comparacion-' + datos.perfil + '-' + datos.motor + '.json';
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 5000);
 };
 $('escenarios').textContent = n + (n === 1 ? ' escenario por vehículo' : ' escenarios por vehículo');
-if (q.has('gl')) document.querySelector('a').href += '?gl';
+const vuelta = new URLSearchParams({ flota: datos.perfil });
+for (const clave of ['gl', 'tipo', 'nivel']) if (q.has(clave)) vuelta.set(clave, q.get(clave));
+document.querySelector('nav a').search = vuelta;
 if (q.has('auto')) iniciar();
