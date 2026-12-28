@@ -1,6 +1,6 @@
 // Movimiento propio estimado con el GPS y las órdenes que da el propio piloto. No lee velocímetro ni posición real.
 import { clamp, lerp, wrap } from './mat.js';
-export const COCHE = { masa: 1170, wb: 2.58, sub: .000446, cda: .372, rod: 165, freno: 11200, camEje: 1.71 }; // ficha del coche; camEje: de la cámara al eje trasero
+export const COCHE = { masa: 1170, wb: 2.58, sub: .000446, deriva: .0074, cda: .372, rod: 165, freno: 11200, camEje: 1.71 }; // ficha del coche; camEje: de la cámara al eje trasero
 export const fuerzaMax = v => Math.min(3900, 58000 / Math.max(v, 6)), inercia = v => v < .3 ? 0 : -(COCHE.cda * v * v + COCHE.rod + 330 * clamp(v / 6, 0, 1)) / COCHE.masa; // aceleración con el pie levantado
 export const guinada = (v, d) => v * Math.tan(d) / (COCHE.wb + COCHE.sub * v * v);
 export class Movimiento {

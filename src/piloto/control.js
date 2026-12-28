@@ -12,6 +12,6 @@ export function pedales(a, v, b) { const q = a - b, ine = inercia(v); if (q >= i
 // volante para seguir el carril: persecución pura sobre la curva vista, con compensación de subviraje e integral del desvío
 export class Lateral {
   constructor() { this.i = 0; this.d = 0; }
-  paso(dt, L, v, desv) { const ld = clamp(.62 * v + 3.2, 5.2, 24), X = ld - COCHE.camEje, y = L.y0 + desv + X * (L.psi + X * (L.c / 2 + X * L.c1 / 6)), wb = COCHE.wb + COCHE.sub * v * v; if (Math.abs(desv) < .2 && v > 2) this.i = clamp(this.i + (L.y0 + desv) * dt * .22, -.35, .35); const o = persecucion(wb, ld, y + this.i * ld / 10); const m = .55 * dt * (v < 12 ? 1.6 : 1); this.d += clamp(o - this.d, -m, m); return this.d; }
+  paso(dt, L, v, desv) { const ld = clamp(.62 * v + 3.2, 5.2, 24), X = ld - COCHE.camEje, der = clamp(COCHE.deriva * v * v * L.c, -.05, .05) /* el eje trasero desliza: el coche no va justo hacia donde apunta */, y = L.y0 + desv + X * (L.psi + der + X * (L.c / 2 + X * L.c1 / 6)), wb = COCHE.wb + COCHE.sub * v * v; if (Math.abs(desv) < .2 && v > 2) this.i = clamp(this.i + (L.y0 + desv) * dt * .22, -.35, .35); const o = persecucion(wb, ld, y + this.i * ld / 10); const m = .55 * dt * (v < 12 ? 1.6 : 1); this.d += clamp(o - this.d, -m, m); return this.d; }
   reset(d = 0) { this.i = 0; this.d = d; }
 }
