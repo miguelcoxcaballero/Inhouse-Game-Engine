@@ -234,10 +234,10 @@ export function materialesEdificios() {
 export async function cargarMaterialesEdificios() {
   const fotos = {};
   await Promise.all(Object.entries(mapas).map(async ([nombre, fichero]) => {
-    const url = new URL('../' + fichero + '_c.webp', import.meta.url);
+    const url = new URL('../../tex2/' + fichero + '_c.webp', import.meta.url);
     const respuesta = await fetch(url);
     if (!respuesta.ok) throw new Error('No se pudo cargar ' + url);
-    fotos[CAPA[nombre]] = await createImageBitmap(await respuesta.blob());
+    fotos[CAPA[nombre]] = await createImageBitmap(await respuesta.blob(), { imageOrientation: 'flipY', resizeWidth: 256, resizeHeight: 256 }); // las de 2K vienen volteadas
   }));
   const { T } = await import('../../../src/mundo/base.js'); // aquí y no arriba: el obrero no tiene importmap
   const { SOL } = await import('../../../src/mundo/cielo.js'), muros = juegoMuros(); await muros.listo;
