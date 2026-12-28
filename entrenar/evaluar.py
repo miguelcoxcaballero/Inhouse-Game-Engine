@@ -1,0 +1,429 @@
+"""Evalúa sin seleccionar el modelo con el test. Imágenes, tiempos y errores se quedan locales."""
+
+import argparse
+import json
+from pathlib import Path
+import struct
+import subprocess
+from time import perf_counter_ns
+import cv2
+import numpy as np
+import onnxruntime as ort
+from comun import (
+    AQUI,
+    DATOS,
+    MODELO,
+    SALIDAS,
+    FILAS,
+    DISTANCIAS,
+    ESCENAS,
+    DESARROLLO,
+    PRUEBA,
+    leer,
+    guardar,
+)
+from geometria import proyectar_detallado, a_filas, dibujar
+from lote import imagen, lluvia, sombra
+
+
+def cargar_sim(semillas=PRUEBA):
+    for sem in semillas:
+        d = DATOS / "sim" / "prueba" / str(sem)
+        for f in sorted(d.glob("*.json")):
+            m = leer(f)
+            if m["semilla"] != sem or m["indice"] != int(f.stem):
+                raise ValueError("Semilla o índice de prueba incorrecto")
+            y, control, tapa = proyectar_detallado(m)
+            etiquetas = [m["via"], m.get("hora", "mediodia")]
+            for campo in ("trafico", "cola", "cruce", "variable"):
+                if m.get(campo):
+                    etiquetas.append(campo)
+            n = m["indice"]
+            if n % 7 == 3:
+                etiquetas.append("lluvia")
+            if n % 7 == 5:
+                etiquetas.append("sombra")
+            yield dict(
+                id=f"s{sem}-{n}",
+                archivo=f.with_suffix(".jpg"),
+                y=y,
+                tapa=tapa if "obstaculos" in m else None,
+                control=control,
+                etiquetas=etiquetas,
+                f=m["f"],
+                cam=(m["f"], m["altura"]),
+                efecto=n % 7,
+                semilla=sem * 10000 + n,
+            )
+
+
+def anotaciones():
+    from corregir import validar
+    from video import prueba
+
+    info = leer(DATOS / "video.json")
+    if info["prueba"] != prueba(info["total"]):
+        raise ValueError("El índice de la reserva de vídeo es incorrecto")
+    for n in info["prueba"]:
+        f = DATOS / "reserva" / f"{n:08}.json"
+        if not f.exists():
+            continue
+        try:
+            muestra = validar(leer(f))
+        except (ValueError, TypeError) as e:
+            raise ValueError(f"Anotación inválida en {f}") from e
+        if not f.with_suffix(".jpg").is_file():
+            raise ValueError(f"Falta la imagen de {f}")
+        yield n, f, muestra
+
+
+def cargar_video():
+    cam = leer(DATOS / "camara.json")
+    for n, f, muestra in anotaciones():
+        lineas = muestra["lineas"]
+        y = np.stack([a_filas(l) for l in lineas])
+        control = np.full((4, 4, 2), np.nan)
+        h = muestra.get("horizonte") or cam["horizonte"]
+        for j, d in enumerate(DISTANCIAS):
+            v = h + cam["f"] * cam["altura"] / d
+            for l, puntos in enumerate(lineas):
+                if len(puntos) < 2:
+                    continue
+                a = np.array(sorted(puntos, key=lambda p: p[1]))
+                if a[0, 1] <= v <= a[-1, 1]:
+                    control[l, j] = (np.interp(v, a[:, 1], a[:, 0]), v)
+        yield dict(
+            id=f"v{n}",
+            archivo=f.with_suffix(".jpg"),
+            y=y,
+            control=control,
+            etiquetas=muestra["etiquetas"],
+            f=cam["f"],
+            cam=(cam["f"], cam["altura"]),
+        )
+
+
+def abrir(m):
+    img = imagen(m["archivo"])
+    efecto = m.get("efecto")
+    if efecto in (3, 5):
+        img = (lluvia if efecto == 3 else sombra)(
+            img, np.random.default_rng(m["semilla"])
+        )
+    return img
+
+
+class Motor:
+    def __init__(self, modelo):
+        op = ort.SessionOptions()
+        op.intra_op_num_threads = 1
+        self.s = ort.InferenceSession(
+            str(modelo), op, providers=["CPUExecutionProvider"]
+        )
+
+    def detectar(self, bgr):
+        x = cv2.resize(bgr, (320, 180), interpolation=cv2.INTER_AREA)
+        x = (
+            cv2.cvtColor(x, cv2.COLOR_BGR2RGB)
+            .transpose(2, 0, 1)
+            .astype("float32")[None]
+            / 255
+        )
+        antes = perf_counter_ns()
+        y = self.s.run(None, {"imagen": x})[0][0]
+        return y, (perf_counter_ns() - antes) / 1e6
+
+
+class Clasico:
+    def __init__(self, guion="clasico.mjs", *args):
+        self.orden = ["node", str(AQUI / guion), *map(str, args)]
+
+    def __enter__(self):
+        self.p = subprocess.Popen(
+            self.orden,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+        )
+        return self
+
+    def detectar(self, img, cam):
+        self.p.stdin.write(struct.pack("<ff", *cam))
+        self.p.stdin.write(cv2.cvtColor(img, cv2.COLOR_BGR2RGBA).tobytes())
+        self.p.stdin.flush()
+        resp = json.loads(self.p.stdout.readline())
+        self.usa = resp.get("usa", False)
+        return np.array(resp["lineas"]), resp["ms"]
+
+    def __exit__(self, *args):
+        self.p.stdin.close()
+        self.p.stdout.close()
+        try:
+            self.p.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.p.kill()
+            self.p.wait()
+
+
+def estimar(linea, v):
+    if not FILAS[0] <= v <= FILAS[-1]:
+        return None
+    i = min(34, int((v - FILAS[0]) / 5))
+    t = (v - FILAS[i]) / 5
+    if (t < 1 and linea[i, 1] < 0.5) or (t > 0 and linea[i + 1, 1] < 0.5):
+        return None
+    x, p = (1 - t) * linea[i, :2] + t * linea[i + 1, :2]
+    return float(x) if p >= 0.5 and 0 <= x < 640 else None
+
+
+def errores(y, m):
+    salida = {}
+    for i, d in enumerate(DISTANCIAS):
+        e = []
+        for l in (1, 2):
+            x, v = m["control"][l, i]
+            if not np.isfinite(x):
+                e.append(None)
+                continue
+            u = estimar(y[l], v)
+            e.append(
+                [] if u is None else [float(abs(x - u)), float(abs(x - u) * d / m["f"])]
+            )
+        salida[d] = e
+    return salida
+
+
+def correcta(e):
+    if any(v is None for v in e[15]):
+        return None
+    return all(bool(v) and v[1] < 0.2 for v in e[15])
+
+
+def percentiles(valores):
+    if not valores:
+        return None
+    return [round(float(z), 4) for z in np.percentile(valores, [50, 95])]
+
+
+def por_fila(referencias, salidas):
+    """Error absoluto de las dos marcas propias en las 36 filas de la cámara."""
+    ref = np.stack([r[1:3, :, :2] for r in referencias])
+    real = ref[..., 1] > 0
+    validas = {}
+    for nombre, salida in salidas.items():
+        x, p = np.moveaxis(np.stack([v[1:3, :, :2] for v in salida]), -1, 0)
+        validas[nombre] = ((p >= 0.5) & (x >= 0) & (x < 640), abs(x - ref[..., 0]))
+    # La intersección permite comparar errores incluso si un método se
+    # abstiene en los casos difíciles. Las omisiones se cuentan por separado.
+    comunes = real & validas["red"][0] & validas["clasico"][0]
+    resumen = []
+    for i, fila in enumerate(FILAS):
+        hay, ambos = real[:, :, i], comunes[:, :, i]
+        r = dict(fila=int(fila), referencias=int(hay.sum()), comunes=int(ambos.sum()))
+        for nombre, (ok, error) in validas.items():
+            visto, e = ok[:, :, i], error[:, :, i]
+            r[nombre] = dict(
+                ausencias=int((hay & ~visto).sum()),
+                sin_referencia=int((~hay & visto).sum()),
+                px=percentiles(e[hay & visto].tolist()),
+                px_comunes=percentiles(e[ambos].tolist()),
+            )
+        resumen.append(r)
+    return resumen
+
+
+def confianza(lista, salidas):
+    """Qué ocurre al exigir más confianza. Los denominadores incluyen las
+    dos líneas propias, incluso si un método se abstiene en toda la foto.
+    No se asume que las filas sin etiqueta manual estén tapadas.
+    """
+    if not lista or any(m.get("tapa") is None for m in lista):
+        return None
+    ref = np.stack([m["y"][1:3] for m in lista])
+    hay = ref[..., 1] > 0
+    tapa = np.stack([m["tapa"][1:3] for m in lista]) & hay
+    visible = hay & ~tapa
+    grupos = {"visibles": visible, "tapadas": tapa, "sin_trazado": ~hay}
+    resumen = {"filas": {k: int(v.sum()) for k, v in grupos.items()}}
+    for nombre, salida in salidas.items():
+        x, p = np.moveaxis(np.stack([v[1:3, :, :2] for v in salida]), -1, 0)
+        p = np.where((x >= 0) & (x < 640), p, 0.)
+        error = np.abs(x - ref[..., 0])
+        informe = dict(
+            media={k: round(float(p[v].mean()), 5) if v.any() else None
+                   for k, v in grupos.items()},
+            brier_presencia=round(float(np.square(p - visible).mean()), 6),
+            umbrales=[],
+        )
+        for u in (.25, .5, .75, .9, .95):
+            responde = p >= u
+            informe["umbrales"].append(dict(
+                umbral=u,
+                respuestas={k: int((v & responde).sum()) for k, v in grupos.items()},
+                px_visibles=percentiles(error[visible & responde].tolist()),
+            ))
+        resumen[nombre] = informe
+    return resumen
+
+
+def panel(img, ref, resultado, color, titulo, error):
+    vista = dibujar(dibujar(img, ref, (105, 245, 65)), resultado, color)
+    vista = cv2.copyMakeBorder(vista, 39, 0, 0, 0, cv2.BORDER_CONSTANT, value=(31, 26, 22))
+    cm = [
+        "s/ref." if e is None else ("omitida" if not e else f"{100 * e[1]:.1f} cm")
+        for e in error[15]
+    ]
+    cv2.putText(vista, titulo, (12, 25), cv2.FONT_HERSHEY_SIMPLEX, .58, color, 1, cv2.LINE_AA)
+    cv2.putText(
+        vista, "15 m   Izq. " + cm[0] + "   Der. " + cm[1],
+        (305, 25), cv2.FONT_HERSHEY_SIMPLEX, .48, (222, 222, 222), 1, cv2.LINE_AA,
+    )
+    return vista
+
+
+def resumir(datos, metodo):
+    salida = {
+        "n": len(datos),
+        "tiempo_ms_p50_p95": percentiles([r[metodo + "_ms"] for r in datos]),
+    }
+    for d in DISTANCIAS:
+        puntos = [v for r in datos for v in r[metodo][d] if v is not None]
+        medidos = [v for v in puntos if v]
+        salida[f"{d}m"] = dict(
+            visibles=len(puntos),
+            predichas=len(medidos),
+            px=percentiles([v[0] for v in medidos]),
+            m=percentiles([v[1] for v in medidos]),
+        )
+    for grupo in ("total", *ESCENAS, "mediodia", "tarde", "anochecer",
+                  "cola", "cruce", "variable", "A", "V", "S", "C"):
+        serie = [
+            correcta(r[metodo])
+            for r in datos
+            if grupo == "total" or grupo in r["etiquetas"]
+        ]
+        c = [x for x in serie if x is not None]
+        salida[grupo] = dict(
+            n=len(serie),
+            evaluables=len(c),
+            fallos=len(c) - sum(c),
+            aciertos_pct=round(100 * sum(c) / len(c), 2) if c else None,
+        )
+    return salida
+
+
+def evaluar(modelo=MODELO, video=False, limite=0, desarrollo=False):
+    if video and desarrollo:
+        raise ValueError("El vídeo nunca se utiliza como desarrollo")
+    conjunto = "video" if video else ("desarrollo" if desarrollo else "sim")
+    lista = list(
+        cargar_video() if video else cargar_sim(DESARROLLO if desarrollo else PRUEBA)
+    )
+    if limite:
+        lista = lista[:limite]
+    if not lista:
+        raise ValueError(
+            "Aún no hay imágenes de prueba corregidas"
+            if video
+            else "Faltan capturas de las semillas de prueba"
+        )
+    d = SALIDAS / conjunto
+    d.mkdir(parents=True, exist_ok=True)
+    red = Motor(modelo)
+    informes = []
+    salidas = {"red": [], "clasico": []}
+    tipos = np.zeros((4, 5), np.int64)
+    with Clasico() as clasico:
+        for i in range(6):
+            img = abrir(lista[0])
+            red.detectar(img)
+            clasico.detectar(img, lista[0]["cam"])
+        for i, m in enumerate(lista):
+            img = abrir(m)
+            y, tr = red.detectar(img)
+            # Columnas de tipo predicho, con una quinta para filas omitidas.
+            presentes = m["y"][:, :, 1] > 0
+            clase = np.where(y[:, :, 1] >= 0.5, np.argmax(y[:, :, 2:], axis=-1), 4)
+            np.add.at(
+                tipos, (m["y"][:, :, 2][presentes].astype(int), clase[presentes]), 1
+            )
+            c, tc = clasico.detectar(img, m["cam"])
+            salidas["red"].append(y)
+            salidas["clasico"].append(c)
+            r = errores(y, m)
+            b = errores(c, m)
+            peores = [v[1] if v else 10 for v in r[15] if v is not None]
+            informes.append(
+                dict(
+                    id=m["id"],
+                    red=r,
+                    clasico=b,
+                    red_ms=tr,
+                    clasico_ms=tc,
+                    etiquetas=m["etiquetas"],
+                    error15=max(peores, default=-1),
+                )
+            )
+            if (i + 1) % 100 == 0:
+                print("Medidas", i + 1, flush=True)
+    guardar(d / "por-fotograma.json", informes)
+    resumen = {k: resumir(informes, k) for k in ("red", "clasico")}
+    resumen["por_fila"] = por_fila([m["y"] for m in lista], salidas)
+    resumen["confianza"] = confianza(lista, salidas)
+    resumen["red"]["tipos_con_ausencias"] = tipos.tolist()
+    resumen["reserva_completa"] = len(lista) == 300 if video else None
+    guardar(d / "resumen.json", resumen)
+    print(conjunto, len(lista), "imágenes", flush=True)
+    for k in ("red", "clasico"):
+        print(
+            k, "ambas a 15m", resumen[k]["total"], "20m", resumen[k]["20m"], flush=True
+        )
+    peores = sorted(range(len(lista)), key=lambda i: -informes[i]["error15"])[:10]
+    resto = [i for i in range(len(lista)) if i not in peores]
+    elegidas = peores + (
+        [
+            resto[i]
+            for i in np.linspace(0, len(resto) - 1, min(len(resto), 20), dtype=int)
+        ]
+        if resto
+        else []
+    )
+    for j, i in enumerate(elegidas, 1):
+        m = lista[i]
+        img = abrir(m)
+        comparacion = np.hstack([
+            panel(img, m["y"], salidas["red"][i], (27, 150, 255), "Red neuronal", informes[i]["red"]),
+            panel(img, m["y"], salidas["clasico"][i], (255, 215, 54), "Carril", informes[i]["clasico"]),
+        ])
+        comparacion = cv2.copyMakeBorder(
+            comparacion, 0, 35, 0, 0, cv2.BORDER_CONSTANT, value=(31, 26, 22)
+        )
+        cv2.putText(
+            comparacion, f"{j:02}    {m['id']}    /    " + "   ".join(m["etiquetas"]),
+            (12, 422), cv2.FONT_HERSHEY_SIMPLEX, .49, (215, 215, 215), 1, cv2.LINE_AA,
+        )
+        cv2.putText(
+            comparacion, "Verde = referencia", (1095, 422),
+            cv2.FONT_HERSHEY_SIMPLEX, .49, (105, 245, 65), 1, cv2.LINE_AA,
+        )
+        (d / f"{j:02}.jpg").write_bytes(
+            cv2.imencode(".jpg", comparacion, [cv2.IMWRITE_JPEG_QUALITY, 94])[
+                1
+            ].tobytes()
+        )
+    guardar(
+        d / "capturas.json",
+        [
+            dict(indice=j + 1, id=lista[i]["id"], error15=informes[i]["error15"])
+            for j, i in enumerate(elegidas)
+        ],
+    )
+    return resumen
+
+
+if __name__ == "__main__":
+    a = argparse.ArgumentParser()
+    a.add_argument("--modelo", type=Path, default=MODELO)
+    a.add_argument("--video", action="store_true")
+    a.add_argument("--desarrollo", action="store_true")
+    a.add_argument("--limite", type=int, default=0)
+    evaluar(**vars(a.parse_args()))
