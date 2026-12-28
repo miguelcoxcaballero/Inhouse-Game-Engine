@@ -6,6 +6,8 @@ import {
   normalWorldGeometry, dot, min, max, abs, sign, texture, uniform, step, smoothstep
 } from '../../../lib/three.tsl.js';
 
+import { MURO, METROS, muros as juegoMuros, materialVidrio, materialFachada, detalleObra } from '../../../src/mundo/fachada.js';
+
 export const CAPA = Object.freeze({
   lisa: 0, cal: 1, ladrillo: 2, piedra: 3, teja: 4, madera: 5, persiana: 6, chapa: 7,
   lona: 8, ventilador: 9, porton: 10, rejilla: 11, granito: 12, flor: 13,
@@ -191,7 +193,7 @@ function atlas(imagenes = {}) {
   return t;
 }
 
-function materiales(imagenes, ruido) {
+function materiales(imagenes, ruido, muros, sol) {
   const mapa = atlas(imagenes), noche = uniform(0);
   const rasgo = attribute('rasgo', 'vec2'), tinte = attribute('tinte', 'vec3');
   const muestra = texture(mapa, uv()).depth(rasgo.x.round());
@@ -210,29 +212,14 @@ function materiales(imagenes, ruido) {
   obra.colorNode = muestra.rgb.mul(tinte).mul(suciedad());
   obra.emissiveNode = muestra.rgb.mul(tinte).mul(rasgo.y).mul(noche);
 
-  const lejos = new THREE.MeshStandardNodeMaterial({ roughness: .92 }); // recibe la luz del cielo: con Lambert las fachadas en sombra salían negras
-  lejos.colorNode = muestra.rgb.mul(tinte).mul(suciedad());
-  lejos.emissiveNode = vec3(.83, .51, .23).mul(muestra.a).mul(noche);
+  if (muros) { // muros de verdad (color, relieve y rugosidad) también en zócalos, cornisas y jambas
+    const C = CAPA, d = detalleObra(muros, { [C.lisa]: [MURO.revoco, .5], [C.cal]: [MURO.revoco, 1], [C.ladrillo]: [MURO.ladrillo, 1], [C.piedra]: [MURO.granito, 2 / 2.6], [C.teja]: [MURO.teja, .9], [C.chapa]: [MURO.chapa, 1], [C.granito]: [MURO.hormigon, 2 / 3], [C.mampuesto]: [MURO.mampuesto, .9] });
+    const c = mix(muestra.rgb, d.c, d.si).mul(tinte); obra.colorNode = c.mul(suciedad()); obra.normalNode = d.n; obra.roughnessNode = mix(.7, d.r, d.si);
+  }
+  const lejos = muros ? materialFachada(muros, ruido, sol, noche) : new THREE.MeshStandardNodeMaterial({ roughness: .92 });
+  if (!muros) lejos.colorNode = tinte;
 
-  // Interior mapping. El rayo continúa tras el vidrio en la base tangente de
-  // cada vano hasta chocar con el testero, un lateral, el suelo o el techo.
-  const vidrio = new THREE.MeshBasicNodeMaterial();
-  const v = cameraPosition.sub(positionWorld).normalize(), n = normalWorldGeometry;
-  const frente = max(.01, dot(n, v)), eje = vec3(n.z, 0, n.x.negate());
-  const rayo = vec2(dot(v, eje), v.y).negate().div(frente).mul(.84);
-  const margen = vec2(.5).sub(uv().sub(.5).mul(sign(rayo)));
-  const dist = margen.div(abs(rayo).max(.001));
-  const fondo = min(1, min(dist.x, dist.y)), punto = uv().add(rayo.mul(fondo));
-  const pared = mix(vec3(.33, .28, .23), vec3(.67, .65, .56), punto.y);
-  const horizontal = mix(vec3(.12, .09, .07), vec3(.7, .68, .64), step(.5, punto.y));
-  const laterales = mix(pared, horizontal, step(dist.y, dist.x)).mul(fondo.mul(.4).add(.6));
-  const habitacion = texture(mapa, punto.clamp(.005, .995)).depth(rasgo.x.round()).rgb;
-  const casa = mix(laterales, habitacion, step(.999, fondo));
-  const luz = mix(vec3(.28, .27, .255), vec3(.035).add(vec3(2.4, 1.57, .78).mul(rasgo.y)), noche);
-  const coord = vec2(dot(v, eje).mul(-.69).add(.5), v.y.mul(-.69).add(.48).clamp(.01, .99));
-  const reflejo = texture(mapa, coord).depth(CAPA.reflejo).rgb.mul(mix(1, .075, noche));
-  const fresnel = float(1).sub(frente).pow(3).mul(.49).add(.22);
-  vidrio.colorNode = mix(casa.mul(luz), reflejo, fresnel).mul(tinte);
+  const vidrio = materialVidrio(undefined, noche);
   return { obra, lejos, vidrio, noche, dispose() {
     obra.dispose(); lejos.dispose(); vidrio.dispose(); mapa.dispose();
   } };
@@ -253,6 +240,7 @@ export async function cargarMaterialesEdificios() {
     fotos[CAPA[nombre]] = await createImageBitmap(await respuesta.blob());
   }));
   const { T } = await import('../../../src/mundo/base.js'); // aquí y no arriba: el obrero no tiene importmap
-  try { return materiales(fotos, T.ruido); }
+  const { SOL } = await import('../../../src/mundo/cielo.js'), muros = juegoMuros(); await muros.listo;
+  try { return materiales(fotos, T.ruido, muros, SOL); }
   finally { for (const imagen of Object.values(fotos)) imagen.close(); }
 }
