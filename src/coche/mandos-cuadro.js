@@ -1,5 +1,6 @@
 // Cuadro de instrumentos: esferas, testigos y pantalla digital. Posiciones medidas en la foto (px de la foto: 1 px = .279 mm).
 import * as THREE from 'three';
+import * as CM from './cabina-mat.js';
 import { texture, uniform, vec2, vec3, float, mix, uv, attribute, positionGeometry, cos, sin, clamp, dot, length, min, smoothstep } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ANGULO } from './mandos-logica.js';
@@ -43,7 +44,7 @@ export class Cuadro {
     this.noche = uniform(0); const N = this.noche, t = texture(esferas(), uv()), m = new THREE.MeshStandardNodeMaterial({ roughness: .62, metalness: 0 }), NAR = vec3(1, .19, .004), ROJ = vec3(1, .035, .006), b = t.r, r = t.b, f = t.g;
     m.colorNode = mix(mix(vec3(.30, .31, .325).mul(f.mul(f).mul(1.35)), vec3(.006), N.mul(.93)), mix(mix(vec3(.80), vec3(.5, .10, .004), N), vec3(.65, .05, .03), r.greaterThan(b).select(float(1), float(0))), b.max(r)); m.emissiveNode = NAR.mul(b).add(ROJ.mul(r)).mul(N).mul(.85); { // sombra de las agujas y de los capuchones sobre la esfera, y penumbra bajo la visera
       this.uA = uniform(new THREE.Vector4()); const P = positionGeometry.xy, som = (C, a, r1, cap) => { const [x, y] = en(...C), d = P.sub(vec2(x + .0006, y - .0022)), u = vec2(cos(a), sin(a)), t = clamp(dot(d, u), 0, r1), l = length(d.sub(u.mul(t))); return min(smoothstep(.0004, .0024, l), smoothstep(cap * .8, cap * 1.25, length(d))); }; const U = this.uA, s = min(min(som(RPM, U.x, 200 * PX, 34 * PX), som(VEL, U.y, 160 * PX, 32 * PX)), min(som(GAS, U.z, 74 * PX, 15 * PX), som(TEM, U.w, 74 * PX, 15 * PX))); m.colorNode = m.colorNode.mul(mix(float(.45), float(1), s)); m.aoNode = mix(float(.55), float(1), smoothstep(.078, .010, P.y)).mul(mix(float(.6), float(1), s)); }
-    grupo.add(this.fondo = new THREE.Mesh(lamina(-.012), m)); this.fondo.receiveShadow = true;
+    CM.interior?.(m); grupo.add(this.fondo = new THREE.Mesh(lamina(-.012), m)); this.fondo.receiveShadow = true;
     // testigos: un cuadrado por testigo; «enc» se reescribe solo cuando alguno cambia
     const Q = TEST.map(([, x, y, w], i) => { const q = new THREE.PlaneGeometry(w * PX, w * PX), [X, Y] = en(x, y), U = q.attributes.uv; q.translate(X, Y, -.0114); for (let k = 0; k < 4; k++) U.setXY(k, (i % 8 + .04 + U.getX(k) * .92) / 8, 1 - ((i >> 3) + .96 - U.getY(k) * .92) / 2); return q; }), geo = mergeGeometries(Q); this.enc = new THREE.Float32BufferAttribute(new Float32Array(TEST.length * 4), 1); this.enc.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('enc', this.enc);
     const ti = texture(iconos(), uv()), mt = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, roughness: .6 }), on = attribute('enc', 'float'); mt.colorNode = vec3(.02); mt.opacityNode = ti.a.mul(mix(float(.30), float(1), on)); mt.emissiveNode = ti.rgb.mul(on).mul(2.6); const o = new THREE.Mesh(geo, mt); o.renderOrder = 1; grupo.add(o); this.testigos = o;

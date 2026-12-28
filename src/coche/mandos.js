@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { attribute, uniform, vec3, float, positionGeometry, normalGeometry, normalLocal, transformNormalToView, dot, mix } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cargar, grano } from './mandos-glb.js';
+import * as CM from './cabina-mat.js';
 import { Logica } from './mandos-logica.js';
 import { Cuadro, SIGNOS, ovalo, PX, en, RPM, VEL, GAS, TEM } from './mandos-cuadro.js';
 // puestos en el marco del coche: [x, y, z, inclinación en x]. La parte de arriba del volante y del cuadro se aleja del conductor.
@@ -31,7 +32,7 @@ export class Mandos {
     for (const [n, q] of PIEZAS) add(q.clone(), n === 'fijo_col' ? 'fijo' : n, null, null, null, n === 'fijo_col' ? vol : undefined); this._costura(add); this._cambio(add); this._freno(add); this._agujas(add, cua);
     const geo = mergeGeometries(L); yo.hornear?.(geo, new THREE.Matrix4()); this.noche = uniform(0); const m = new THREE.MeshStandardNodeMaterial(), mr = attribute('mr', 'vec4'), co = attribute('color', 'vec4'), g3 = grano(positionGeometry, normalGeometry, mr.w.greaterThan(1.1).select(float(52), float(95)) /* el aro lleva el grano gordo de la espuma */), n = normalLocal;
     m.colorNode = mix(co.rgb, vec3(.5, .10, .004), mr.z.mul(this.noche)).mul(g3.w.sub(.5).mul(mr.w).mul(.34).add(1)).mul(mix(float(.62), float(1), co.w)); m.roughnessNode = mr.x.add(float(.5).sub(g3.w).mul(mr.w).mul(.25)); m.metalnessNode = mr.y; m.emissiveNode = vec3(1, .20, .006).mul(mr.z).mul(this.noche).mul(1.1);
-    m.normalNode = transformNormalToView(n.sub(g3.xyz.sub(n.mul(dot(n, g3.xyz))).mul(mr.w)).normalize()); m.aoNode = geo.attributes.luzi ? attribute('luzi', 'float').mul(co.w) : co.w;
+    m.normalNode = transformNormalToView(n.sub(g3.xyz.sub(n.mul(dot(n, g3.xyz))).mul(mr.w)).normalize()); const lz = attribute('luzi', 'float'); m.aoNode = geo.attributes.luzi ? (CM.curvaLuz ? CM.curvaLuz(lz) : lz).mul(co.w) : co.w; CM.interior?.(m); // la misma luz de cabina que el salpicadero
     // los huesos no cuelgan de la escena: trabajan en el marco del coche y no pierden precisión lejos del origen del mapa
     this.huesos = HUESOS.map(n => { const b = new THREE.Bone(); b.name = n; b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; b.matrixWorld.copy(D[n]); return b; }); const o = this.malla = new THREE.SkinnedMesh(geo, m); o.bindMode = THREE.DetachedBindMode; o.bind(new THREE.Skeleton(this.huesos, HUESOS.map(n => D[n].clone().invert())), new THREE.Matrix4()); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; g.add(o);
     const c = new THREE.Group(); c.matrixAutoUpdate = false; c.matrix.copy(cua); g.add(c); this.cuadro = new Cuadro(c); this.paso({ dir: 0, gas: 0, freno: 0, mano: 0, embrague: 0, marcha: 0, vx: 0, rpm: 800 }, 1e-3);
