@@ -1,12 +1,21 @@
 // Hilo propio del piloto: todo lo que sabe del exterior entra por estos mensajes. El detector va en un segundo hilo.
 import { Piloto } from './piloto.js';
-let P = null, D = null, listo = false, ocup = false, sinc = false, alt = 'tras', pend = {}, sigue = null, tDet = {}; const libres = [];
-function detectar(cual, m) { ocup = true; const px = libres.pop() || new Uint8ClampedArray(m.px.length); px.set(m.px); D.postMessage({ k: 'px', cual, t: m.t, px, w: P.cams[cual].w, h: P.cams[cual].h }, [px.buffer]); }
-function deDetector({ data: r }) { if (r.k === 'listo') { listo = true; postMessage({ k: 'detector', ok: true }); return; } if (r.k === 'error') { ocup = false; postMessage({ k: 'detector', ok: false, e: r.e }); sigue?.(); return; } libres.push(r.px); ocup = false; alt = r.cual; tDet[r.cual] = r.ms; P.vehiculos(r.cual, r.t, r.R); const f = sigue; sigue = null; f?.(); if (!sinc) turno(); }
-function turno() { if (!listo || ocup) return; const c = alt === 'del' && pend.tras ? 'tras' : pend.del ? 'del' : pend.tras ? 'tras' : null; if (c) { const m = pend[c]; pend[c] = null; detectar(c, m); } }
+import { recortar, juntar } from './fino.js';
+let P = null, D = null, D2 = null, listo = 0, ocup = false, sinc = false, alt = 'tras', pend = {}, sigue = null, tDet = {}, par = null; const libres = [], libres2 = [];
+// La delantera se mira dos veces y a la vez, cada una en su hilo: entera y solo el centro sin reducir, donde los coches lejanos se ven al doble de tamaño
+function detectar(cual, m) {
+  ocup = true; const c = P.cams[cual], n = c.w * c.h * 4, px = libres.pop() || new Uint8ClampedArray(n), F = c.fino; px.set(m.px.subarray(0, n)); par = { falta: F ? 2 : 1, ms: 0 }; D.postMessage({ k: 'px', cual, t: m.t, px, w: c.w, h: c.h }, [px.buffer]);
+  if (F) { const p2 = recortar(m.px, c, libres2.pop()); D2.postMessage({ k: 'px', cual, t: m.t, px: p2, w: F.w, h: F.h, fino: true }, [p2.buffer]); }
+}
+function deDetector({ data: r }, segundo) {
+  if (r.k === 'listo') { if (++listo === 2) postMessage({ k: 'detector', ok: true }); return; } if (r.k === 'error') { ocup = false; par = null; postMessage({ k: 'detector', ok: false, e: r.e }); sigue?.(); return; }
+  (segundo ? libres2 : libres).push(r.px); if (!par) return; par[segundo ? 'cerca' : 'todo'] = r.R; par.ms = Math.max(par.ms, r.ms); if (--par.falta) return;
+  const q = par; par = null; ocup = false; alt = r.cual; tDet[r.cual] = q.ms; P.vehiculos(r.cual, r.t, q.cerca ? juntar(q.todo, q.cerca, P.cams[r.cual]) : q.todo); const f = sigue; sigue = null; f?.(); if (!sinc) turno();
+}
+function turno() { if (listo < 2 || ocup) return; const c = alt === 'del' && pend.tras ? 'tras' : pend.del ? 'del' : pend.tras ? 'tras' : null; if (c) { const m = pend[c]; pend[c] = null; detectar(c, m); } }
 onmessage = async ({ data: m }) => {
-  if (m.k === 'ini') { P = new Piloto(m.cams); sinc = !!m.sinc; D = new Worker(new URL('./detector.js', import.meta.url), { type: 'module' }); D.onmessage = deDetector; D.onerror = e => postMessage({ k: 'detector', ok: false, e: String(e.message) }); D.postMessage({ k: 'ini', url: m.modelo }); }
+  if (m.k === 'ini') { P = new Piloto(m.cams); sinc = !!m.sinc; [D, D2] = [0, 1].map(i => { const o = new Worker(new URL('./detector.js', import.meta.url), { type: 'module' }); o.onmessage = e => deDetector(e, i === 1); o.onerror = e => postMessage({ k: 'detector', ok: false, e: String(e.message) }); o.postMessage({ k: 'ini', url: m.modelo }); return o; }); }
   else if (m.k === 'gps') P.gps(m.d); else if (m.k === 'interm') P.intermitente(m.d); else if (m.k === 'fija') P.fijar(m.d); else if (m.k === 'activar') P.activar(m.si, m.motivo);
-  else if (m.k === 'del' || m.k === 'tras') { const t0 = performance.now(); if (m.k === 'del') P.imagenDel(m); const ms = performance.now() - t0; if (sinc && listo) { await new Promise(r => { sigue = r; detectar(m.k, m); }); } else { pend[m.k] = { t: m.t, px: m.px.slice() }; turno(); } postMessage({ k: 'img', cual: m.k, t: m.t, ms, msDet: tDet[m.k], px: m.px }, [m.px.buffer]); }
+  else if (m.k === 'del' || m.k === 'tras') { const t0 = performance.now(); if (m.k === 'del') P.imagenDel(m); const ms = performance.now() - t0; if (sinc && listo === 2) { await new Promise(r => { sigue = r; detectar(m.k, m); }); } else { pend[m.k] = { t: m.t, px: m.px.slice() }; turno(); } postMessage({ k: 'img', cual: m.k, t: m.t, ms, msDet: tDet[m.k], px: m.px }, [m.px.buffer]); }
   else if (m.k === 'tic') postMessage({ k: 'ord', n: m.n, ...P.tic(m.t, m.mandos) });
 };
