@@ -34,6 +34,15 @@ class Dispositivo:
             self.al_cambiar()
 
 
+def fuente(n):
+    for nombre in ("segoeui.ttf", "DejaVuSans.ttf"):
+        try:
+            return ImageFont.truetype(nombre, n)
+        except OSError:
+            pass
+    return ImageFont.load_default(size=n)
+
+
 class Falso(Dispositivo):
     def __init__(self):
         super().__init__()
@@ -41,7 +50,7 @@ class Falso(Dispositivo):
         self.posicion = self.toque = None
         self.entrada = "Sin entradas"
         self.contador = 0
-        self.fuentes = {n: ImageFont.load_default(size=n) for n in (20, 24, 30, 40, 62)}
+        self.fuentes = {n: fuente(n) for n in (20, 24, 30, 40, 62)}
 
     async def vigilar(self):
         await asyncio.Future()
