@@ -6,6 +6,7 @@ propias etiquetas con carriles de 3,5 m (3,2 en calle). Es una ayuda que la red 
 """
 import sys
 import numpy as np
+from autoetiquetas import ajustar_linea, centros
 from comun import DATOS, FILAS, guardar, leer
 from evaluar import Clasico, Motor
 from geometria import a_filas
@@ -29,6 +30,23 @@ def examen():
         e["y"] = y
     alt = {k: float(np.clip(np.median(v), 0.8, 2.4)) for k, v in alt.items()}
     return [dict(e, id=q, alt=alt.get(q.split("/")[0], 1.3)) for q, e in ex.items()]
+
+
+def ceñir(im, y):
+    """Lleva cada línea de la red a la cresta de pintura más cercana, si la hay. Sin pintura, queda la red."""
+    picos, y = centros(im), y.copy()
+    for l in range(4):
+        v = (y[l, :, 1] >= 0.5) & (FILAS >= 186)
+        if v.sum() < 6:
+            continue
+        r = ajustar_linea(picos, np.interp(FILAS, FILAS[v], y[l, v, 0]).astype(float), 180)
+        if r is None:
+            continue
+        m = (r[:, 1] > 0) & v
+        if m.sum() >= 5 and np.median(np.abs(r[m, 0] - y[l, m, 0])) < 12:
+            d = np.interp(FILAS, FILAS[m], r[m, 0] - y[l, m, 0])
+            y[l, v, 0] += d[v]
+    return y
 
 
 def medir(e, pred):
@@ -83,11 +101,19 @@ if __name__ == "__main__":
         n, r = q.split("=")
         M = Motor(r)
         preds[n] = [M.detectar(im)[0] for im in ims]
-    inf = {}
+        preds[n + "+cresta"] = [ceñir(im, y) for im, y in zip(ims, preds[n])]
+        # Reparto propuesto: manda el detector actual y la red solo entra cuando él calla.
+        preds["actual y si calla " + n] = [a if (a[1:3, :, 1] >= 0.5).any() else b for a, b in zip(preds["actual"], preds[n + "+cresta"])]
+    inf, por_viaje = {}, {}
     for n, ps in preds.items():
         rs = [(e, medir(e, p)) for e, p in zip(ex, ps)]
         propia = lambda e, r: r["l"] in (1, 2)
+        for e, r in rs:
+            v = por_viaje.setdefault(n, {}).setdefault(e["id"].split("/")[0], [])
+            v += [q["res"] == "bien" for q in r if q["l"] in (1, 2)]
+        vacias = [p[l] for e, p in zip(ex, ps) for l in (1, 2) if e["estado"][l] == "-"]
         inf[n] = dict(
+            sin_linea=dict(n=len(vacias), dibuja_algo=sum(int((v[:, 1] >= 0.5).sum() >= 3) for v in vacias)),
             total=ambas(rs),
             propias=resumen(rs, propia),
             buenas=resumen(rs, lambda e, r: propia(e, r) and r["estado"] == "b"),
@@ -100,6 +126,16 @@ if __name__ == "__main__":
         for k in ("propias", "buenas", "gastadas", "sin_pintura", "ajenas"):
             print("  ", k, inf[n][k])
         print("   escenas", {t: (v["ambas_propias_pct"], v["fotos"]) for t, v in inf[n]["escenas"].items()})
+        print("   sin línea que ver:", inf[n]["sin_linea"])
+    # Margen de la diferencia con el detector actual: se remuestrean viajes enteros, no fotos sueltas.
+    r, S = np.random.default_rng(5), sorted(por_viaje["actual"])
+    for n in list(inf)[1:]:
+        ds = []
+        for _ in range(2000):
+            k = r.choice(S, len(S))
+            ds.append(np.mean(sum((por_viaje[n][s] for s in k), [])) - np.mean(sum((por_viaje["actual"][s] for s in k), [])))
+        inf[n]["diferencia_halladas_90"] = [round(100 * float(q), 1) for q in np.quantile(ds, (0.05, 0.95))]
+        print(n, "- actual, líneas halladas, intervalo 90 %:", inf[n]["diferencia_halladas_90"])
     guardar(DATOS / "kv" / sys.argv[1], inf)
     if hoja:
         def nota(e, p):

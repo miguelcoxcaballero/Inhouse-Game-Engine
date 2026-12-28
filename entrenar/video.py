@@ -179,7 +179,7 @@ def segmentos(bgr):
     if lineas is None:
         return None
     lados = [[], []]
-    for x1, y1, x2, y2 in lineas[:, 0, :]:
+    for x1, y1, x2, y2 in lineas.reshape(-1, 4):
         if abs(int(y1) - int(y2)) < 13:
             continue
         a = (x2 - x1) / (y2 - y1)
