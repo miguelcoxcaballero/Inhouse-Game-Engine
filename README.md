@@ -31,6 +31,8 @@ El trazado, los sentidos, los puentes y los túneles vienen de OpenStreetMap. El
 
 Los carteles usan la referencia de la vía, el número de salida y las poblaciones que hay en las teselas. El destino es la población que se encuentra siguiendo la vía y la distancia se mide sobre su traza. Los límites son los genéricos de cada tipo de vía, no los reales de cada tramo. Un ramal sin número en OpenStreetMap no lleva cartel de salida.
 
+Los pasos de peatones, los cedas, los stops y sus líneas también son estimados, según el tipo de vía y la forma del cruce (`src/mapa/pasos.js`): OpenStreetMap los tiene, pero estas teselas no los traen. Las señales verticales salen del catálogo `src/mundo/senales-es.js`.
+
 La vegetación sale del uso del suelo. El estilo de los edificios se elige por región (`src/mapa/zonas-edificios.js`); si OpenStreetMap no da la altura, también la decide el estilo. El tráfico puede usar `sim.mapa.red.carriles` (`src/mapa/carriles.js`): carriles paralelos con su sentido, tramo siguiente y salidas en cada nudo.
 
 ## Controles
