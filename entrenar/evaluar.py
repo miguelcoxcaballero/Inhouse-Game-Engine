@@ -22,7 +22,7 @@ from comun import (
     leer,
     guardar,
 )
-from geometria import proyectar_detallado, a_filas, dibujar
+from geometria import proyectar_detallado, ocultacion_control, a_filas, dibujar
 from lote import imagen, lluvia, sombra
 
 
@@ -38,6 +38,10 @@ def cargar_sim(semillas=PRUEBA):
             for campo in ("trafico", "cola", "cruce", "variable"):
                 if m.get(campo):
                     etiquetas.append(campo)
+            j = DISTANCIAS.index(15)
+            if "obstaculos" in m and np.isfinite(control[1:3, j]).all():
+                bloqueada = ocultacion_control(m, control)[1:3, j].any()
+                etiquetas.append("tapada_15" if bloqueada else "despejada_15")
             n = m["indice"]
             if n % 7 == 3:
                 etiquetas.append("lluvia")
@@ -194,6 +198,27 @@ def correcta(e):
     return all(bool(v) and v[1] < 0.2 for v in e[15])
 
 
+def decisiones_15(datos, metodo):
+    """Un par con una línea ausente no basta para decidir sobre el carril."""
+    resultado = {}
+    for grupo in ("total", "despejada_15", "tapada_15"):
+        casos = [
+            r[metodo] for r in datos
+            if (grupo == "total" or grupo in r["etiquetas"])
+            and correcta(r[metodo]) is not None
+        ]
+        completos = [e for e in casos if all(e[15])]
+        aciertos = sum(correcta(e) for e in completos)
+        resultado[grupo] = dict(
+            casos=len(casos),
+            con_respuesta=len(completos),
+            abstenciones=len(casos)-len(completos),
+            aciertos=aciertos,
+            fallos_al_responder=len(completos)-aciertos,
+        )
+    return resultado
+
+
 def percentiles(valores):
     if not valores:
         return None
@@ -280,6 +305,7 @@ def resumir(datos, metodo):
     salida = {
         "n": len(datos),
         "tiempo_ms_p50_p95": percentiles([r[metodo + "_ms"] for r in datos]),
+        "decisiones_15": decisiones_15(datos, metodo),
     }
     for d in DISTANCIAS:
         puntos = [v for r in datos for v in r[metodo][d] if v is not None]
@@ -291,7 +317,8 @@ def resumir(datos, metodo):
             m=percentiles([v[1] for v in medidos]),
         )
     for grupo in ("total", *ESCENAS, "mediodia", "tarde", "anochecer",
-                  "cola", "cruce", "variable", "A", "V", "S", "C"):
+                  "cola", "cruce", "variable", "despejada_15", "tapada_15",
+                  "A", "V", "S", "C"):
         serie = [
             correcta(r[metodo])
             for r in datos

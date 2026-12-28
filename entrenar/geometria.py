@@ -4,7 +4,7 @@ import numpy as np
 from comun import FILAS, DISTANCIAS
 
 
-def tapadas(m, etiquetas, z):
+def tapadas(m, etiquetas, z, filas=FILAS):
     """Intersección rayo–caja orientada. El parámetro del rayo es la
     profundidad de cámara, no la longitud hasta el píxel. Las cajas de los
     coches son interiores para no penalizar la calzada bajo los parachoques.
@@ -17,7 +17,7 @@ def tapadas(m, etiquetas, z):
         return tapa
     rayos = np.column_stack((
         (etiquetas[l, i, 0] - 320) / m["f"],
-        (180 - FILAS[i]) / m["f"], -np.ones(len(l))
+        (180 - np.broadcast_to(filas, z.shape)[l, i]) / m["f"], -np.ones(len(l))
     ))
     vistos = np.zeros(len(l), bool)
     limite = z[l, i] - .05
@@ -35,6 +35,15 @@ def tapadas(m, etiquetas, z):
             vistos |= ~fuera & (np.maximum(0, entra) < np.minimum(limite, sale))
     tapa[l, i] = vistos
     return tapa
+
+
+def ocultacion_control(m, control):
+    """Intersección a las distancias de medida, con fila continua.
+    No se redondea a la fila más próxima de salida de la red.
+    """
+    x, y = np.moveaxis(control, 2, 0)
+    etiqueta = np.stack([x, np.isfinite(x) & np.isfinite(y)], axis=-1)
+    return tapadas(m, etiqueta, np.broadcast_to(DISTANCIAS, x.shape), y)
 
 
 def proyectar_detallado(m):

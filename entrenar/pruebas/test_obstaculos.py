@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 from soporte import recta
 from comun import FILAS
-from geometria import proyectar, proyectar_detallado, tapadas
+from geometria import proyectar, proyectar_detallado, tapadas, ocultacion_control
 
 
 def obstaculo(d=8, lado=0, ancho=1):
@@ -14,6 +14,16 @@ def obstaculo(d=8, lado=0, ancho=1):
 
 
 class Trafico(unittest.TestCase):
+    def test_ocultacion_con_filas_continuas(self):
+        m = recta()
+        _, c = proyectar(m)
+        m["obstaculos"] = [obstaculo()]
+        t = ocultacion_control(m, c)
+        np.testing.assert_array_equal(t[1], [False, True, True, True])
+        np.testing.assert_array_equal(t[2], t[1])
+        c[1, 1] = np.nan
+        self.assertFalse(ocultacion_control(m, c)[1,1])
+
     def test_solo_al_entrenar_se_deja_de_exigir_lo_que_no_se_ve(self):
         m = recta()
         a, c = proyectar(m)

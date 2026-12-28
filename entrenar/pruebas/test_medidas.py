@@ -55,6 +55,30 @@ class Comparacion(CasoTemporal):
         self.assertIsNone(r["obras"]["aciertos_pct"])
         self.assertEqual(r["salida"]["n"], 0)
 
+    def test_distingue_abstencion_de_par_incorrecto_sin_alterar_total(self):
+        bien, limite = [0, 0], [7, .2]
+        def ejemplo(par, etiqueta):
+            return dict(red={d: par for d in DISTANCIAS}, red_ms=1, etiquetas=[etiqueta])
+        datos = [
+            ejemplo([bien, bien], "despejada_15"),
+            ejemplo([bien, limite], "despejada_15"),
+            ejemplo([bien, []], "tapada_15"),
+            ejemplo([[], []], "tapada_15"),
+            ejemplo([None, []], "sin_referencia"),
+            ejemplo([bien, bien], "video"),
+        ]
+        r = evaluar.resumir(datos, "red")
+        self.assertEqual(r["total"], dict(n=6, evaluables=5, fallos=3, aciertos_pct=40))
+        d = r["decisiones_15"]
+        self.assertEqual(d["total"], dict(casos=5, con_respuesta=3,
+                         abstenciones=2, aciertos=2, fallos_al_responder=1))
+        self.assertEqual(d["despejada_15"]["fallos_al_responder"], 1)
+        self.assertEqual(d["tapada_15"]["abstenciones"], 2)
+        self.assertEqual(d["tapada_15"]["con_respuesta"], 0)
+        for grupo, v in d.items():
+            self.assertEqual(v["abstenciones"] + v["fallos_al_responder"], r[grupo]["fallos"])
+            self.assertEqual(v["con_respuesta"] + v["abstenciones"], r[grupo]["evaluables"])
+
     def test_clasico_de_node_no_arrastra_estado_entre_fotogramas(self):
         gris = np.full((360, 640, 3), 71, np.uint8)
         foto = gris.copy()
