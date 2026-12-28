@@ -21,9 +21,9 @@ const entorno = m => { const base = m.setupEnvironment; m.setupEnvironment = fun
   e.envNode = Fn(b => { const d = b.context.getUV(null, b), niv = b.context.getTextureLevel(null), w = niv.mul(.6).add(.010), h = d.xz.div(length(d.xz).add(1e-4)), f = positionWorld.xz.mul(.045), a = sin(h.x.mul(9).add(h.y.mul(5)).add(f.x)).mul(.030).add(sin(h.x.mul(23).sub(h.y.mul(17)).add(f.y.mul(2))).mul(.020)).add(sin(h.x.mul(61).add(h.y.mul(47))).mul(.010)).add(.085);
     const suelo = mix(vec3(.25, .245, .235), vec3(.080, .077, .074), smoothstep(-.02, -.55, d.y)), monte = vec3(.085, .090, .072), bajo = mix(suelo, monte, smoothstep(w.mul(-1).sub(.015), w, d.y)); return mix(cielo, bajo, smoothstep(a.add(w), a.sub(w), d.y)); })(); return e; }; return m; };
 // chapa: escamas metálicas granates bajo una laca lisa; de frente más vino, de canto casi negra
-const laca = (pint, extra = {}) => { const m = entorno(new THREE.MeshPhysicalNodeMaterial({ metalness: .78, roughness: .40, clearcoat: 1, clearcoatRoughness: .02, ...extra })); m.colorNode = pint; return m; };
+const laca = (pint, extra = {}) => { const m = entorno(new THREE.MeshPhysicalNodeMaterial({ metalness: .60, roughness: .40, clearcoat: 1, clearcoatRoughness: .02, ...extra })); m.colorNode = pint; return m; };
 export class Megane {
-  constructor({ color = '#3f1419' } = {}) {
+  constructor({ color = '#47151b' } = {}) {
     const g = this.grupo = new THREE.Group(); this.u = { freno: uniform(0), luz: uniform(0), izq: uniform(0), der: uniform(0), pintura: uniform(new THREE.Color(color)) };
     const ao = vertexColor().r, cor = max(dot(normalView, positionViewDirection), 0), con = (m, aoN = ao) => { m.aoNode = aoN; return entorno(m); }, pon = (k, m, sombra) => { const o = new THREE.Mesh(CHAPA[k], m); o.name = k; o.receiveShadow = true; o.castShadow = !!sombra; g.add(o); return o; };
     // laca: escamas finas que chispean de cerca, más vino de frente y casi negra de canto
