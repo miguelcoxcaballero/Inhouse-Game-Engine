@@ -1,0 +1,15 @@
+// ¿Se nota el recorte? Misma cámara e instante, dibujado con y sin él. node pruebas/recorte.cjs "s=.0865&v=80" [carpeta] — da la diferencia media y cuántos píxeles cambian, en la imagen y en las dos cámaras del piloto.
+const { chromium } = require('playwright'), fs = require('fs'); const [, , qs = 's=.0865&v=80', dir = '/tmp', cams = '0,3', W = '640', H = '360'] = process.argv;
+(async () => {
+  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], executablePath: process.env.CHROMIUM || undefined }), p = await b.newPage({ viewport: { width: +W, height: +H } }); p.on('pageerror', e => console.log('ERROR', e.message)); await p.goto(`http://localhost:${process.env.PORT || 8123}/index.html?paso&gl&textura&dpr=1&calidad=alta&${qs}`); await p.waitForFunction('window.sim&&(sim.listo||sim.errores.length)', null, { timeout: 170000 });
+  if (qs.includes('mapa')) await p.evaluate(async () => { for (let i = 0; i < 100; i++) { sim.mapa.volcar(20); sim.mapa.casas.paso(sim.coche.x + sim.mapa.red.ox, sim.coche.z + sim.mapa.red.oz); await new Promise(r => setTimeout(r, 200)); } });
+  for (const c of cams.split(',')) {
+    const r = await p.evaluate(async ([c, W, H]) => {
+      const S = sim, R = S.rec; S.cam.modo = c; S.cam.yaw = S.cam.y = null; if (S.img.sp) S.img.nf = 0; const D = async no => { R.no = no; S.img.nf = 0; const im = await S.img.captura(W, H), P = {}; for (const k of ['del', 'tras']) P[k] = (await S.sens.imagen(k, S.Mc, S.t, true)).px; return { im, ...P }; };
+      const nf = S.render._nodes.nodeFrame, u = nf.update; nf.update = function () { u.call(this); this.time = 50; this.deltaTime = 0; }; /* viento y grano quietos */ for (let i = 0; i < 2; i++) S.pintar(.3); await D(true); const s0 = await D(true), s1 = await D(true), s2 = await D(false); R.no = false; nf.update = u; const dif = (a, b) => { let s = 0, n = 0, g = 0; for (let i = 0; i < a.length; i += 4) { const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); s += d; n += d > 12; g += d > 40; } return [(s / (a.length / 4)).toFixed(3), (n / (a.length / 400)).toFixed(3) + ' %', (g / (a.length / 400)).toFixed(3) + ' %']; };
+      const url = d => { const k = document.createElement('canvas'); k.width = W; k.height = H; k.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(d), W, H), 0, 0); return k.toDataURL('image/png'); }; const o = {}; for (const k of ['im', 'del', 'tras']) o[k] = { ruido: dif(s0[k], s1[k]), recorte: dif(s1[k], s2[k]) }; return { o, a: url(s1.im), b: url(s2.im), e: S.errores };
+    }, [+c, +W, +H]);
+    for (const k in r.o) console.log(`cam ${c} ${k}: diferencia media / >12 / >40 de 255 — sin cambiar nada ${r.o[k].ruido.join(' ')} · con recorte ${r.o[k].recorte.join(' ')}`); for (const k of ['a', 'b']) fs.writeFileSync(`${dir}/cam${c}-${k === 'a' ? 'sin' : 'con'}.png`, Buffer.from(r[k].split(',')[1], 'base64')); if (r.e.length) console.log(r.e.slice(0, 3));
+  }
+  await b.close();
+})();
