@@ -1,5 +1,5 @@
 // Este worker solo controla la carpeta del teléfono. No interviene en las
-// peticiones del juego. Los dos archivos de Android los facilita el usuario.
+// peticiones del juego. Android sale de la caché o, si no cupo, de la red.
 'use strict';
 importScripts('./catalogo.js');
 const paquete = 'unkernel@0.3.0-261211-8c60aa6/dist/';
@@ -24,11 +24,19 @@ async function archivo(ruta, seguridad, comprobar) {
   const r = await cache.match(llave);
   let b = await r?.arrayBuffer();
   if (!b || !await comprobar(b, hash, largo)) {
+    b = null;
     if (clave === 'unkernel.wasm') {
       if (r) await cache.delete(llave);
-      return new Response('Falta el núcleo de Android', {status:409});
-    }
-    b = null;
+      for (const ms of [0,1000,3000,8000]) {
+        try {
+          if (ms) await new Promise(ok => setTimeout(ok,ms));
+          const gz = await self.baseAndroid.bajar('nucleo.gz');
+          const candidato = await new Response(gz.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+          if (await comprobar(candidato, hash, largo)) { b = candidato; break; }
+        } catch {}
+      }
+      if (!b) return new Response('Falta el núcleo de Android', {status:409});
+    } else
     // Solo módulos publicados por el proyecto. Nunca se envían archivos
     // del usuario, parámetros de la partida, coordenadas ni credenciales.
     for (const raiz of ['https://cdn.jsdelivr.net/npm/', 'https://unpkg.com/']) {
@@ -50,5 +58,13 @@ async function archivo(ruta, seguridad, comprobar) {
     'Cache-Control':'no-store', 'Content-Length':String(largo),
   }});
 }
-self.baseAndroid = { indice: CATALOGO, archivo };
+// Android sin modificar, de la rama android-base de este repositorio. Sin la caché HTTP, que repite los 503.
+async function bajar(nombre) {
+  const r = await fetch('https://raw.githubusercontent.com/miguelcoxcaballero/Inhouse-Game-Engine/android-base/' + nombre, {
+    cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer', redirect:'error', signal:AbortSignal.timeout(120000),
+  });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.blob();
+}
+self.baseAndroid = { indice: CATALOGO, archivo, bajar };
 importScripts('./aislar.js');

@@ -1,6 +1,7 @@
 import { leerPaquete } from '../navegador/paquete.mjs';
-import { leerFicha, guardarFicha, existeDisco, prepararAlmacen, conDisco, borrarDisco } from './almacen.mjs';
-import { disponibilidad, recibirNucleo, recibirImagen, recibirCompacto, prepararSDK } from './recibir.mjs';
+import { leerFicha, guardarFicha, existeDisco, puedeGuardar, conDisco, borrarDisco } from './almacen.mjs';
+import { RELE } from './rele.mjs';
+import { disponibilidad, bajarAndroid, hacerSitio, prepararSDK } from './recibir.mjs';
 
 const $ = id => document.getElementById(id);
 const ver = (id, si = true) => { $(id).hidden = !si; };
@@ -14,38 +15,28 @@ const error = t => explicar('error',t);
 const aviso = t => explicar('aviso',t);
 let datos = {}, ficha = null, apk, ocupado = false, actualizar = false;
 let worker, soltar, audio, guardable = true, instalada = false;
-let cerrando = false, existe = false;
+let cerrando = false, existe = false, guardar = true;
+const SIN_GUARDAR = 'Este navegador no deja guardar (ventana de incógnito o disco lleno). Waze funciona igual, pero la próxima vez tendrás que elegir el APK otra vez.';
 
 function refrescar() {
   const conservar = !!ficha && !actualizar && !apk;
-  const faltaBase = !datos.imagen || !datos.nucleo;
-  ver('base',faltaBase);
-  ver('imagen',!datos.imagen);
-  ver('kernel',!datos.nucleo);
-  ver('seleccion',!conservar || faltaBase);
   ver('cambiar',!!ficha && !ocupado);
   ver('guardada',conservar);
+  ver('descripcion',!conservar);
   ver('borrar',existe && !ocupado);
   poner('guardada',ficha?.version ? 'Waze guardado · Versión ' + ficha.version : 'Hay un teléfono guardado en este navegador.');
-  poner('cambiar',conservar ? 'Actualizar Waze' : 'Cancelar actualización');
-  // Una pestaña cerrada durante el arranque puede haber creado el
-  // disco sin terminar de instalar la app. Se puede inspeccionar sin
-  // sobrescribirlo ni pedir el paquete de nuevo por adelantado.
-  poner('arrancar',conservar ? (ficha.version ? 'Continuar' : 'Comprobar el teléfono') : 'Abrir Waze');
-  poner('etiqueta',!faltaBase ? (apk ? 'Cambiar Waze' : 'Elegir Waze') : 'Elegir archivos');
-  poner('formatos',apk ? apk.name : faltaBase ? 'Android y Waze · APK, APKM o XAPK' : 'APK, APKM o XAPK completo · ARM64');
-  const faltan = [!datos.imagen && 'Android 16', !datos.nucleo && 'núcleo', !conservar && !apk && 'Waze'].filter(Boolean);
-  poner('faltan',faltan.length ? 'Pendiente · ' + faltan.join(' · ') : '');
+  poner('cambiar',conservar ? 'Poner otro APK' : 'Cancelar');
+  poner('arrancar',ocupado ? 'Cargando…' : conservar ? 'Abrir Waze' : 'Cargar Waze');
   if (!ocupado) {
-    poner('lectura',!faltan.length && !conservar ? 'Archivos verificados' : faltaBase ? '' : 'Android listo en este navegador');
-    const listo = conservar && ficha.version && !faltaBase;
+    poner('lectura', '');
+    const listo = conservar && ficha.version;
     estado(listo ? 'Guardado' : 'En el navegador', listo ? 'bien' : 'medio');
   }
-  $('archivos').disabled = $('motor').disabled = $('ancho').disabled = ocupado;
-  $('arrancar').disabled = ocupado || !!faltan.length;
+  $('archivos').disabled = $('motor').disabled = $('ancho').disabled = $('arrancar').disabled = ocupado;
 }
 
 async function preparar() {
+  ver('limite',!RELE);
   if (parent === window) throw new Error('Abre el móvil con la tecla M en el simulador.');
   if (!navigator.serviceWorker?.controller || !crossOriginIsolated ||
       !globalThis.SharedArrayBuffer || !WebAssembly.Suspending ||
@@ -53,7 +44,7 @@ async function preparar() {
     throw new Error('Para ejecutar Android usa Chrome o Edge de escritorio actualizado, en una ventana normal.');
   }
   datos = await disponibilidad(CATALOGO);
-  existe = await existeDisco();
+  existe = !sessionStorage.getItem('sinGuardarWaze') && await existeDisco();
   ficha = existe && (leerFicha() || { version:null });
   const tam = localStorage.getItem('anchoWaze');
   if (['360','432','540'].includes(tam)) $('ancho').value = tam;
@@ -62,51 +53,55 @@ async function preparar() {
   padre('android.listo');
 }
 
-async function elegir(files) {
-  if (!files.length || ocupado || worker) return;
+// Todo el proceso con una sola pulsación. Comprueba el APK, baja Android si
+// falta, y arranca. Si se corta, la siguiente vez sigue por donde iba.
+async function cargar(files = []) {
+  if (ocupado || worker) return;
+  const programa = files.find(f => /\.(?:apk|apkm|xapk)$/i.test(f.name));
+  if (files.length && !programa) return error('Ese archivo no es de Waze. Elige un APK, APKM o XAPK.');
+  if (!programa && !apk && (!ficha || actualizar)) return $('archivos').click();
   ocupado = true;
   error();
   refrescar();
-  const buscar = re => files.find(f => re.test(f.name));
-  const imagen = buscar(/\.ext4$/i), nucleo = buscar(/\.wasm$/i), conjunto = buscar(/\.android$/i);
-  const programa = buscar(/\.(?:apk|apkm|xapk)$/i);
   try {
-    if (!imagen && !nucleo && !programa && !conjunto) throw new Error('Elige Android o un APK, APKM o XAPK completo de Waze.');
-    if (files.filter(f => /\.(?:apk|apkm|xapk)$/i.test(f.name)).length > 1) throw new Error('Selecciona un solo paquete de Waze.');
-    const progreso = f => {
-      const pc = Math.round(f*100);
-      if ($('barra').value !== pc) {
-        $('barra').value = pc;
-        poner('lectura', 'Guardando Android · ' + pc + ' %');
-      }
-    };
-    if (conjunto || imagen || nucleo) {
-      estado('Guardando Android');
-      poner('lectura', 'Verificando Android…');
-      await prepararAlmacen();
-      $('barra').value = 0;
-      ver('barra',!!(imagen || conjunto));
-      if (conjunto) await recibirCompacto(conjunto,CATALOGO,progreso);
-      else {
-        if (nucleo) await recibirNucleo(nucleo,CATALOGO);
-        if (imagen) await recibirImagen(imagen,CATALOGO,progreso);
-      }
-    }
     if (programa) {
       apk = null;
-      poner('lectura','Comprobando Waze…');
+      poner('lectura','Comprobando el APK…');
       await leerPaquete(programa, Math.round(600*Number($('ancho').value)/1440));
       apk = programa;
       actualizar = true;
     }
+    if (!datos.imagen || !datos.nucleo) {
+      estado('Bajando Android');
+      poner('lectura','Bajando Android…');
+      $('barra').value = 0;
+      ver('barra');
+      await bajarAndroid(CATALOGO, (hecho, total) => {
+        $('barra').value = 100*hecho/total;
+        poner('lectura','Bajando Android · ' + Math.floor(100*hecho/total) + ' % de ' + Math.round(total/1e6) + ' MB');
+      });
+      datos = await disponibilidad(CATALOGO);
+    }
+    poner('lectura','Preparando el teléfono…');
+    // Un teléfono ya guardado manda: si falta sitio se tira Android base, que se puede volver a bajar.
+    if (sessionStorage.getItem('sinGuardarWaze')) guardar = false;
+    else if (existe) { guardar = true; await hacerSitio(CATALOGO,512*1024**2); }
+    else guardar = await puedeGuardar();
   } catch (e) {
-    error(e.name === 'QuotaExceededError' ? 'El navegador se quedó sin espacio para guardar Android.' : e.message);
-  } finally {
     datos = await disponibilidad(CATALOGO).catch(() => ({}));
-    ver('barra',false);
     ocupado = false;
     refrescar();
-    if (!$('arrancar').disabled) $('arrancar').scrollIntoView({ block:'nearest' });
+    estado('Sin cargar','mal');
+    return error(e.message);
+  } finally { ver('barra',false); }
+  ver('previo',false); ver('durante');
+  estado('Iniciando');
+  try {
+    await conDisco(ejecutar);
+    if (cerrando) location.reload();
+  } catch (e) {
+    if (!worker) datos = await disponibilidad(CATALOGO).catch(() => datos);
+    fallo(e.message);
   }
 }
 
@@ -151,14 +146,18 @@ function manejar({data:m}) {
       break;
     case 'actividad':
       if (cerrando) break;
-      if (m.abierta) { ver('velo', false); estado('Waze sin red'); }
-      else estado('Android sin red');
+      if (m.abierta) { ver('velo', false); estado(RELE ? 'Waze en marcha' : 'Waze sin red', RELE ? 'bien' : 'medio'); }
+      else estado(RELE ? 'Android en marcha' : 'Android sin red');
       break;
     case 'audio': if (audio && !audio.muted) audio.onChunk(m.trozo); break;
     case 'aviso': aviso(m.texto); break;
-    case 'disco': guardable = false; aviso('No se pudo confirmar el guardado. Comprueba el espacio libre.'); break;
+    case 'disco':
+      guardable = false;
+      sessionStorage.setItem('sinGuardarWaze','1');
+      aviso('El navegador se ha quedado sin sitio. Si Waze falla, recarga la página: arrancará sin guardar.');
+      break;
     case 'falta':
-      fallo('Waze no estaba en el teléfono. Selecciona tu APK, APKM o XAPK con «Actualizar Waze».');
+      fallo('Waze no estaba en el teléfono. Pulsa «Poner otro APK» y elígelo.');
       break;
     case 'fallo': fallo(m.texto); break;
     case 'apagado':
@@ -168,7 +167,8 @@ function manejar({data:m}) {
 }
 
 async function ejecutar() {
-  await prepararAlmacen();
+  guardable = guardar;
+  if (!guardar) aviso(SIN_GUARDAR);
   await prepararSDK();
   const gpu = $('motor').value === 'gpu';
   localStorage.setItem('motorWaze',$('motor').value);
@@ -183,21 +183,23 @@ async function ejecutar() {
   padre('android.coche',{},[ch.port2]);
   enviar('inicio',{
     canvas:lienzo, gpu, ancho:Number($('ancho').value), archivo:apk,
-    disco:new URL('./image/android-bl-30fe613b.ext4',import.meta.url).href, integrado:true,
+    disco:new URL('./image/android-bl-30fe613b.ext4',import.meta.url).href, integrado:true, internet:RELE, guardar,
   },[lienzo]);
   ver('inferior');
+  const latido = setInterval(() => navigator.serviceWorker.controller?.postMessage('latido'),15000);
   await fin;
+  clearInterval(latido);
   worker.terminate();
   worker = null;
   padre('android.fin');
 }
 
-$('archivos').onchange = e => { const files = Array.from(e.target.files); e.target.value = ''; elegir(files); };
+$('archivos').onchange = e => { const files = Array.from(e.target.files); e.target.value = ''; if (files.length) cargar(files); };
 for (const k of ['dragenter','dragover','drop','dragleave']) {
   document.addEventListener(k, e => {
     e.preventDefault();
     document.body.classList.toggle('sobre',k === 'dragenter' || k === 'dragover');
-    if (k === 'drop') elegir(Array.from(e.dataTransfer.files));
+    if (k === 'drop' && e.dataTransfer.files.length) cargar(Array.from(e.dataTransfer.files));
   });
 }
 $('cambiar').onclick = () => {
@@ -205,22 +207,7 @@ $('cambiar').onclick = () => {
   apk = null;
   error(); refrescar();
 };
-$('arrancar').onclick = async () => {
-  if (ocupado || $('arrancar').disabled) return;
-  ocupado = true;
-  error();
-  ver('previo',false); ver('durante');
-  estado('Iniciando');
-  try {
-    await conDisco(ejecutar);
-    if (cerrando) location.reload();
-  } catch (e) {
-    // Si se descartó una pieza deteriorada al preparar el arranque,
-    // mostrar ya el selector adecuado para reponerla.
-    if (!worker) datos = await disponibilidad(CATALOGO).catch(() => datos);
-    fallo(e.message);
-  }
-};
+$('arrancar').onclick = () => cargar();
 $('ver').onclick = () => ver('velo',false);
 $('apagar').onclick = () => {
   if (cerrando || !worker) return;
