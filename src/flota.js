@@ -1,33 +1,117 @@
 // Sustituto de Fleet en trafico.js. El módulo deja los recursos listos antes de
-// construir la primera instancia. Cada GLB contiene una escena por nivel.
+// construir la primera instancia. Ambos perfiles comparten los vértices del GLB.
 import * as THREE from 'three';
-import { attribute, float, floor, mix, mod, output, smoothstep, texture, uv, vec2, vec3, vec4, positionGeometry } from 'three/tsl';
+import { attribute, Fn, If, dot, normalGeometry, normalLocal, float, floor, mix, mod, output, smoothstep, texture, uv, vec2, vec3, vec4, positionGeometry } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SPECS } from './cars.js';
 
 export { SPECS, randomPaint, PAINTS } from './cars.js';
 export const TIPOS = ['utilitario', 'compacto', 'berlina', 'familiar', 'suv', 'furgoneta', 'autobus', 'camion'];
+const perfil = new URLSearchParams(globalThis.location?.search).get('flota');
+export const enJuego = perfil === 'juego' || (perfil !== 'estudio' && !globalThis.location?.pathname.endsWith('/flota.html'));
 const raiz = new URL('../recursos/modelos/trafico/', import.meta.url);
 const lector = new GLTFLoader().setPath(raiz.href);
-const [atlas, ...recursos] = await Promise.all([
+// Las pruebas de tráfico sin gráficos de Node solo usan SPECS y randomPaint.
+const [atlas, ...recursos] = typeof document === 'undefined' ? [] : await Promise.all([
   new THREE.TextureLoader().setPath(raiz.href).loadAsync('atlas.png'),
   ...TIPOS.map(tipo => lector.loadAsync(tipo + '.glb')),
 ]);
-atlas.flipY = false;
-atlas.colorSpace = THREE.SRGBColorSpace;
-atlas.anisotropy = 8;
-const biblioteca = Object.fromEntries(TIPOS.map((tipo, i) => {
-  const modelo = recursos[i], { extras } = modelo.parser.json;
-  if (extras.tipo !== tipo || modelo.scenes.length !== 3) throw new Error('Modelo incorrecto de ' + tipo);
-  const geometrias = modelo.scenes.map((escena, n) => {
-    const geo = k => escena.getObjectByName(k)?.geometry;
-    return {
-      chapa: geo('chapa' + n), cristal: geo('cristal' + n),
-      rueda: geo('rueda' + n + '_0'), remolque: geo('remolque' + n)
-    };
-  });
-  return [tipo, { ...extras, geometrias }];
+if (atlas) {
+  atlas.flipY = false;
+  atlas.colorSpace = THREE.SRGBColorSpace;
+  atlas.anisotropy = 8;
+}
+const biblioteca = Object.fromEntries(recursos.map((modelo, i) => {
+  const tipo = TIPOS[i], { extras } = modelo.parser.json;
+  if (extras.tipo !== tipo || modelo.scenes.length !== 6) throw new Error('Modelo incorrecto de ' + tipo);
+  const perfiles = [];
+  return [tipo, juego => {
+    const inicio = juego ? 3 : 0;
+    if (perfiles[inicio]) return perfiles[inicio];
+    const geometrias = modelo.scenes.slice(inicio, inicio+3).map((escena, j) => {
+      const n = inicio + j;
+      const geo = k => escena.getObjectByName(k)?.geometry;
+      const piezas = {
+        chapa: geo('chapa' + n), cristal: geo('cristal' + n),
+        rueda: geo('rueda' + n + '_0'), remolque: geo('remolque' + n)
+      };
+      piezas.unida = unir(piezas, extras, SPECS[tipo].r);
+      return piezas;
+    });
+    return perfiles[inicio] = { ...extras, geometrias, triangulos: juego ? extras.juego : extras.triangulos };
+  }];
 }));
+
+// Un único lote opaco por nivel. Cada vértice conserva el centro de su
+// rueda y un identificador de articulación. Esta unión se hace una vez.
+function unir(geo, modelo, radio) {
+  const partes = [{ g: geo.chapa, tipo: 0 }];
+  if (geo.remolque) partes.push({ g: geo.remolque, tipo: 1 });
+  for (const [i, z] of modelo.ejes.entries()) {
+    for (const signo of [1, -1]) {
+      partes.push({ g: geo.rueda, tipo: i === 0 ? 2 : i === 1 ? 3 : 4,
+        x: signo * modelo.via, y: radio, z, signo });
+    }
+  }
+  const pos = [], nor = [], uv0 = [], col = [], fin = [], pieza = [], indices = [];
+  for (const { g, tipo, x = 0, y = 0, z = 0, signo = 1 } of partes) {
+    const { position: p, normal: n, uv, color, _acabado } = g.attributes;
+    const mapa = new Int32Array(p.count).fill(-1);
+    for (const i of g.index.array) {
+      if (mapa[i] < 0) {
+        mapa[i] = pos.length / 3;
+        pos.push(x + signo*p.getX(i), y + p.getY(i), z + signo*p.getZ(i));
+        nor.push(signo*n.getX(i), n.getY(i), signo*n.getZ(i));
+        uv0.push(uv.array[2*i], uv.array[2*i+1]);
+        for (let j = 0; j < 4; ++j) {
+          col.push(color.array[4*i+j]);
+          fin.push(_acabado.array[4*i+j]);
+        }
+        pieza.push(x, y, z, tipo);
+      }
+      indices.push(mapa[i]);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setIndex(indices);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Uint16BufferAttribute(uv0, 2, true));
+  g.setAttribute('color', new THREE.Uint16BufferAttribute(col, 4, true));
+  g.setAttribute('_acabado', new THREE.Uint8BufferAttribute(fin, 4, true));
+  g.setAttribute('fPieza', new THREE.Float32BufferAttribute(pieza, 4));
+  return g;
+}
+
+// Se evalúa en el sombreador de vértices tanto en color como en sombras.
+// La rueda derecha ya está orientada al unir la geometría. Así ambos lados
+// ruedan en el mismo sentido. El remolque pivota en el eje trasero.
+const animacion = Fn(() => {
+  const pivote = attribute('fPieza', 'vec4'), tipo = pivote.w;
+  const ruedas = attribute('fGiro', 'vec4'), caja = attribute('fCaja', 'vec4');
+  const p = positionGeometry.toVar(), n = normalGeometry.toVar();
+  const girarX = (v, c, s) => vec3(v.x, v.y.mul(c).sub(v.z.mul(s)), v.y.mul(s).add(v.z.mul(c)));
+  const girarY = (v, c, s) => vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s)));
+  If(tipo.greaterThan(1.5), () => {
+    p.assign(girarX(p.sub(pivote.xyz), ruedas.x, ruedas.y));
+    n.assign(girarX(n, ruedas.x, ruedas.y));
+    If(tipo.equal(2), () => {
+      p.assign(girarY(p, ruedas.z, ruedas.w));
+      n.assign(girarY(n, ruedas.z, ruedas.w));
+    });
+    p.addAssign(pivote.xyz);
+  });
+  If(tipo.equal(1).or(tipo.equal(4)), () => {
+    const centro = vec3(0, 0, caja.z);
+    p.assign(girarY(p.sub(centro), caja.x, caja.y).add(centro));
+    n.assign(girarY(n, caja.x, caja.y));
+  });
+  const fila = i => tipo.equal(0).select(attribute('fChapa' + i, 'vec4'), attribute('fBase' + i, 'vec4'));
+  const a = fila(0), b = fila(1), c = fila(2);
+  normalLocal.assign(vec3(dot(a.xyz, n), dot(b.xyz, n), dot(c.xyz, n)));
+  const q = vec4(p, 1);
+  return vec3(dot(a, q), dot(b, q), dot(c, q));
+});
 
 // _ACABADO contiene rugosidad, metalicidad, canal de pintura/luz y AO horneada.
 // Los únicos mapas de la flota son los rectángulos de un atlas compartido.
@@ -54,9 +138,8 @@ function material(tipo, cerca) {
     // La sombra bajo el bastidor atenúa el color de la calzada. Si recibiese
     // el brillo del cristal podría aclarar el asfalto a contraluz.
     m.outputNode = tag.equal(10).select(vec4(0, 0, 0, output.a), output);
-  } else if (tipo === 'rueda') {
-    m.colorNode = base.mul(texture(atlas, uv()).rgb).mul(ao);
   } else {
+    m.positionNode = animacion();
     const pintura = attribute('fPintura', 'vec4'), estado = attribute('fLuces', 'vec4');
     const placa = floor(pintura.w.add(.5));
     const offset = vec2(mod(placa, 8).mul(256 / 2048), floor(placa.div(8)).mul(60 / 2048));
@@ -77,12 +160,12 @@ function material(tipo, cerca) {
   return m;
 }
 
-const materiales = [true, false].map(cerca => ({
-  chapa: material('chapa', cerca), rueda: material('rueda', false), cristal: material('cristal', cerca)
+const materiales = !atlas ? [] : [true, false].map(cerca => ({
+  chapa: material('chapa', cerca), cristal: material('cristal', cerca)
 }));
 const dato = max => new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4);
-const rot = new THREE.Euler(), aux = new THREE.Matrix4(), giroCaja = new THREE.Matrix4();
-const centro = new THREE.Vector3(), local = new THREE.Vector3();
+const giroCaja = new THREE.Matrix4();
+const local = new THREE.Vector3();
 const identidades = new WeakMap();
 let contador = 0;
 
@@ -98,94 +181,213 @@ function identidad(clave) {
 
 function marcar(buffer, longitud) {
   buffer.clearUpdateRanges();
-  if (longitud > 0) buffer.addUpdateRange(0, longitud * buffer.itemSize);
+  if (longitud > 0) buffer.addUpdateRange(0, longitud * (buffer.itemSize || buffer.stride));
   buffer.needsUpdate = true;
+}
+
+const campos = ['fChapa0', 'fChapa1', 'fChapa2', 'fBase0', 'fBase1', 'fBase2',
+  'fPintura', 'fLuces', 'fGiro', 'fCaja'];
+
+// Se omite la cuarta fila (0, 0, 0, 1) de las dos transformaciones afines.
+function escribirMatriz(a, k, m) {
+  const v = m.elements;
+  for (let i = 0; i < 3; ++i) {
+    a[k++] = v[i]; a[k++] = v[i+4]; a[k++] = v[i+8]; a[k++] = v[i+12];
+  }
 }
 
 class Lote {
   constructor(grupo, modelo, nivel, max) {
     const geo = modelo.geometrias[nivel], mats = materiales[Number(nivel !== 0)];
-    this.paint = dato(max);
-    this.state = dato(max);
-    const crear = (plantilla, mat, capacidad, dinamico = false) => {
-      // Comparte los buffers estáticos. Los atributos de instancia pertenecen a cada lote.
-      const g = new THREE.BufferGeometry();
-      g.setIndex(plantilla.index);
-      for (const [k, attr] of Object.entries(plantilla.attributes)) g.setAttribute(k, attr);
-      if (dinamico) {
-        g.setAttribute('fPintura', this.paint);
-        g.setAttribute('fLuces', this.state);
-      }
-      const mesh = new THREE.InstancedMesh(g, mat, capacidad);
-      mesh.name = grupo.name + ' · LOD ' + nivel + ' · ' + (plantilla.name || 'pieza');
-      mesh.count = 0;
-      mesh.visible = false;
-      mesh.frustumCulled = false;
-      mesh.castShadow = mat !== mats.cristal;
-      mesh.receiveShadow = mat !== mats.cristal;
-      grupo.add(mesh);
-      return mesh;
+    // Una sola transferencia por lote también en WebGPU. Los atributos
+    // de las 10 columnas usan un mismo búfer intercalado de instancias.
+    const stride = campos.length * 4;
+    this.datos = new THREE.InstancedInterleavedBuffer(new Float32Array(stride * max), stride);
+    this.fuentes = new Array(max);
+    this.filas = new Uint32Array(max);
+    const geometria = (original, opaca) => {
+      const g = opaca ? new THREE.InstancedBufferGeometry() : new THREE.BufferGeometry();
+      g.setIndex(original.index);
+      for (const [k, attr] of Object.entries(original.attributes)) g.setAttribute(k, attr);
+      if (opaca) campos.forEach((k, i) =>
+        g.setAttribute(k, new THREE.InterleavedBufferAttribute(this.datos, 4, 4*i)));
+      return g;
     };
-    this.body = crear(geo.chapa, mats.chapa, max, true);
-    this.glass = crear(geo.cristal, mats.cristal, max);
-    this.wheels = crear(geo.rueda, mats.rueda, max * modelo.ejes.length * 2);
-    this.trailer = geo.remolque && crear(geo.remolque, mats.chapa, max, true);
-    this.partes = [this.body, this.glass, this.wheels];
-    if (this.trailer) this.partes.push(this.trailer);
-    this.n = 0;
-    this.nr = 0;
+    const g = geometria(geo.unida, true);
+    this.paint = g.attributes.fPintura;
+    this.state = g.attributes.fLuces;
+    this.body = new THREE.Mesh(g, mats.chapa);
+    this.body.castShadow = this.body.receiveShadow = true;
+    this.glass = new THREE.InstancedMesh(geometria(geo.cristal, false), mats.cristal, max);
+    // Recorte lee la matriz de carrocería. El vidrio ya tiene esa matriz en
+    // el orden exacto del lote, incluida la suspensión.
+    this.body.instanceMatrix = this.glass.instanceMatrix;
+    this.partes = [this.body, this.glass];
+    const baja = modelo.geometrias[nivel + 1];
+    const simple = baja && geometria(baja.unida, true);
+    this.ligeras = baja ? [[this.body, simple], [this.glass, geometria(baja.cristal, false)]] : null;
+    // Una pasada puede cambiar count antes de intercambiar las geometrías.
+    // Mantener ambos contadores evita enviar la cola recortada al espejo.
+    Object.defineProperty(this.body, 'count', {
+      get() { return g.instanceCount; },
+      set(n) {
+        g.instanceCount = n;
+        if (simple) simple.instanceCount = n;
+      }
+    });
+    for (const m of this.partes) {
+      m.name = grupo.name + ' · LOD ' + nivel + (m === this.body ? ' · opaco' : ' · vidrio');
+      m.count = 0;
+      m.layers = grupo.capas;
+      m.visible = false;
+      m.frustumCulled = false;
+      grupo.add(m);
+    }
+    this.n = this.m = 0;
   }
   poner(fila, flota, i) {
-    const j = this.n++;
-    this.body.setMatrixAt(j, fila.suspendida);
+    const j = this.n++, a = this.datos.array, k = j * this.datos.stride;
+    this.fuentes[j] = flota.body;
+    this.filas[j] = i;
+    escribirMatriz(a, k, fila.suspendida);
+    escribirMatriz(a, k+12, fila.base);
     this.glass.setMatrixAt(j, fila.suspendida);
-    this.paint.copyAt(j, flota.paint, i);
-    this.state.copyAt(j, flota.state, i);
-    if (this.trailer) this.trailer.setMatrixAt(j, fila.caja);
-    for (let a = 0; a < flota.axles.length; ++a) {
-      const base = a >= 2 && this.trailer ? fila.caja : fila.base;
-      for (let s = 1; s >= -1; s -= 2) {
-        rot.set(s * fila.roll, (a === 0 ? fila.dir : 0) + (s > 0 ? 0 : Math.PI), 0, 'YXZ');
-        aux.makeRotationFromEuler(rot).setPosition(s * flota.wx, flota.p.r, flota.axles[a]);
-        this.wheels.setMatrixAt(this.nr++, aux.premultiply(base));
-      }
+    for (let c = 0; c < 4; ++c) {
+      a[k+24+c] = flota.paint.array[i*4+c];
+      a[k+28+c] = flota.state.array[i*4+c];
     }
+    a[k+32] = Math.cos(fila.roll); a[k+33] = Math.sin(fila.roll);
+    a[k+34] = Math.cos(fila.dir); a[k+35] = Math.sin(fila.dir);
+    a[k+36] = Math.cos(fila.giroCaja); a[k+37] = Math.sin(fila.giroCaja);
+    a[k+38] = flota.zr;
   }
   subir() {
-    for (const mesh of this.partes) {
-      mesh.count = mesh === this.wheels ? this.nr : this.n;
-      mesh.visible = mesh.count > 0;
-      if (mesh.visible) marcar(mesh.instanceMatrix, mesh.count);
-    }
+    if (this.n < this.m) this.fuentes.fill(null, this.n, this.m);
+    this.m = this.n;
+    this.recortar();
     if (this.n) {
-      marcar(this.paint, this.n);
-      marcar(this.state, this.n);
+      marcar(this.datos, this.n);
+      marcar(this.glass.instanceMatrix, this.n);
     }
-    this.n = this.nr = 0;
+    this.n = 0;
+  }
+  recortar() {
+    // Recorte reduce temporalmente la cola de cada flota. El lote puede
+    // mezclar dos flotas. Mantener el prefijo hasta la última fila visible
+    // evita tanto perder un coche como reenviar matrices en los espejos.
+    let n = this.m;
+    while (n && this.filas[n-1] >= this.fuentes[n-1].count) n--;
+    for (const mesh of this.partes) {
+      mesh.count = n;
+      mesh.visible = n > 0;
+    }
+  }
+  liberar() {
+    if (this.ligeras) for (const [, g] of this.ligeras) g.dispose();
+    for (const m of this.partes) {
+      m.removeFromParent();
+      m.dispose?.();
+      m.geometry.dispose();
+    }
   }
 }
 
-// El renderer de Three llama a LOD.update(cámara) antes de visitar los hijos.
-// Con ello puede haber varios niveles simultáneos en un solo tipo de tráfico.
+// Las dos Fleet a cada lado de 34 m se agrupan en tres lotes de dos piezas.
+// Con camara se prepara todo en el último commit del modelo. La primera
+// cámara de dibujo da la referencia en motores que solo cambian el import.
 class Seleccion extends THREE.LOD {
-  constructor(flota) {
+  constructor(tipo) {
     super();
-    this.flota = flota;
-    this.name = 'Flota · ' + flota.kind;
+    this.flotas = new Set();
+    this.name = 'Flota · ' + tipo;
+    this.tipo = tipo;
+    this.capas = new THREE.Layers();
+    this.niveles = [];
+    this.sucia = true;
+    this.confirmadas = new Set();
+    this.origen = new THREE.Vector3();
   }
-  update(camara) {
-    if (this.flota.n === 0 || this.flota.nivel !== null) return;
-    centro.setFromMatrixPosition(camara.matrixWorld);
-    if (!this.flota.camara || centro.distanceToSquared(this.flota.camara) > .25) {
-      (this.flota.camara ??= new THREE.Vector3()).copy(centro);
-      this.flota.distribuir();
+  incorporar(f) {
+    this.flotas.add(f);
+    this.confirmadas.clear();
+    const todas = Array.from(this.flotas);
+    const max = todas.reduce((s, flota) => s + flota.max, 0);
+    const cerca = todas.reduce((s, flota) => s + (flota.baseLOD ? 0 : flota.max), 0);
+    for (const lote of this.niveles) lote.liberar();
+    this.niveles = [0, 1, 2].map(n =>
+      new Lote(this, biblioteca[this.tipo](f.juego), n, n ? max : cerca || max));
+    for (const flota of this.flotas) {
+      flota.grupo = this;
+      flota.niveles = this.niveles;
+      // Recorte visita todas las Fleet. El grupo se procesa una sola vez.
+      flota.lotes = flota === todas[0] ? this.niveles : [];
+      const inicial = this.niveles[flota.nivel ?? flota.baseLOD];
+      flota.body.layers = flota.wheels.layers = this.capas;
+      flota.geo = inicial.body.geometry;
+    }
+    this.marcar();
+  }
+  retirar(f) {
+    this.flotas.delete(f);
+    this.confirmadas.clear();
+    if (!this.flotas.size) {
+      this.removeFromParent();
+      for (const lote of this.niveles) lote.liberar();
+    } else {
+      this.flotas.values().next().value.lotes = this.niveles;
+      this.marcar();
     }
   }
+  marcar() {
+    this.sucia = true;
+    this.visible = false;
+    for (const f of this.flotas) if (f.n) this.visible = true;
+    if (!this.visible) for (const lote of this.niveles) lote.subir();
+  }
+  confirmar(f) {
+    this.sucia = true;
+    this.confirmadas.add(f);
+    if (f.camara) {
+      this.origen.set(f.camara.x, f.camara.y ?? 0, f.camara.z);
+      this.camara = this.origen;
+    }
+    if ((f.camara || f.nivel !== null) && this.confirmadas.size === this.flotas.size) this.distribuir();
+  }
+  update(camara) {
+    if (!this.visible || !this.sucia) return;
+    if (!camara.isOrthographicCamera) this.camara = this.origen.setFromMatrixPosition(camara.matrixWorld);
+    this.distribuir();
+  }
+  distribuir() {
+    for (const f of this.flotas) f.distribuir();
+    for (const lote of this.niveles) lote.subir();
+    this.sucia = false;
+    this.confirmadas.clear();
+  }
+}
+
+// recorte.js consulta las matrices en el orden de entrada antes de dibujar.
+// Este almacenamiento solo vive en CPU y es independiente del nivel elegido.
+class Carrocerias {
+  constructor(flota) {
+    this.flota = flota;
+    this.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(16 * flota.max), 16);
+    this.n = 0;
+  }
+  get count() { return this.n; }
+  set count(n) {
+    if (this.n === n) return;
+    this.n = n;
+    for (const lote of this.flota.niveles) lote.recortar();
+  }
+  getMatrixAt(i, m) { m.fromArray(this.instanceMatrix.array, i * 16); }
 }
 
 export class Fleet {
-  constructor(kind, max, { ego = false, size = 1024, bajo = null, nivel = null } = {}) {
-    const modelo = biblioteca[kind];
+  constructor(kind, max, { ego = false, size = 1024, bajo = null, nivel = null,
+    juego = bajo?.juego ?? enJuego } = {}) {
+    this.juego = Boolean(juego);
+    const modelo = Object.hasOwn(biblioteca, kind) && biblioteca[kind](this.juego);
     if (!modelo || !Number.isInteger(max) || max < 1) throw new RangeError('Tipo o capacidad incorrectos');
     this.p = SPECS[kind];
     this.kind = kind;
@@ -196,31 +398,42 @@ export class Fleet {
     this.wx = modelo.via;
     this.triangulos = modelo.triangulos;
     this.nivel = nivel;
+    this.camara = null;
     this.baseLOD = bajo ? 1 : 0;
     this.ego = ego;
-    this.grupo = new Seleccion(this);
-    this.niveles = [0, 1, 2].map(n => new Lote(this.grupo, modelo, n, max));
-    const inicial = this.niveles[nivel ?? this.baseLOD];
-    this.body = inicial.body;
-    this.wheels = inicial.wheels;
-    this.geo = this.body.geometry;
+    this.bajo = bajo?.kind === kind && bajo.juego === this.juego ? bajo : null;
+    this.n = 0;
+    this.body = new Carrocerias(this);
+    this.wheels = { count: 0, visible: false };
+    new Seleccion(kind).incorporar(this);
     this.paint = dato(max);
     this.state = dato(max);
     this.plate = new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2);
     this.filas = Array.from({ length: max }, () => ({
       base: new THREE.Matrix4(), suspendida: new THREE.Matrix4(), caja: new THREE.Matrix4(),
-      roll: 0, dir: 0, steer: 0, angulo: undefined, id: null
+      roll: 0, dir: 0, steer: 0, giroCaja: 0, angulo: undefined, id: null
     }));
     this.count(0);
   }
   count(n) {
     if (!Number.isInteger(n) || n < 0 || n > this.max) throw new RangeError('Capacidad de flota superada');
     this.n = n;
-    this.grupo.visible = n > 0;
-    if (!n) for (const lote of this.niveles) lote.subir();
+    this.body.n = n;
+    this.wheels.count = n * this.axles.length * 2;
+    this.body.visible = this.wheels.visible = n > 0;
+    this.grupo.marcar();
   }
   addTo(escena) {
-    escena.add(this.grupo);
+    if (this.bajo?.grupo.parent === escena && this.grupo !== this.bajo.grupo) {
+      this.grupo.retirar(this);
+      this.bajo.grupo.incorporar(this);
+    } else if (this.grupo.parent !== escena) {
+      if (this.grupo.flotas.size > 1) {
+        this.grupo.retirar(this);
+        new Seleccion(this.kind).incorporar(this);
+      }
+      escena.add(this.grupo);
+    }
     return this;
   }
   setColor(i, c, clave = c) {
@@ -236,6 +449,7 @@ export class Fleet {
     fila.base.copy(mat);
     if (susp) fila.suspendida.multiplyMatrices(mat, susp);
     else fila.suspendida.copy(mat);
+    fila.suspendida.toArray(this.body.instanceMatrix.array, 16 * i);
     fila.roll = roll;
     fila.steer = steer;
     fila.angulo = angulo;
@@ -259,6 +473,7 @@ export class Fleet {
     }
     if (this.p.truck) {
       const a = fila.angulo ?? id?.articulacion ?? 0;
+      fila.giroCaja = a;
       const z = this.zr;
       giroCaja.makeRotationY(a).setPosition(-Math.sin(a) * z, 0, z * (1 - Math.cos(a)));
       fila.caja.multiplyMatrices(fila.base, giroCaja);
@@ -271,30 +486,23 @@ export class Fleet {
       const fila = this.filas[i];
       let lod = this.nivel;
       if (lod === null) {
-        if (this.camara) {
-          const d2 = local.setFromMatrixPosition(fila.base).distanceToSquared(this.camara);
+        if (this.grupo.camara) {
+          const d2 = local.setFromMatrixPosition(fila.base).distanceToSquared(this.grupo.camara);
           lod = d2 < cerca * cerca ? 0 : d2 < lejos * lejos ? 1 : 2;
         } else {
           lod = this.baseLOD;
         }
       }
+      if (this.bajo && this.grupo.flotas.size > 1) lod = Math.max(this.baseLOD, lod);
       this.niveles[lod].poner(fila, this, i);
     }
-    for (const lote of this.niveles) lote.subir();
   }
   commit() {
-    if (!this.n) return;
     for (let i = 0; i < this.n; ++i) this.movimiento(this.filas[i]);
-    this.distribuir();
-    this.state.needsUpdate = true;
+    this.grupo.confirmar(this);
+    if (this.n) this.state.needsUpdate = true;
   }
   dispose() {
-    this.grupo.removeFromParent();
-    for (const lote of this.niveles) {
-      for (const mesh of lote.partes) {
-        mesh.dispose();
-        mesh.geometry.dispose();
-      }
-    }
+    this.grupo.retirar(this);
   }
 }
