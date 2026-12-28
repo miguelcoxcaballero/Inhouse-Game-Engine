@@ -12,7 +12,7 @@ import { pon as ponClima } from '../mundo/monte.js';
 import { VegetacionMapa } from './vegetacion.js';
 import { Casas } from './casas.js';
 import { rotular, senalar, soltar } from './rotulos.js';
-export const ATRIBUCION = '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> · <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> · Alturas: <a href="https://www.scne.es/" target="_blank" rel="noopener">LiDAR-PNOA, CC BY 4.0 scne.es</a> (IGN y <a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">Mapterhorn</a>)';
+export const ATRIBUCION = '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> · <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> · Alturas: <a href="https://www.scne.es/" target="_blank" rel="noopener">LiDAR-PNOA, CC BY 4.0 scne.es</a> (IGN y <a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">Mapterhorn</a>) · <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps</a>';
 const SALTO = 2048; // el origen se mueve en múltiplos de esto
 export async function crear(q, carga, errores, texturas, cal) { // `texturas`: promesa de que ya se pueden crear materiales
   const tIni = performance.now();
