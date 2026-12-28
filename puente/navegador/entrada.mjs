@@ -70,29 +70,39 @@ export function conectarGPS(vm, situacion) {
   };
 }
 
-// Teclado evdev. El texto se convierte a pulsaciones, incluidos los acentos
-// de Generic.kcm. Ningún texto del simulador se introduce en la consola.
-const base = new Map();
-for (const [primera, fila] of [[2, '1234567890-='], [16, 'qwertyuiop[]'],
-  [30, "asdfghjkl;'"], [44, 'zxcvbnm,./'], [57, ' '], [41, '`'], [43, '\\']]) {
-  [...fila].forEach((letra, n) => base.set(letra, primera + n));
+// Teclado español de Android, con los códigos evdev de un teclado ISO.
+// El texto se convierte a pulsaciones. No se introduce en la consola.
+const caracteres = new Map();
+for (const [primera, fila, mayus, altgr] of [
+  [2, "1234567890'¡", '!"·$%&/()=?¿', '|@# €¬'],
+  [16, 'qwertyuiop'], [27, '+', '*', ']'],
+  [30, 'asdfghjklñ'], [43, 'ç', 'Ç', '}'],
+  [44, 'zxcvbnm,.-', 'ZXCVBNM;:_'],
+  [41, 'º', 'ª', '\\'], [57, ' '], [86, '<', '>']
+]) {
+  [...fila].forEach((letra, n) => caracteres.set(letra, [primera + n]));
+  [...(mayus ?? fila.toUpperCase())].forEach((letra, n) => {
+    if (letra !== fila[n]) caracteres.set(letra, [primera + n, 42]);
+  });
+  [...(altgr || '')].forEach((letra, n) => {
+    if (letra !== ' ') caracteres.set(letra, [primera + n, 100]);
+  });
 }
-const mayus = new Map();
-for (const [primera, fila] of [[2, '!@#$%^&*()_+'], [26, '{}'], [39, ':"'], [51, '<>?'], [43, '|'], [41, '~']]) {
-  [...fila].forEach((letra, n) => mayus.set(letra, primera + n));
-}
-const marcas = new Map([['\u0301', 18], ['\u0303', 49], ['\u0308', 22], ['\u0300', 41]]);
+caracteres.set('[', [26, 100]);
+caracteres.set('{', [40, 100]);
+const marcas = new Map([['\u0301', [40]], ['\u0308', [40, 42]], ['\u0300', [26]],
+  ['\u0302', [26, 42]], ['\u0303', [5, 100]]]);
 
 export function teclas(texto) {
   const lista = [];
-  for (const letra of texto) {
+  for (const letra of texto.normalize('NFC')) {
+    if (caracteres.has(letra)) {
+      lista.push(caracteres.get(letra));
+      continue;
+    }
     const [normal, acento, sobra] = [...letra.normalize('NFD')];
-    if (sobra || (acento && !marcas.has(acento))) return null;
-    if (acento) lista.push([marcas.get(acento), 56]);
-    if (base.has(normal)) lista.push([base.get(normal)]);
-    else if (mayus.has(normal)) lista.push([mayus.get(normal), 42]);
-    else if (/[A-Z]/.test(normal)) lista.push([base.get(normal.toLowerCase()), 42]);
-    else return null;
+    if (sobra || !marcas.has(acento) || !caracteres.has(normal)) return null;
+    lista.push(marcas.get(acento), caracteres.get(normal));
   }
   return lista;
 }

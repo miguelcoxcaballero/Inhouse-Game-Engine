@@ -183,6 +183,10 @@ export async function arrancar(sesion, canvas, enlace, pantalla) {
     }
     await consola('cmd locale set-app-locales com.android.permissioncontroller --user 0 --locales es-ES');
     await consola('cmd locale set-app-locales com.android.launcher3 --user 0 --locales es-ES');
+    // El idioma de las actividades no cambia el teclado físico. 816242702
+    // corresponde al subtipo es de LatinIME en la imagen verificada.
+    const idioma = await consola('settings put secure selected_input_method_subtype 816242702; settings get secure selected_input_method_subtype');
+    if (!/^816242702$/m.test(idioma)) throw new Error('No se pudo seleccionar el teclado español de Android.');
     return maquina;
   } catch (e) {
     cerrar();

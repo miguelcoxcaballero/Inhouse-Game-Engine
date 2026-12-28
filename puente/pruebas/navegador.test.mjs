@@ -132,7 +132,10 @@ test('dos orígenes táctiles tienen dedos distintos y el texto solo genera tecl
   entrada.soltar('sim:');
   entrada.entrada({ ...m, fase: 'sube' }, 'local:');
   assert.deepEqual(eventos.map(([n,,,presion]) => [n,presion]), [[0,true],[1,true],[0,false],[1,false]]);
-  assert.ok(teclas('Calle Colón, Valencia').some(([tecla,mod]) => tecla === 18 && mod === 56));
+  assert.deepEqual(teclas('Calle Colón, Valencia').slice(8, 13), [[38], [40], [24], [49], [51]]);
+  assert.deepEqual(teclas('ñÑçÇüà'), [[39], [39, 42], [43], [43, 42], [40, 42], [22], [26], [30]]);
+  assert.deepEqual(teclas('A\u0301vila'), teclas('Ávila'));
+  assert.deepEqual(teclas('1º-B/2'), [[2], [41], [53], [48, 42], [8, 42], [3]]);
   assert.equal(teclas('no\nse puede'), null);
   assert.ok(teclas('$(id);ñ').flat().every(Number.isInteger));
 });
