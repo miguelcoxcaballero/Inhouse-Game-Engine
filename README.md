@@ -19,12 +19,13 @@ Rama independiente: no comparte historial con `main`, donde está el motor Forja
 | `?puente=8766` | Otro puerto para el puente del móvil |
 | `?gl` | Fuerza WebGL2 en lugar de WebGPU |
 | `?mapa=es&lat=40.4968&lon=-3.6460` | España real, empezando en esas coordenadas |
+| `?carril=1` | Sale en el carril izquierdo |
 
 Tramos: autovía hasta 0,40; convencional hasta 0,50; avenida hasta 0,60; calle hasta 0,70; puerto de montaña hasta el final.
 
 ### Mapa real de España
 
-Con `?mapa=es` las calles, los edificios y la altitud se descargan por zonas alrededor del coche. De momento solo se conduce a mano: no hay piloto, tráfico, semáforos ni señales.
+Se abre con **J** o con el botón «Conducir por España»: hay 57 lugares en la lista y también acepta coordenadas. Las calles, los edificios y la altitud se descargan por zonas alrededor del coche. De momento solo se conduce a mano: no hay piloto, tráfico ni semáforos. Los carteles usan las salidas, referencias y poblaciones de OpenStreetMap.
 
 El trazado, los sentidos, los puentes y los túneles vienen de OpenStreetMap. El número de carriles, las anchuras, las marcas y las pendientes máximas son estimaciones por tipo de vía (`CLASES` en `src/mapa/grafo.js`), porque las teselas no los traen. Las alturas de puentes y túneles se calculan: OpenStreetMap solo dice qué vía pasa por encima.
 
@@ -45,6 +46,7 @@ El trazado, los sentidos, los puentes y los túneles vienen de OpenStreetMap. El
 | L, N | Limpiaparabrisas (parado, lento, rápido), antiniebla |
 | K, P, Tab | Calidad, comparar percepción y realidad, ocultar la pantalla lateral |
 | M | Mostrar u ocultar el móvil |
+| J | Elegir dónde conducir: una ciudad, unas coordenadas o el circuito |
 
 Frenar o girar desactiva el piloto. Acelerar lo anula mientras se mantiene.
 
@@ -62,10 +64,10 @@ Con la cámara interior (V) se ve moverse todo: volante, palanca, pedales, freno
 
 La pantalla derecha enseña un emulador de Android con la app real de Waze. No dibuja ningún mapa propio: sin puente solo dice qué falta.
 
-- **Puente:** programa aparte que corre en el mismo ordenador y escucha en `ws://127.0.0.1:8765`. El encargo y el protocolo están en `PROMPT-WAZE.md`. Todavía no está en esta rama.
+- **Puente:** programa aparte que corre en el mismo ordenador y escucha en `ws://127.0.0.1:8765`. Está en `puente/`, con sus instrucciones; el encargo y el protocolo, en `PROMPT-WAZE.md`. Pasa sus pruebas, pero aquí no se ha podido probar con Waze real.
 - **Qué manda el simulador:** posición, velocidad y rumbo a 10 Hz, toques, Atrás, Inicio y texto (se envía con Intro).
 - **Conexión:** solo se intenta con el móvil a la vista. Reintenta a los 1, 2, 4, 8, 15 y 30 s; «Reintentar» lo hace al momento. El navegador anota un error por cada intento fallido y puede pedir permiso para la red local.
-- **Dónde está el coche:** `src/geo.js` coloca el mundo del simulador en Valencia (39.4699, -0.3763), con x al este y z al sur. La carretera es inventada, así que no coincide con las calles del mapa. Un mapa real solo tiene que sustituir `sim.geo`.
+- **Dónde está el coche:** `src/geo.js` coloca el mundo del simulador en Valencia (39.4699, -0.3763), con x al este y z al sur. En el circuito la carretera es inventada y no coincide con las calles de Waze. En el mapa de España la posición es la real.
 - **Piloto:** no recibe nada de esto.
 
 ## Qué ve el piloto
@@ -88,13 +90,14 @@ Copia el archivo a `modelos/coche.glb` y escribe `["coche.glb"]` en `modelos/lis
 
 | Orden | Qué comprueba |
 | --- | --- |
+| `node pruebas/modulos.cjs` | No falta ningún archivo de los que cargan la página y los workers |
 | `node pruebas/aislamiento.mjs` | El piloto no puede leer nada del simulador |
 | `node pruebas/fisica.mjs` | 0-100, velocidad máxima, frenada y agarre |
 | `node pruebas/mapa.mjs` | Mapa de España: nudos, gálibos, pendientes y recorridos en cinco zonas reales. Hoy da fallos conocidos en nudos muy enredados |
 | `node pruebas/mandos.mjs` | Agujas, palanca en H, pedales, volante, intermitente y cambio manual |
 | `node pruebas/movil.cjs` | Móvil contra un puente falso: GPS, toques, teclas, imágenes y reconexión |
 | `node pruebas/rapida.mjs 7 .02 90 v=100 camb=20` | Decisiones del piloto con percepción sintética |
-| `node pruebas/bucle.cjs 7 .50 .54 v=50` | Bucle cerrado completo, con las imágenes de verdad |
+| `node pruebas/bucle.cjs 7 .50 .54 v=50` | Bucle cerrado completo, con las imágenes de verdad. `graba=ruta` guarda lo que recibe el piloto para repetirlo |
 
 Medido el 28-12-2026 en un ordenador sin tarjeta gráfica, calidad baja, con cámaras, detector y tráfico reales del simulador (`pruebas/bucle.cjs`). Son recorridos cortos, de 5 a 20 s simulados.
 
