@@ -320,10 +320,26 @@ test('la dirección del relevo solo puede ser de workers.dev', async () => {
     assert.equal(direccion(t),null);
 });
 
+// Con el SDK real bajado: SDK_ANDROID=carpeta node --test. Sin él solo se comprueba la negativa.
 test('el SDK recibe la pantalla táctil y se niega si el texto cambia', async () => {
   const ctx={self:{},TextDecoder,TextEncoder,Error};
   runInNewContext(leer('tactil.js'),ctx);
   const otro=new TextEncoder().encode('x');
   assert.equal(ctx.self.conTactil('virgl.mjs',otro),otro);
   for (const n of ['web.mjs','_chunks/core.mjs']) assert.throws(()=>ctx.self.conTactil(n,otro),/ha cambiado/);
+  const carpeta=process.env.SDK_ANDROID;
+  if (!carpeta) return;
+  const web=new TextDecoder().decode(ctx.self.conTactil('web.mjs',readFileSync(carpeta+'/web.mjs')));
+  assert.match(web,/e\.touch\?8:0/); ctx.self.conTactil('_chunks/core.mjs',readFileSync(carpeta+'/core.mjs'));
+  // La clase de entrada del hilo del núcleo, suelta: bajar, mover y levantar un dedo.
+  const i=web.indexOf('const Co=32767,wo=4096;var To=class'), j=web.indexOf('return i.splice(0,n*4)',i), k=web.indexOf('}}}};',j);
+  const avisos=[], To=runInNewContext(web.slice(i,k+4)+';To');
+  const h=new To({enabled:true,memory:()=>m,raise(){},onChange:e=>avisos.push(e)}), m={buffer:new ArrayBuffer(4096)}, im=h.imports();
+  im.wasm_driver_input_state(0); h.touchPos(.5,.5); assert.equal(h.touchSlot(0,true),false);
+  im.wasm_driver_input_state(15); assert.equal(avisos.at(-1).touch,true);
+  h.touchPos(.5,.25); h.touchSlot(0,true); h.touchPos(.6,.25); h.touchSlot(0,true); h.touchSlot(0,false);
+  const n=Number(im.wasm_driver_input_read(0n,300n)), d=new DataView(m.buffer), L=[];
+  for (let q=0;q<n;q++) L.push([d.getUint16(q*12,true),d.getUint16(q*12+2,true),d.getUint16(q*12+4,true),d.getInt32(q*12+8,true)].join());
+  assert.deepEqual(L,['3,3,47,0','3,3,57,0','3,3,53,16384','3,3,54,8192','3,1,330,1','3,0,0,0',
+    '3,3,47,0','3,3,53,19660','3,3,54,8192','3,0,0,0', '3,3,47,0','3,3,57,-1','3,1,330,0','3,0,0,0']);
 });
