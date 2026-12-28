@@ -34,7 +34,9 @@ Los carteles usan la referencia de la vía, el número de salida y las poblacion
 
 Los pasos de peatones, los cedas, los stops y sus líneas también son estimados, según el tipo de vía y la forma del cruce (`src/mapa/pasos.js`): OpenStreetMap los tiene, pero estas teselas no los traen. Las señales verticales salen del catálogo `src/mundo/senales-es.js`.
 
-La vegetación sale del uso del suelo. El árbol de calle se elige por región (`deCalle` en `src/mapa/plantas.js`): no sale de datos de arbolado reales. El estilo de los edificios se elige por región (`src/mapa/zonas-edificios.js`); si OpenStreetMap no da la altura, también la decide el estilo. El tráfico puede usar `sim.mapa.red.carriles` (`src/mapa/carriles.js`): carriles paralelos con su sentido, tramo siguiente y salidas en cada nudo.
+La vegetación sale del uso del suelo y del LiDAR del IGN, que dice dónde hay copas; la especie se elige por región (`deCalle` en `src/mapa/plantas.js`). El estilo de los edificios también va por región (`src/mapa/zonas-edificios.js`): las fachadas no son las reales. Si OpenStreetMap no da la altura, se mide en el LiDAR de superficies, con un error de cerca de una planta. Los edificios que le faltan se piden a Overture. Si alguno de esos servidores no contesta, el mapa se carga sin ese dato.
+
+Los nombres de los comercios son los de OpenStreetMap. El mobiliario usa las posiciones de OpenStreetMap donde las hay y el resto se reparte. Los semáforos, las medianas y los coches aparcados se deducen de la forma de la calle. La edad del asfalto y el desgaste de la pintura cambian por vía y por tramo, y son inventados. El tráfico puede usar `sim.mapa.red.carriles` (`src/mapa/carriles.js`): carriles paralelos con su sentido, tramo siguiente y salidas en cada nudo.
 
 ## Controles
 
@@ -86,7 +88,7 @@ La pantalla derecha enseña un emulador de Android con la app real de Waze. No d
 Solo recibe la imagen delantera, la trasera (640×360) y un GPS a 10 Hz con ruido, deriva y retardo. Corre en otro hilo y todo entra por `src/puente.js`. `node pruebas/aislamiento.mjs` falla si algún módulo de `src/piloto/` importa algo del mundo o recibe otro mensaje.
 
 - **Carril:** crestas claras en los píxeles, ajuste conjunto de las dos líneas y seguimiento con cabeceo y cambio de rasante. Distingue líneas continuas y discontinuas.
-- **Vehículos:** detector YOLOX-nano ejecutado en el navegador sobre la imagen. No hay máscaras ni posiciones del simulador. La distancia sale de la base, la anchura y la altura de la caja.
+- **Vehículos:** detector YOLOX-nano ejecutado en el navegador sobre la imagen. La cámara delantera tiene 1280×720 píxeles y se analiza dos veces: entera a la mitad y, a la vez, su centro sin reducir, para los coches lejanos (`src/piloto/fino.js`; se mide con `pruebas/lejos.cjs`). No hay máscaras ni posiciones del simulador. La distancia sale de la base, la anchura y la altura de la caja.
 - **Límites:** se leen en la imagen de la señal.
 - **Entorno 360:** une las dos cámaras. En los ángulos muertos los coches se estiman con su última velocidad y se dibujan de otra forma.
 - **Control:** IDM y MOBIL para distancia y huecos, persecución pura para la dirección. Portados de `driver.rs` de Forja.
