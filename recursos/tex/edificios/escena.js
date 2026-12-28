@@ -1,6 +1,6 @@
 // Entorno de la demostración. La API de edificios no depende de este fichero.
 import * as T from '../../../lib/three.webgpu.js';
-import { positionLocal, texture, vec2, vec3, mix, atan, asin, smoothstep, attribute, step } from '../../../lib/three.tsl.js';
+import { positionLocal, texture, vec2, vec3, mix, atan, asin, smoothstep, attribute, step, positionWorld } from '../../../lib/three.tsl.js';
 
 export const ZONAS = {
   // Nombre, estilo, vía, tramo, fracción inicial, final, ángulo horizontal y vertical.
@@ -99,11 +99,22 @@ function arbol(troncos, hojas, pos, r, palmera) {
   }
 }
 
-function calles(datos, zona, materiales, ruta) {
+function calles(datos, zona, materiales, ruta, luces) {
   const grupo = new T.Group(), detalles = new Superficies(), hojas = new Superficies();
   const campo = new Superficies(), rural = zona === 'castilla' || zona === 'andalucia';
   const jardin = zona === 'urbanizacion', costa = zona === 'costa';
   const [fx, fz] = ruta.punto(.4), ancho = datos.lado;
+  const g = luces.image.getContext('2d');
+  g.clearRect(0, 0, luces.image.width, luces.image.height);
+  function iluminar(x, z, radio, intensidad) {
+    const escala = luces.image.width / 640, u = x * escala + luces.image.width / 2;
+    const v = z * escala + luces.image.height / 2, t = radio * escala;
+    const cono = g.createRadialGradient(u, v, 0, u, v, t);
+    cono.addColorStop(0, 'rgba(255,255,255,' + intensidad + ')');
+    cono.addColorStop(.4, 'rgba(255,255,255,' + intensidad * .53 + ')');
+    cono.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = cono; g.fillRect(u - t, v - t, 2 * t, 2 * t);
+  }
   let estado = 513701;
   const r = () => (estado = Math.imul(1664525, estado) + 1013904223 >>> 0) / 4294967296;
   campo.capa = jardin ? 2 : 0;
@@ -164,6 +175,12 @@ function calles(datos, zona, materiales, ruta) {
         detalles.cara(punto(i, -.024, a * signo - .103), largo(w), V(0, .049, 0), 0x88877b);
         if (!rural && a >= 2.9) detalles.cara(punto(i, -.005, (a - .27) * signo + .054), largo(w), lateral(-.108), 0xd6d2c1);
       }
+      if (principal && rural) {
+        for (let i = 3 + r() * 5; i < l; i += 13 + r() * 5) {
+          const p = punto(i, 0, signo * (a + .75));
+          iluminar(p.x, p.z, 4.9, .62);
+        }
+      }
       if (!principal || rural || zona === 'industrial') continue;
       for (let i = 4 + r() * 9; i < l; i += 10.1 + r() * 4) {
         const p = punto(i, -.024, (a + 1.04) * signo);
@@ -175,6 +192,7 @@ function calles(datos, zona, materiales, ruta) {
           arbol(detalles, hojas, p, r, costa);
         } else {
           const cabeza = p.clone().addScaledVector(Y, 5.7), brazo = cabeza.clone().add(lateral(-signo * .95));
+          iluminar(brazo.x, brazo.z, 8.3, .92);
           detalles.tubo(p, cabeza, .084, .048, 0x454947);
           detalles.tubo(cabeza, brazo, .061, .043, 0x454947);
           detalles.tubo(brazo, brazo.clone().addScaledVector(Y, -.116), .266, .192, 0x605e58);
@@ -184,6 +202,7 @@ function calles(datos, zona, materiales, ruta) {
       }
     }
   }
+  luces.needsUpdate = true;
   campo.montar(grupo, materiales.suelo);
   detalles.montar(grupo, materiales.detalles, true);
   hojas.montar(grupo, materiales.hojas, true);
@@ -201,15 +220,21 @@ export async function entorno(escena, noche) {
     t.anisotropy = 4;
   }
   cielo.generateMipmaps = false; cielo.minFilter = T.LinearFilter; cielo.anisotropy = 1;
+  const lienzo = document.createElement('canvas');
+  lienzo.width = lienzo.height = 1024;
+  const luces = new T.CanvasTexture(lienzo);
   const terreno = new T.MeshStandardNodeMaterial({ roughness: .88, vertexColors: true });
   const tipo = attribute('tipo', 'float');
   const pavimento = mix(texture(baldosa).rgb, texture(asfalto).rgb, step(.5, tipo));
   terreno.colorNode = mix(mix(pavimento, texture(hierba).rgb, step(1.5, tipo)), vec3(1), step(2.5, tipo));
+  const huella = texture(luces, positionWorld.xz.mul(vec2(1 / 640, -1 / 640)).add(.5)).a;
+  terreno.emissiveNode = vec3(.23, .144, .057).mul(huella).mul(noche);
   const materiales = {
     suelo: terreno,
     hojas: new T.MeshLambertNodeMaterial({ map: follaje, side: T.DoubleSide, alphaTest: .39, vertexColors: true }),
     detalles: new T.MeshLambertNodeMaterial({ vertexColors: true, side: T.DoubleSide })
   };
+  materiales.detalles.emissiveNode = vec3(2, 1.35, .59).mul(step(.995, attribute('color', 'vec3').r)).mul(noche);
   materiales.hojas.color.setRGB(1.7, 1.86, 1.18);
   const esfera = new T.MeshBasicNodeMaterial({ fog: false, side: T.BackSide, depthWrite: false });
   const d = positionLocal.normalize();
@@ -236,7 +261,7 @@ export async function entorno(escena, noche) {
         suelo.removeFromParent();
         suelo.children.forEach(m => m.geometry.dispose());
       }
-      suelo = calles(datos, zona, materiales, ruta);
+      suelo = calles(datos, zona, materiales, ruta, luces);
       escena.add(suelo);
       const [x, z] = ruta.punto(.36);
       sol.target.position.set(x, 0, z);
