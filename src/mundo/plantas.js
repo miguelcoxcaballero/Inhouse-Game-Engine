@@ -78,7 +78,7 @@ function hornea(render, esp) {
   const r = { c: pinta(col, 1), n: pinta(nor, 2), info, NS }; render.setRenderTarget(ra); render.autoClear = ac; render.setClearColor(ca, aa); g.dispose(); return r;
 }
 // Paso entre malla e impostor con trama: `fe` (por objeto) es donde acaba la malla; en los metros anteriores se reparten los píxeles entre las dos
-const uFin = uniform(1e9).onObjectUpdate(({ object }) => object.userData.fe ?? 1e9), BANDA = fe => 2 + .09 * fe, paso = () => smoothstep(uFin.sub(uFin.mul(.09).add(2)), uFin, positionWorld.xz.sub(uCam.xz).length()), trama = () => interleavedGradientNoise(screenCoordinate.xy);
+const uFin = uniform(1e9).onObjectUpdate(({ object }) => object.userData.fe ?? 1e9), BANDA = fe => 2 + .09 * fe, paso = () => smoothstep(uFin.sub(uFin.mul(.09).add(2)), uFin, positionWorld.xz.sub(uCam.xz).length()).mul(1.25).sub(.125) /* fuera de la banda, del todo opaco o del todo ausente */, trama = () => interleavedGradientNoise(screenCoordinate.xy);
 const DIA = H.solV[1] / 14.5, luzMin = (c, h) => c.mul(vec3(.30, .35, .40)).mul(h.mul(.7).add(.3)).mul(DIA); // luz que rebota entre las hojas: ninguna copa se queda negra
 const placa = (R, H, fila, inc) => { const g = geo([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 1, 2, 1, 3, 2], { uv: [[0, 0, 1, 0, 0, 1, 1, 1], 2], aI: [Array(4).fill([R, H, fila, inc]).flat(), 4] }, Array(4).fill([1, 1, 0]).flat()); g.boundingSphere = new THREE.Sphere(V3(0, H / 2, 0), H + R); return g; };
 // Placa vuelta hacia la cámara. Los cuatro vértices están en el pie del árbol y la matriz lleva altura 1, así que de la normal (1,1,0) transformada salen la escala y el giro de cada planta
