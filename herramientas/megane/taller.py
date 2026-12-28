@@ -114,6 +114,7 @@ class Coche:
         if uv is None: L = np.concatenate([np.zeros((m, 1)), np.cumsum(np.linalg.norm(np.diff(R, axis=1), axis=2), 1)], 1); W = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(R[:, n//2], axis=0), axis=1))]); uv = np.stack([L, np.repeat(W[:, None], n, 1)], -1)
         s.mete(mat, R.reshape(-1, 3), N.reshape(-1, 3), np.asarray(uv).reshape(-1, 2), col, d, rug, f); return s
     def torno(s, mat, prof, M, col, rug=.5, seg=36, ex=1., tex=None):  # perfil [(radio, altura)] de dentro (arriba) hacia fuera (abajo); los cantos vivos se redondean en el perfil
+        seg = max(14, int(seg * .7) // 2 * 2)
         prof = np.array(prof, float); a = np.linspace(0, 2 * np.pi, seg + 1); R = np.stack([prof[:, :1] * np.cos(a)[None] , prof[:, :1] * np.sin(a)[None] * ex, np.repeat(prof[:, 1:], seg + 1, 1)], -1); P = R @ M[:3, :3].T + M[:3, 3]; uv = np.asarray(tex(R[..., :2].reshape(-1, 2))) if tex else None; return s.rejilla(mat, P, col, rug, cierra=True, uv=uv, inv=True)
     def barra(s, mat, M, w, e, f, col, rug=.5, n=2, tapas=False):  # lama de canto redondo: ancho w (x), espesor e (y), fondo f (hacia -z)
         c = [(0, e/2 * t, 0) for t in ()]; a = np.linspace(-np.pi/2, np.pi/2, 4); sec = [(-f, -e/2)] + [(e/2 * np.cos(t) - e/2, e/2 * np.sin(t)) for t in a] + [(-f, e/2)]; X = np.linspace(-w/2, w/2, n); R = np.array([[(x, y, z) for z, y in sec] for x in X]); return s.rejilla(mat, R @ M[:3, :3].T + M[:3, 3], col, rug, inv=True)

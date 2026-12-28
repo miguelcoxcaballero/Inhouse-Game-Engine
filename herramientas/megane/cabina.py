@@ -3,7 +3,7 @@
 import sys, os, json, struct; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from taller import *
 D = sys.argv[1]; LADO = int(sys.argv[2]) if len(sys.argv) > 2 else 1024; MUE = int(sys.argv[3]) if len(sys.argv) > 3 else 32; J = json.load(open(D + '/base.json')); C = Coche(); Rd = lambda n, t='f4': np.fromfile(f'{D}/{n}', t)
-ANT, NEG, GRI, GRO, NEGRO = '#3a3c3f', '#232426', '#6c696d', '#76737a', '#0b0c0d'; Z3 = A(0, 0, 1)
+ANT, NEG, GRI, GRO, NEGRO = '#3a3c3f', '#232426', '#5f5e62', '#6e6c70', '#0b0c0d'; Z3 = A(0, 0, 1)
 for k, (nv, nf) in J['mallas'].items():
     if nv: d = Rd(k + '.d').reshape(-1, 3); C.mete(k, Rd(k + '.p').reshape(-1, 3), Rd(k + '.n').reshape(-1, 3), Rd(k + '.t').reshape(-1, 2), Rd(k + '.c').reshape(-1, 3), d[:, 0], d[:, 1], Rd(k + '.i', 'u4').reshape(-1, 3), foco={'plas': .9, 'tela': .8, 'moq': .5, 'rot': 1}[k])
 # --- atlas de rotulación (mismas zonas que ATL en cabina-mat.js)
@@ -44,8 +44,8 @@ C.pieza('plas', Stap, TAP, r=.002, h=.012, paso=.016, col=GRI, rug=.72)
 def aireador(M, B, ancho, alto, n, va, prof=.034, marco_=None, lama=.0038):
     lo = B[:, 1].min(); C.pieza('plas', plano(M), B, r=.0002, h=prof, tapa=False, col=NEGRO, rug=.9); C.pieza('plas', plano(tr(M, z=-prof)), mete(B, -.002), r=.0005, h=.001, col='#020202', rug=1, paso=.05)
     w = lambda y: next((v for v in [max((B[:, 0][np.abs(B[:, 1] - y) < alto * .09]).max(), 0) * 2]), 0) if np.any(np.abs(B[:, 1] - y) < alto * .09) else ancho
-    for i in range(n): y = alto * ((i + .5) / n - .5); C.barra('plas', tr(M, 0, y, -.0012), min(w(y), ancho) + .002, lama, .012, '#34363a', .48)
-    for i in range(va): x = ancho * ((i + .5) / va - .5); R = tr(M, x, 0, -.016); R = R.copy(); R[:3, 0], R[:3, 1] = M[:3, 1].copy(), -M[:3, 0].copy(); C.barra('plas', R, alto * (1 if marco_ is None else 1), .0018, .013, '#2b2d30', .55)
+    for i in range(n): y = alto * ((i + .5) / n - .5); C.barra('plas', tr(M, 0, y, -.0012), min(w(y), ancho) + .002, lama, .012, '#26282b', .46)
+    for i in range(va): x = ancho * ((i + .5) / va - .5); R = tr(M, x, 0, -.016); R = R.copy(); R[:3, 0], R[:3, 1] = M[:3, 1].copy(), -M[:3, 0].copy(); C.barra('plas', R, alto * (1 if marco_ is None else 1), .0018, .013, '#1e2022', .55)
     C.pieza('plas', plano(tr(M, 0, alto / n * (.5 if n % 2 == 0 else 0), .0002)), redondo(.020, .0062, .0028), r=.0014, h=.006, col='#3c3e42', rug=.45, paso=.01); [C.barra('plas', rotz(tr(M, -.0065 + .0022 * i, alto / n * (.5 if n % 2 == 0 else 0), .0009), np.pi/2), .0044, .0009, .001, '#55585c', .5) for i in range(7)]
 for a, y, izq in VEN:
     M = marco(Sgris(A(a, y)[None])[0], (-1, 0, 0), (0, .99, .13)); an_ = [(.0425, -.004), (.0428, .0045), (.0436, .0062), (.0455, .0072), (.049, .0070), (.0525, .0055), (.0548, .0025), (.0556, -.001), (.0556, -.006)]
@@ -132,7 +132,7 @@ for s in (1, -1):
         TEL = esp(chaikin(np.array(tel), 3)); zm, ym = (.478, .824) if del_ else (-.33, .838); HAN = esp(redondo(.130, .064, .029, zm, ym, 8)); zg = .13 if del_ else -.62; yg = .792 if del_ else .798; TIR = esp(redondo(.190, .034, .015, zg, yg)); hol = [mete(TEL, -.0008)]; hh = [.010]
         if del_: BOL = esp(chaikin(np.array([(.492, .655), (.505, .610), (.47, .585), (.25, .592), (.06, .622), (-.04, .648), (.04, .664), (.25, .668), (.44, .668)]), 3)); hol.append(BOL); hh.append(.045); ALT = elipse(.170, .170, s * .640, .452, 48); hol.append(ALT); hh.append(.02)
         C.pieza('plas', S, esp(dom), hol, r=.003, h=.008, hh=hh, paso=.044, col=GRI, rug=.74, fino=lambda q: (q[:, 1] > ytop(s * q[:, 0]) - .012) | ((q[:, 1] > .67) & (q[:, 1] < .76)))
-        St = hazS(del_, lambda z, y, q: .0045 * ss(0, .011, dist(q, TEL)) - .002); C.pieza('tela', St, TEL, [mete(HAN, .002), mete(TIR, .002)], r=.0025, h=.009, paso=.050, col='#5d5b5e', rug=1, seam=.1, uv=lambda q: q * 1.02 + A(.3, .07), fino=lambda q: dist(q, TEL) < .014)
+        St = hazS(del_, lambda z, y, q: .0045 * ss(0, .011, dist(q, TEL)) - .002); C.pieza('tela', St, TEL, [mete(HAN, .002), mete(TIR, .002)], r=.0025, h=.009, paso=.050, col='#504e50', rug=1, seam=.1, uv=lambda q: q * 1.02 + A(.3, .07), fino=lambda q: dist(q, TEL) < .014)
         # maneta en cazoleta ovalada
         Sb = hazS(del_, lambda z, y, q: .0062 - .004 * ss(.006, 0, dist(q, HAN))); IN = mete(HAN, .0095); C.pieza('plas', Sb, HAN, [IN], r=.0016, h=.010, hh=[.012], paso=0.0145, col='#1d1e20', rug=.45); C.pieza('plas', hazS(del_, lambda z, y, q: .004 - .017 * ss(0, .016, dist(q, IN))), mete(IN, -.0006), r=.0004, h=.002, paso=0.0130, col='#141517', rug=.5)
         PAL = esp(chaikin(np.array([(zm + .040, ym + .014), (zm - .036, ym + .010), (zm - .046, ym), (zm - .036, ym - .012), (zm + .040, ym - .015), (zm + .046, ym)]), 3)); C.pieza('plas', hazS(del_, lambda z, y, q: .0085 - 2.2 * np.maximum(0, z - zm + .01) ** 2 - 14 * (y - ym) ** 2 - .006 * ss(-.02, -.05, z - zm)), PAL, r=.0025, h=.007, paso=0.0130, col='#2b2d30', rug=.38)
