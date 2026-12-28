@@ -114,7 +114,7 @@ function material(atlas,faros) {
   const base=mix(tinte,tinta,acabado.x);
   m.colorNode=base;
   m.opacityNode=mix(float(1),dibujo.a,acabado.x);
-  m.alphaTest=.28;
+  m.alphaTest=.28; m.maskShadowNode=mix(float(1),texture(atlas.mapa,uv()).a,acabado.x).greaterThan(.28);
   m.metalnessNode=acabado.y;
   m.roughnessNode=mix(float(.50),float(.40),acabado.x);
 

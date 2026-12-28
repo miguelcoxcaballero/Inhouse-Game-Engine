@@ -8,7 +8,7 @@
 // Luego se coloca con obj.siembra(clave, [{ p: 'pieza', x, y, z, e: escala, g: giro, t: tono, ch: radio de choque }]) y se retira con obj.quita(clave).
 import * as THREE from 'three';
 import { Fn, If, attribute, cameraPosition, cameraViewMatrix, cross, dFdx, dFdy, dot, float, fwidth, int, ivec2, log2, max, mix, normalize, positionLocal, positionWorld, screenCoordinate, select, sin, smoothstep, sqrt, step, texture, textureLoad, time, varying, vec2, vec3, vec4, vertexIndex, abs } from 'three/tsl';
-import { matNodo, mate, ruido } from './base.js';
+import { matNodo, mate, ruido, calado } from './base.js';
 import { SOL, H } from './cielo.js';
 import { derivadas } from './derivadas.js';
 export const FAMILIAS = [ // archivo, y lo que haga falta cambiar: k = lejanía de los niveles, sombra = proyecta sombra lejos
@@ -69,7 +69,7 @@ export class Objetos {
     }
     { // hojas: se recortan por la opacidad, dejan pasar la luz y se mueven con el viento
       const m = this.mH = mate(matNodo({ side: THREE.DoubleSide, alphaTest: .42 }), .02); m.alphaToCoverage = this.cal.msaa > 0; const f = o0.x.mul(.7).add(o0.z.mul(.9)).add(A.x.mul(3)); m.positionNode = pw.add(vec3(sin(time.mul(1.7).add(f)), 0, sin(time.mul(1.3).add(f.mul(.8)))).mul(e.y.div(255)).mul(o0.w).mul(.035));
-      const d = fwidth(vUV.mul(1024)), l = log2(max(max(d.x, d.y), 1)); m.opacityNode = c.a.mul(l.mul(.30).add(1)); const V = positionWorld.sub(cameraPosition).normalize(), N = N0.add(vec3(n.x.sub(.5), n.y.sub(.5).mul(.6), n.x.sub(n.y).mul(.6)).mul(.9)).normalize(), k0 = c.rgb.mul(vT), cl = dot(k0, vec3(.21, .72, .07)).max(.004), k = k0.mul(float(.085).div(cl).clamp(1, 3)) /* ninguna hoja refleja menos del 8 %: varios escaneos vienen casi negros */.mul(vE.x.mul(.65).add(.35)).mul(r.r.mul(.35).add(.82));
+      const d = fwidth(vUV.mul(1024)), l = log2(max(max(d.x, d.y), 1)); m.opacityNode = c.a.mul(l.mul(.30).add(1)); m.maskShadowNode = calado(c.a); const V = positionWorld.sub(cameraPosition).normalize(), N = N0.add(vec3(n.x.sub(.5), n.y.sub(.5).mul(.6), n.x.sub(n.y).mul(.6)).mul(.9)).normalize(), k0 = c.rgb.mul(vT), cl = dot(k0, vec3(.21, .72, .07)).max(.004), k = k0.mul(float(.085).div(cl).clamp(1, 3)) /* ninguna hoja refleja menos del 8 %: varios escaneos vienen casi negros */.mul(vE.x.mul(.65).add(.35)).mul(r.r.mul(.35).add(.82));
       m.colorNode = k; m.roughnessNode = float(.72); const tr = dot(N, S).negate().max(0).mul(.30).add(dot(V, S).max(0).pow(5).mul(.28)); m.emissiveNode = k.mul(vec3(1.2, 1.2, .5)).mul(tr).mul(vE.x).mul(.7).add(k.mul(vec3(.55, .58, .58)).mul(vE.x.mul(.6).add(.4)).mul(H.solV[1] / 14.5)); /* luz que rebota entre las hojas: sin ella el matorral a contraluz sale negro */ m.normalNode = cv(N);
     }
   }

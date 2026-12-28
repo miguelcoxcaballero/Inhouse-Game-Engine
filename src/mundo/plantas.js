@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { texture, uv, vec2, vec3, vec4, float, attribute, fwidth, max, log2, normalMap, smoothstep, cameraPosition, cameraViewMatrix, positionLocal, positionWorld, sin, time, mix, normalWorldGeometry, dot, atan, cos, floor, fract, step, uniform, Fn, Discard, varyingProperty, normalLocal, normalGeometry, interleavedGradientNoise, screenCoordinate } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { T, capa, matNodo, mate, ruido, geo } from './base.js';
+import { T, capa, matNodo, mate, ruido, geo, calado } from './base.js';
 import { SOL, H } from './cielo.js';
 import { uCam } from './suelo.js';
 import { rng, clamp, lerp, sstep, TAU } from '../util.js';
@@ -145,6 +145,7 @@ function matLejos(im) {
 const recorte = (a, tam, k = .28) => { const d = fwidth(uv().mul(tam)), l = log2(max(max(d.x, d.y), 1)); return a.mul(l.mul(k).add(1)); };
 function matHoja(tex, tam, rel) {
   const m = mate(matNodo({ side: THREE.DoubleSide, alphaTest: .42 }), .02); m.alphaToCoverage = A2C.v; const t = texture(tex, uv()).bias(float(-.32)), h = attribute('aH', 'vec2'), q = texture(rel, uv());
+  m.maskShadowNode = calado(texture(tex, uv()).a);
   // cada hoja con su inclinación: la copa deja de sombrearse como una bola lisa
   const V = positionWorld.sub(cameraPosition).normalize(), S = S3(), N = normalWorldGeometry.add(vec3(q.x.sub(.5), q.y.sub(.5).mul(.7), q.x.sub(q.y).mul(.7)).mul(1.5)).normalize(), r = ruido(positionWorld.xz.div(90)), r2 = ruido(positionWorld.xz.div(6.1).add(positionWorld.y.div(9)));
   m.opacityNode = recorte(t.a, tam, .15).mul(trama().sub(paso()).mul(4).add(.5).clamp(0, 1)); // cerca del límite se deshace en trama mientras aparece el impostor

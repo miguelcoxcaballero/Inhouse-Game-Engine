@@ -1,6 +1,6 @@
 // Texturas compartidas y ayudas de sombreado (TSL).
 import * as THREE from 'three';
-import { texture, vec2, vec3, vec4, float, mix, clamp, cameraViewMatrix, normalWorldGeometry, positionWorld, fwidth, min, max, abs, specularColor, specularColorBlended, specularF90 } from 'three/tsl';
+import { texture, vec2, vec3, vec4, float, mix, clamp, cameraViewMatrix, normalWorldGeometry, positionWorld, fwidth, min, max, abs, specularColor, specularColorBlended, specularF90, interleavedGradientNoise, screenCoordinate } from 'three/tsl';
 import { makeNoise } from '../util.js';
 
 // Capas de 1K que se quedan como estaban: máscaras de desgaste, copas y matas vistas desde arriba, cortezas.
@@ -58,5 +58,8 @@ export const normalDetalle = (nxy, Tv, Bv, base = normalWorldGeometry) => { cons
 export const franja = (x, c, w, fw) => clamp(float(w).mul(.5).add(fw.mul(.5)).sub(abs(x.sub(c))).div(fw), 0, min(1, float(w).div(fw)));
 export const matNodo = (o = {}) => new THREE.MeshStandardNodeMaterial(o);
 // hojas, hierba y suelos: brillan mucho menos de lo que supone el material estándar (si no, el cielo los blanquea a contraluz y de lejos)
+// La pasada de sombra de three no mira opacityNode: sin esto cada hoja da la sombra de su cartulina entera. De cerca recorta la hoja; de lejos, donde
+// un punto del mapa de sombra abarca muchas, deja pasar la luz en proporción a los huecos.
+export const calado = a => a.greaterThan(interleavedGradientNoise(screenCoordinate.xy).mul(.7).add(.15));
 export const mate = (m, f = .016) => { m.setupSpecular = () => { specularColor.assign(vec3(f)); specularColorBlended.assign(vec3(f)); specularF90.assign(f * 12); }; return m; };
 export function geo(pos, idx, extra = {}, nor) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); for (const k in extra) g.setAttribute(k, new THREE.Float32BufferAttribute(extra[k][0], extra[k][1])); if (idx) g.setIndex(idx); if (nor) g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); else g.computeVertexNormals(); return g; }
