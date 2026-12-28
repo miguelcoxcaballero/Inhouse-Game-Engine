@@ -4,7 +4,11 @@ La aplicación Android original de Waze se ejecuta en una pestaña de Chrome o E
 
 **Estado de la prueba.** Se ha visto arrancar Waze 5.30.5.0, responder a un toque y recibir posiciones del coche según los contadores de Android. La carga del mapa y la navegación giro a giro siguen pendientes de comprobación en una red compatible. Consulta [las medidas y sus límites](PRUEBAS.md).
 
-## Arranque rápido en Windows 11
+## Prueba web sin instalar nada en el PC
+
+Abre la dirección HTTPS de la prueba en Chrome o Edge de escritorio. Elige el paquete una vez y pulsa **Iniciar Waze**. Cuando vuelvas al mismo sitio en el mismo perfil, pulsa **Continuar**. El teléfono se conserva en el navegador. Consulta [uso, almacenamiento y alojamiento de la versión web](directo/README.md). La prueba necesita un servidor que ofrezca Android y su conexión de red. Este repositorio contiene el código y la documentación.
+
+## Opción local en Windows 11
 
 Descomprime el ZIP y haz doble clic en **`puente\navegador.cmd`**. También puedes abrir PowerShell en la carpeta que contiene ese archivo y ejecutar lo siguiente.
 
