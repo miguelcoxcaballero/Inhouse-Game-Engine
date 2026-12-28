@@ -25,7 +25,7 @@ Tramos: autovía hasta 0,40; convencional hasta 0,50; avenida hasta 0,60; calle 
 
 ### Mapa real de España
 
-Se abre con **J** o con el botón «Conducir por España»: hay 57 lugares en la lista y también acepta coordenadas. Las calles, los edificios y la altitud se descargan por zonas alrededor del coche. Hay tráfico (`src/mapa/trafico.js`). El piloto está en pruebas en este mapa y viene apagado; `?piloto` lo permite. En autovías y carreteras con líneas mantiene el carril, pero en calles sin líneas puede inventarse uno y salirse. No elige ruta en los cruces ni entiende los semáforos.
+Se abre con **J** o con el botón «Conducir por España»: hay 57 lugares en la lista y también acepta coordenadas. Las calles, los edificios y la altitud se descargan por zonas alrededor del coche. Hay tráfico (`src/mapa/trafico.js`). El piloto está en pruebas en este mapa y viene apagado; `?piloto` lo permite. En autovías y carreteras con líneas mantiene el carril y en calles sin líneas se niega a activarse, pero en cambios de rasante bruscos (A-7 junto a Paterna, autovía de Lerma) puede leer una curva que no existe y salirse. No elige ruta en los cruces ni entiende los semáforos.
 
 El trazado, los sentidos, los puentes y los túneles vienen de OpenStreetMap. El número de carriles, las anchuras, las marcas y las pendientes máximas son estimaciones por tipo de vía (`CLASES` en `src/mapa/grafo.js`), porque las teselas no los traen. Las alturas de puentes y túneles se calculan: OpenStreetMap solo dice qué vía pasa por encima.
 
