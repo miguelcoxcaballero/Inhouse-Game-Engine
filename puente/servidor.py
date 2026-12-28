@@ -200,7 +200,7 @@ def main():
     modo.add_argument(
         "--falso", action="store_true", help="Enseñar solo telemetría sintética"
     )
-    modo.add_argument("--waze", type=Path, help="Paquete .apkm de Waze")
+    modo.add_argument("--waze", type=Path, help="Paquete .apkm o .xapk de Waze")
     modo.add_argument(
         "--play", action="store_true", help="Instalar manualmente con Google Play"
     )
@@ -218,9 +218,10 @@ def main():
         from android import Android
 
         if args.waze and (
-            args.waze.suffix.lower() != ".apkm" or not args.waze.is_file()
+            args.waze.suffix.lower() not in (".apkm", ".xapk")
+            or not args.waze.is_file()
         ):
-            parser.error("Indica la ruta de un archivo .apkm existente")
+            parser.error("Indica la ruta de un archivo .apkm o .xapk existente")
         movil = Android(args)
     try:
         asyncio.run(Puente(movil).ejecutar())

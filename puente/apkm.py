@@ -1,6 +1,8 @@
 """Instala exclusivamente los cuatro APK seleccionados, sin modificar su contenido."""
 
+import asyncio
 from pathlib import Path
+import re
 import shutil
 import tempfile
 from zipfile import ZipFile, BadZipFile
@@ -22,15 +24,21 @@ class ErrorPaquete(Exception):
 
 def elegir(archivos, densidad):
     nombres = [f.filename for f in archivos]
-    disponibles = [d for d in DENSIDADES if f"split_config.{d}.apk" in nombres]
+    # APKMirror usa base.apk y split_config.*; XAPK usa com.waze.apk y config.*.
+    base, prefijo = (
+        ("base.apk", "split_config")
+        if "base.apk" in nombres
+        else ("com.waze.apk", "config")
+    )
+    disponibles = [d for d in DENSIDADES if f"{prefijo}.{d}.apk" in nombres]
     if not disponibles:
-        raise ErrorPaquete("El APKM no contiene un split de densidad.")
+        raise ErrorPaquete("El paquete no contiene un split de densidad.")
     dpi = min(disponibles, key=lambda d: abs(DENSIDADES[d] - densidad))
     elegidos = [
-        "base.apk",
-        "split_config.arm64_v8a.apk",
-        f"split_config.{dpi}.apk",
-        "split_config.es.apk",
+        base,
+        f"{prefijo}.arm64_v8a.apk",
+        f"{prefijo}.{dpi}.apk",
+        f"{prefijo}.es.apk",
     ]
     for nombre in elegidos:
         if nombres.count(nombre) != 1:
@@ -53,21 +61,21 @@ def extraer(ruta, destino, densidad):
             return [str(destino / nombre) for nombre in nombres]
     except (OSError, BadZipFile, RuntimeError) as error:
         raise ErrorPaquete(
-            "No se pudo leer el APKM. Comprueba el ZIP y el espacio disponible."
+            "No se pudo leer el paquete. Comprueba el ZIP y el espacio disponible."
         ) from error
 
 
 async def instalar(ruta, densidad, adb):
-    import asyncio
-
     with tempfile.TemporaryDirectory(prefix="puente-waze-") as tmp:
         archivos = await asyncio.to_thread(extraer, ruta, Path(tmp), densidad)
         salida = await adb("install-multiple", "-r", *archivos, timeout=240)
         if "Success" not in salida:
-            import re
-
             motivo = re.search(r"INSTALL_[A-Z_]+", salida)
             raise ErrorPaquete(
                 "No se pudo instalar Waze: "
-                + (motivo[0] if motivo else "revisa el APKM y la versión de Android.")
+                + (
+                    motivo[0]
+                    if motivo
+                    else "revisa el paquete y la versión de Android."
+                )
             )
