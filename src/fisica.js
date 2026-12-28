@@ -2,11 +2,17 @@
 // Parámetros del Megane Classic 1.6 16V RXE de 1999 (km77) y equilibrio de agarre de Forja (data/handling/cars.toml, "sedan").
 import { clamp, lerp, sstep, wrapPi } from './util.js';
 export const MEGANE = { masa: 1095 + 75, wb: 2.58, a: 1.02, vias: 1.441, hcg: .54, Iz: 1750, r: .3015, L: 4.40, W: 1.699, ejeDel: 1.37, grip: .87, gripTras: 1.06, B: 10.5, C: 1.42, par: 148, pot: 79000, marchas: [3.36, 1.86, 1.32, 1.03, .82], final: 3.95, freno: 11200, reparto: .66, cda: .31 * 2.0 * .5 * 1.2, girMax: .60, dir: 16.5 };
-const G = 9.81;
+const G = 9.81, MAXV = 6200, CORTE = 6400;
 export class Coche {
   static V3 = class { constructor(x, y, z) { this.x = x; this.y = y; this.z = z; } };
-  constructor(road, s, carril = 2) { this.road = road; this.p = MEGANE; this.colocar(s, carril); }
-  colocar(s, carril = 2, dir = 1) { const q = this.road.at(s, this.road.laneU(s, carril, dir)); Object.assign(this, { x: q.x, z: q.z, y: q.y, yaw: Math.atan2(q.tz * dir, q.tx * dir), vx: 0, vy: 0, w: 0, dir: 0, gas: 0, freno: 0, mano: 0, marcha: 1, rpm: 800, rueda: 0, ax: 0, ay: 0, atras: false, hint: q ? this.road.idx(s) : 0, cab: 0, vcab: 0, bal: 0, vbal: 0, alt: 0, valt: 0, golpe: 0, choque: 0, fuera: false, derrape: 0, tCambio: 0, hSuelo: 0 }); const f = this.road.surface(this.x, this.z, this.hint); this.y = f.y; this.info = f; this.pit = 0; this.rol = 0; }
+  constructor(road, s, carril = 2) { this.road = road; this.p = MEGANE; this.manual = false; this.colocar(s, carril); }
+  colocar(s, carril = 2, dir = 1) { const q = this.road.at(s, this.road.laneU(s, carril, dir)); Object.assign(this, { x: q.x, z: q.z, y: q.y, yaw: Math.atan2(q.tz * dir, q.tx * dir), vx: 0, vy: 0, w: 0, dir: 0, gas: 0, freno: 0, mano: 0, marcha: 1, rpm: 800, rueda: 0, ax: 0, ay: 0, atras: false, hint: q ? this.road.idx(s) : 0, cab: 0, vcab: 0, bal: 0, vbal: 0, alt: 0, valt: 0, golpe: 0, choque: 0, fuera: false, derrape: 0, tCambio: 0, tCorte: 0, embrague: 0, hSuelo: 0 }); const f = this.road.surface(this.x, this.z, this.hint); this.y = f.y; this.info = f; this.pit = 0; this.rol = 0; }
+  // Cambio manual opcional: R, punto muerto y cinco marchas con embrague automático. Con o.automatico (piloto) manda siempre el automático.
+  alternarCambio() { this.manual = !this.manual; if (!this.manual && !this.marcha) this.marcha = 1; return this.manual; }
+  vueltas(marcha) { return Math.abs(this.vx) / this.p.r * (marcha < 0 ? 3.55 : marcha ? this.p.marchas[marcha - 1] : 0) * this.p.final * 9.549; }
+  cambiar(d) { // devuelve '' si entra la marcha o el motivo por el que no
+    const de = this.atras ? -1 : this.marcha, a = de + d; if (a > 5 || a < -1) return a > 5 ? 'No hay más marchas' : 'Ya está en marcha atrás'; if (a === -1 && Math.abs(this.vx) > .8) return 'Para el coche antes de meter marcha atrás'; if (a > 0 && d < 0 && this.vueltas(a) > MAXV) return `A esta velocidad la ${a}.ª pasaría de ${MAXV} rpm`; if (de === 0 && a > 0 && this.vueltas(a) > MAXV) { let m = a; while (m < 5 && this.vueltas(m) > MAXV) m++; this.marcha = m; } else { this.atras = a < 0; this.marcha = Math.max(0, a); if (a < 0) this.marcha = 1; } this.tCambio = .34; return '';
+  }
   // ordenes: gas 0..1, freno 0..1, dir en radianes de rueda (positivo = derecha), mano 0..1
   paso(dt, o) {
     const p = this.p, m = p.masa; let { vx, vy, w } = this; const v = Math.hypot(vx, vy); this.gas = o.gas; this.freno = o.freno; this.mano = o.mano; this.dir += clamp(o.dir - this.dir, -1.5 * dt, 1.5 * dt); const d = this.dir;
@@ -14,9 +20,10 @@ export class Coche {
     // cargas por eje con transferencia longitudinal
     const b = p.wb - p.a, dz = m * this.ax * p.hcg / p.wb, Nf = Math.max(400, m * G * b / p.wb - dz), Nr = Math.max(400, m * G * p.a / p.wb + dz);
     // motor
-    const signo = this.atras ? -1 : 1, rel = this.atras ? 3.55 : p.marchas[this.marcha - 1], vr = Math.abs(vx) / p.r; this.rpm = lerp(this.rpm, Math.max(800 + this.gas * 900 * (v < 3 ? 1 : 0), vr * rel * p.final * 9.549), 1 - Math.exp(-dt * 14)); this.tCambio = Math.max(0, this.tCambio - dt);
-    if (!this.atras && this.tCambio <= 0) { const q = vr * rel * p.final * 9.549, sube = lerp(2500, 6050, Math.pow(this.gas, 1.3)); if (q > sube && this.marcha < 5) { this.marcha++; this.tCambio = .28; } else if (this.marcha > 1 && vr * p.marchas[this.marcha - 2] * p.final * 9.549 < sube * .70) { this.marcha--; this.tCambio = .22; } }
-    const curva = r => r < 3750 ? lerp(.68, 1, clamp((r - 800) / 2950, 0, 1)) : r < 6200 ? Math.min(1, (p.pot / (r / 9.549)) / p.par) : Math.max(0, 1 - (r - 6200) / 300); let Fm = 0; if (this.tCambio <= .08) Fm = this.gas * p.par * curva(this.rpm) * rel * p.final * .90 / p.r * signo; if (this.gas < .02 && v > 2 && !this.atras) Fm = -(28 + this.rpm * .006) * rel * p.final / p.r * .55 * clamp(v / 6, 0, 1);
+    const signo = this.atras ? -1 : 1, man = this.manual && !o.automatico; if (!man && !this.marcha) this.marcha = 1; const rel = this.atras ? 3.55 : this.marcha ? p.marchas[this.marcha - 1] : 0, vr = Math.abs(vx) / p.r; this.rpm = lerp(this.rpm, Math.max(man && !this.marcha ? (this.tCorte > 0 ? 5700 : 800 + this.gas * 6200) : 800 + this.gas * 900 * (v < 3 ? 1 : 0), vr * rel * p.final * 9.549), 1 - Math.exp(-dt * 14)); this.tCambio = Math.max(0, this.tCambio - dt);
+    if (man) { this.tCorte = this.gas > .05 && this.rpm > CORTE ? .09 : Math.max(0, this.tCorte - dt); } else this.tCorte = 0; if (!man && !this.atras && this.tCambio <= 0) { const q = vr * rel * p.final * 9.549, sube = lerp(2500, 6050, Math.pow(this.gas, 1.3)); if (q > sube && this.marcha < 5) { this.marcha++; this.tCambio = .28; } else if (this.marcha > 1 && vr * p.marchas[this.marcha - 2] * p.final * 9.549 < sube * .70) { this.marcha--; this.tCambio = .22; } }
+    const curva = r => r < 3750 ? lerp(.68, 1, clamp((r - 800) / 2950, 0, 1)) : r < 6200 ? Math.min(1, (p.pot / (r / 9.549)) / p.par) : Math.max(0, 1 - (r - 6200) / 300); let Fm = 0; if (this.tCambio <= .08) Fm = this.gas * p.par * curva(this.rpm) * rel * p.final * .90 / p.r * signo; if (this.gas < .02 && v > 2 && !this.atras) Fm = -(28 + this.rpm * .006) * rel * p.final / p.r * .55 * clamp(v / 6, 0, 1); if (this.tCorte > 0 && Fm * signo > 0) Fm = 0;
+    { const e = !rel ? 0 : this.tCambio > .07 ? 1 : clamp(1.15 - vr * rel * p.final * 9.549 / 800, 0, 1) * (1 - .55 * this.gas); this.embrague += clamp(e - this.embrague, -7 * dt, 18 * dt); } // solo para el pedal: no cambia la marcha del coche
     const sv = Math.sign(vx) * clamp(Math.abs(vx) / .35, 0, 1), Fb = this.freno * p.freno * sv; let Ff = Fm - Fb * p.reparto, Fr = -Fb * (1 - p.reparto) - this.mano * mu * Nr * .95 * sv;
     const cf = mu * Nf, cr = mu * p.gripTras * Nr * (1 - .35 * this.mano); Ff = clamp(Ff, -cf * .97, cf * .92); Fr = clamp(Fr, -cr * (this.mano > .05 ? 1 : .68), cr); // ABS y control de tracción suaves
     // fuerzas laterales
