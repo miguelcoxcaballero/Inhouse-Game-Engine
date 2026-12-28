@@ -15,6 +15,26 @@ export function diagnosticoGPS(texto) {
   };
 }
 
+// La serie y el simulador tienen relojes diferentes. Medimos el intervalo
+// con el reloj monótono de la pestaña y comparamos contra el último dato
+// del coche disponible al pedir la lectura, sin guardar una ruta.
+export function compararGPS({ gps, entregas }, previo, coche, ahora) {
+  const valido = x => Number.isSafeInteger(x) && x >= 0;
+  const contador = valido(entregas) ? { entregas, instante: ahora } : null;
+  const par = contador && valido(previo?.entregas) && ahora >= previo.instante;
+  const incremento = par && entregas >= previo.entregas ? entregas - previo.entregas : null;
+  const reinicio = !!par && entregas < previo.entregas;
+  const segundos = par ? (ahora - previo.instante) / 1000 : null;
+  let metros = null;
+  if (gps && coche && [gps[0], gps[1], coche.lat, coche.lon].every(Number.isFinite)) {
+    const r = Math.PI / 180;
+    const a = Math.sin((coche.lat - gps[0]) * r / 2) ** 2 +
+      Math.cos(coche.lat * r) * Math.cos(gps[0] * r) * Math.sin((coche.lon - gps[1]) * r / 2) ** 2;
+    metros = 12742000 * Math.asin(Math.sqrt(limitar(a)));
+  }
+  return { contador, incremento, reinicio, segundos, metros };
+}
+
 export function lineaGPS({ lat, lon, alt, vel, rumbo }) {
   if (![lat, lon, alt, vel, rumbo].every(Number.isFinite) || Math.abs(lat) > 90 ||
       Math.abs(lon) > 180 || alt < -12000 || alt > 100000 || vel < 0 || vel > 1000) {

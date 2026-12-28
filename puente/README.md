@@ -40,6 +40,10 @@ La versión web ejecuta el código ARM64 de Waze intacto dentro de Android. El n
 
 **Contadores.** «Waze abierto» indica que Android conserva una actividad de la aplicación, incluso si está en segundo plano. «Enviadas al GPS» cuenta escrituras en el dispositivo virtual, incluida la posición inicial parada de Valencia. «Comprobar GPS en Android» consulta la última posición que ve el sistema y el mayor contador acumulado de entregas a `com.waze` entre sus proveedores. Las posiciones pueden repetirse o tener retraso. El contador puede seguir mostrando entregas anteriores al cerrar la app. Solo el mapa permite comprobar la navegación.
 
+**Cómo interpretar dos lecturas del GPS.** Con el coche en marcha pulsa «Comprobar GPS en Android», espera unos segundos y vuelve a pulsar. El cambio del contador indica cuántas entregas adicionales registró el sistema entre consultas. Si se reinicia, usa la siguiente lectura como referencia. El panel calcula la distancia entre la ubicación de Android y la posición del coche que llegó antes de pulsar. Como los relojes y las actualizaciones son independientes, el coche puede recorrer varios metros mientras llega la respuesta. Esta distancia no mide la precisión del GPS.
+
+Si la ruta se desconecta o deja de enviar marcas de tiempo nuevas durante 1,9 segundos, aparece «En espera». El puente conserva la última posición a 0 km/h y el panel omite la comparación de distancia hasta que vuelva la señal. Un coche parado que sigue enviando muestras figura como «Detenido». Al desactivar el uso compartido se oculta la lectura y se borra la referencia del contador.
+
 **Opciones.** Puedes usar `.\navegador.cmd --preparar` para dejar los recursos listos, `.\navegador.cmd --sin-abrir` para abrir la dirección a mano y `.\navegador.cmd --sin-red` para aislar Android de Internet tras preparar los recursos. Sin red, el mapa no se puede descargar. Define `$env:PUENTE_HOME` antes de arrancar si prefieres otra carpeta.
 
 ### Si falla la pestaña

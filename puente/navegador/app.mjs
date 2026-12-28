@@ -1,12 +1,16 @@
 import { arrancar, compatible } from './android.mjs';
 import { leerPaquete } from './paquete.mjs';
 import { enlacePrivado, leerSesion } from './enlace.mjs';
+import { compararGPS } from './entrada.mjs';
 
 const $ = id => document.getElementById(id);
 let sesion, enlace, maquina, partes, ultimo, momento = 0;
 let version = '', seleccion = 0, arrancando = false, abierto = false;
 let disponible = false, visible = false, pendiente = null;
+let clientes = false, lecturaPrevia = null, consulta = 0;
 const compartiendo = () => $('compartir').checked;
+const cocheActivo = () => ultimo && clientes && disponible && compartiendo()
+  && performance.now() - momento < 1900;
 
 function aviso(texto = '') {
   $('aviso').hidden = !texto;
@@ -71,8 +75,10 @@ function gps(activo, n) {
   $('gpsEstado').textContent = activo ? 'GPS conectado' : 'GPS desconectado';
 }
 function posicion(m) {
+  // El servidor conserva el último punto a velocidad cero al desconectar.
+  // Las repeticiones del mismo sello no son posiciones nuevas del coche.
+  if (m.t !== ultimo?.t) momento = performance.now();
   ultimo = m;
-  momento = performance.now();
   maquina?.gps.posicion(m);
   $('velocidad').textContent = Math.round(m.vel * 3.6);
   $('rumbo').textContent = (Math.round(m.rumbo) % 360) + '°';
@@ -86,6 +92,7 @@ function entrada(m) {
 function parada() {
   maquina?.teclado.soltar('sim:');
   if (ultimo && ultimo.vel !== 0) posicion({ ...ultimo, vel: 0 });
+  momento = -Infinity;
 }
 function pintado() {
   if (visible) return;
@@ -150,16 +157,28 @@ for (const nombre of ['dragenter', 'dragover', 'dragleave', 'drop']) {
   });
 }
 $('compartir').onchange = () => {
-  if (!compartiendo()) parada();
+  if (!compartiendo()) {
+    parada();
+    lecturaPrevia = null;
+    consulta++;
+    $('lectura').hidden = true;
+    $('lectura').textContent = '';
+  }
   actualizar();
 };
 $('comprobar').onclick = async () => {
   const salida = $('lectura');
+  const id = ++consulta;
+  const coche = cocheActivo() ? ultimo : null;
   $('comprobar').disabled = true;
   salida.hidden = false;
   salida.textContent = 'Consultando el GPS de Android…';
   try {
     const { gps, entregas } = await maquina.comprobarGPS();
+    if (id !== consulta) return;
+    const { contador, incremento, reinicio, segundos, metros } = compararGPS(
+      { gps, entregas }, lecturaPrevia, coche, performance.now());
+    lecturaPrevia = contador;
     const hora = new Date().toLocaleTimeString('es-ES');
     let texto = hora + ' · ';
     if (gps) {
@@ -167,11 +186,19 @@ $('comprobar').onclick = async () => {
       texto += lat.toFixed(5) + ' / ' + lon.toFixed(5) + ' · ' + Math.round(vel * 3.6)
         + ' km/h · ' + (Math.round(rumbo) % 360) + '°';
     } else texto += 'Android aún no muestra una posición GPS.';
-    texto += entregas ? '\nEntregas acumuladas a Waze en un proveedor de Android · ' + entregas
-      : '\nSin entregas confirmadas a Waze. Revisa la ubicación precisa y mantén la app abierta.';
+    const decimal = n => n.toFixed(1).replace('.', ',');
+    if (metros !== null) texto += '\nDistancia al coche al pulsar · ' + decimal(metros) + ' m';
+    else if (!coche) texto += '\nSin señal reciente del coche para comparar.';
+    if (entregas) texto += '\nContador de entregas a Waze · ' + entregas;
+    if (reinicio) texto += '\nCambió el contador. Vuelve a comprobar para comparar.';
+    else if (incremento !== null) texto += incremento > 0
+      ? '\nCambio en ' + decimal(segundos) + ' s · +' + incremento
+      : '\nEl contador no aumentó en ' + decimal(segundos) + ' s.';
+    else if (entregas) texto += '\nVuelve a comprobar en unos segundos para ver si aumenta.';
+    if (!entregas) texto += '\nSin entregas confirmadas a Waze. Revisa la ubicación precisa y mantén la app abierta.';
     salida.textContent = texto;
   } catch {
-    salida.textContent = 'Android no ha respondido a tiempo. Prueba otra vez cuando el móvil esté listo.';
+    if (id === consulta) salida.textContent = 'Android no ha respondido a tiempo. Prueba otra vez cuando el móvil esté listo.';
   } finally { $('comprobar').disabled = false; }
 };
 $('abrirWaze').onclick = async () => {
@@ -192,7 +219,7 @@ for (const [id, v] of [['casa', 'inicio'], ['atras', 'atras']]) {
 }
 window.addEventListener('pagehide', () => maquina?.cerrar());
 setInterval(() => {
-  const activo = ultimo && performance.now() - momento < 1900 && compartiendo() && disponible;
+  const activo = cocheActivo();
   if (!activo && ultimo?.vel) parada();
   indicador('senal', activo && ultimo.vel > 0, !compartiendo() ? 'Privado' :
     activo ? (ultimo.vel > 0 ? 'En marcha' : 'Detenido') : 'En espera');
@@ -210,7 +237,7 @@ async function iniciarPuente() {
       if (codigo === 1008) aviso('Ya hay una pestaña de Android abierta. Usa esa pestaña o ciérrala y vuelve a cargar.');
       actualizar();
     },
-    video(activo) { if (!activo) parada(); },
+    video(activo) { clientes = activo; if (!activo) parada(); },
     entrada
   });
   pendiente = 'Selecciona tu paquete de Waze en la pestaña de Android.';

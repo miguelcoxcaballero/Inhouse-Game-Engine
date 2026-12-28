@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { deflateRawSync, crc32 } from 'node:zlib';
 import { leerPaquete, seleccionar } from '../navegador/paquete.mjs';
 import { abrirWaze, instalar } from '../navegador/instalacion.mjs';
-import { controles, teclas, lineaGPS, conectarGPS, diagnosticoGPS } from '../navegador/entrada.mjs';
+import { controles, teclas, lineaGPS, conectarGPS, diagnosticoGPS, compararGPS } from '../navegador/entrada.mjs';
 import { reducir } from '../navegador/pantalla.mjs';
 
 const apkm = ['base.apk', 'split_config.arm64_v8a.apk', 'split_config.xxxhdpi.apk', 'split_config.es.apk'];
@@ -157,6 +157,36 @@ test('distingue la posición de Android de las entregas a Waze sin sumar proveed
   assert.deepEqual(diagnosticoGPS(cuenta + '0'), { gps: null, entregas: 0 });
   assert.deepEqual(diagnosticoGPS([pos, cuenta + '528', cuenta + '505',
     cuenta.replace('com.waze', 'com.waze.otra') + '920'].join('\n')), { gps, entregas: 528 });
+});
+
+test('el diagnóstico compara entregas sucesivas y solo conserva contador e instante', () => {
+  const gps = [39.457352, -.376721, 0, 276.4];
+  const coche = { lat: 39.457352, lon: -.376721, vel: 0 };
+  const consulta = (entregas, previo, ahora) => compararGPS({ gps, entregas }, previo, coche, ahora);
+  const inicial = consulta(26, null, 40);
+  assert.deepEqual(inicial, { contador: { entregas: 26, instante: 40 },
+    incremento: null, reinicio: false, segundos: null, metros: 0 });
+  const avanza = consulta(89, inicial.contador, 12440);
+  assert.equal(avanza.incremento, 63);
+  assert.equal(avanza.segundos, 12.4);
+  assert.equal(consulta(89, avanza.contador, 14440).incremento, 0);
+  const reinicio = consulta(4, avanza.contador, 15900);
+  assert.equal(reinicio.incremento, null);
+  assert.equal(reinicio.reinicio, true);
+  assert.equal(consulta(null, avanza.contador, 19900).contador, null);
+  assert.equal(consulta(95, avanza.contador, 50).incremento, null);
+  assert.equal(consulta(2, consulta(0, null, 0).contador, 900).incremento, 2);
+});
+
+test('la separación usa metros, respeta el antimeridiano y exige ambas posiciones', () => {
+  const lectura = { gps: [0, 179.99999, 0, 90], entregas: null };
+  const coche = { lat: 0, lon: -179.99999 };
+  const medir = (v, c) => compararGPS(v, null, c, 0).metros;
+  assert.ok(Math.abs(medir(lectura, coche) - 2.224) < .001);
+  assert.ok(Math.abs(medir({gps:[60, 0]}, {lat:60, lon:.001}) - 55.5975) < .001);
+  assert.equal(medir(lectura, null), null);
+  assert.equal(medir({gps:null}, coche), null);
+  assert.equal(medir({gps:[NaN, 0]}, coche), null);
 });
 
 test('pasar a modo privado corta un texto pendiente y suelta la tecla', async () => {
