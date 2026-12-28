@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import http.client
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -23,6 +24,17 @@ JUEGO = "https://miguelcoxcaballero.github.io"
 
 
 class Recursos(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "Reutilización de puertos en Unix")
+    def test_reinicia_en_el_mismo_puerto_tras_una_peticion(self):
+        with tempfile.TemporaryDirectory() as directorio:
+            with pagina(0, 8767, "anterior", Path(directorio), False) as puerto:
+                cliente = http.client.HTTPConnection("127.0.0.1", puerto, timeout=4)
+                cliente.request("GET", "/", headers={"Connection": "close"})
+                self.assertIn(b"Puente GPS", cliente.getresponse().read())
+                cliente.close()
+            with pagina(puerto, 8767, "siguiente", Path(directorio), False) as nuevo:
+                self.assertEqual(puerto, nuevo)
+
     def test_rangos_grandes(self):
         tam = 2**32
         self.assertEqual(limites("bytes=4294967292-", tam), (tam - 4, tam - 1))

@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 import re
 import threading
@@ -51,7 +52,9 @@ def limites(cabecera, largo):
 class Local(ThreadingHTTPServer):
     daemon_threads = True
     request_queue_size = 100
-    allow_reuse_address = False
+    # En Unix permite volver a arrancar con sockets en TIME_WAIT. En
+    # Windows SO_REUSEADDR también admitiría otro servidor en el puerto.
+    allow_reuse_address = os.name == "posix"
 
 
 class Pagina(BaseHTTPRequestHandler):
