@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Puente GPS · Valencia</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{font:16px/1.45 system-ui,sans-serif;color:#142e38;background:#f3f6f5;--verde:#006d59;--linea:#dbe4e2;--gris:#526870;font-variant-numeric:tabular-nums}
+body,h1,h2,p,figure,dl,dd{margin:0}
+header,main{max-width:1120px;margin:auto;padding:0 36px}
+header,.fila,.marca,.estados,.estado,button,.acciones,form,.teclas{display:flex;align-items:center}
+header,.fila{justify-content:space-between}
+header{height:74px;border-bottom:1px solid var(--linea)}
+.marca{gap:10px;font-weight:750;letter-spacing:-.03em;font-size:19px}
+.marca svg{background:#123a3b;padding:7px;border-radius:11px;width:36px;height:36px;color:#8ef1ca}
+.estados{gap:20px;font-size:13px;font-weight:600;flex-wrap:wrap}
+.estado{gap:7px;color:var(--gris)}
+.estado:before{content:'';width:8px;height:8px;background:#a0aeb0;border-radius:100%}
+.estado.ok:before{background:#009c75;box-shadow:0 0 0 3px #def3eb}
+main{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(256px,1fr);gap:clamp(28px,6vw,84px);align-items:center;padding-top:24px;padding-bottom:24px}
+h1{font-size:clamp(32px,3.8vw,48px);letter-spacing:-.055em;line-height:1.12;margin:3px 0 8px}
+h2,.kicker,dt{font-weight:650;font-size:12px;letter-spacing:.07em;color:var(--gris);text-transform:uppercase}
+.kicker{color:var(--verde)}
+.sub,.nota,figcaption{color:var(--gris);font-size:14px}
+.tarjeta{background:white;border:1px solid var(--linea);border-radius:20px;overflow:hidden;margin:22px 0;box-shadow:0 5px 16px #2c5b4e05}
+.mapa{position:relative;background:#e1ebe7}
+#plano{width:100%;height:clamp(168px,25vh,245px);display:block}
+#plano text{font:600 14px system-ui;paint-order:stroke;stroke:#e1ebe7;stroke-width:5px;fill:#33504c}
+#plano .via{stroke-linecap:round;stroke-linejoin:round;fill:none}
+#plano .letra{fill:white;stroke:none;text-anchor:middle;font-weight:750}
+.datos{display:grid;grid-template-columns:1fr 1fr 1.65fr;padding:16px 21px;gap:12px}
+dd{font-size:27px;font-weight:650;letter-spacing:-.04em}
+dd small{font-size:13px;letter-spacing:0;font-weight:500;color:var(--gris)}
+#coords{font-size:14px;font-weight:550;letter-spacing:0;margin-top:8px}
+.acciones{gap:10px;padding:0 20px 19px}
+button,input{font:inherit;color:inherit;border:1px solid #c9d6d3;border-radius:11px;background:white;padding:11px 15px;min-width:0}
+button{font-weight:600;font-size:14px;cursor:pointer;justify-content:center;gap:8px}
+button:hover:enabled{background:#e8f3ee}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid #56b5ac;outline-offset:2px}
+button svg{width:18px;height:18px}
+#iniciar{background:var(--verde);color:white;border-color:transparent;min-width:154px}
+#iniciar:enabled:hover{background:#075749}
+#distancia{margin-left:auto;font-size:14px;color:var(--gris)}
+progress{appearance:none;display:block;width:100%;height:4px;border:none;background:#d8e6e1;accent-color:#00ae83}
+progress::-webkit-progress-bar{background:#d8e6e1}progress::-webkit-progress-value{background:#00ae83}
+form{gap:8px;margin:9px 0}
+input{flex:1;font-size:15px}
+.nota{font-size:13px}
+.pantalla{min-width:0;grid-template-columns:minmax(0,1fr);display:grid;justify-items:center;gap:13px}
+.movil{position:relative;background:#0d1920;width:clamp(238px,calc((100vh - 211px)*.46154),336px);max-width:100%;border:8px solid #111b20;border-radius:35px;overflow:hidden;box-shadow:0 18px 34px -15px #1a373b65,0 0 0 2px #58676a}
+canvas{display:block;width:100%;aspect-ratio:6/13;touch-action:none;cursor:crosshair}
+#espera{position:absolute;inset:0;display:grid;place-items:center;padding:24px;color:#adbec6;font-size:14px;text-align:center;pointer-events:none}
+#espera[hidden]{display:none}
+.teclas{gap:10px}
+.teclas button{padding:8px 18px;background:transparent}
+figcaption{font-size:12px}
+#aviso{margin-top:12px;font-size:14px;color:#913e07;max-width:53ch}
+#aviso:empty{display:none}
+@media(max-width:820px){
+header,main{padding-left:18px;padding-right:18px}
+main{gap:20px}
+.datos{padding:14px;grid-template-columns:1fr 1fr}
+.datos div:last-child{grid-column:span 2;display:flex;align-items:center;gap:9px}
+#coords{margin:0}
+.acciones{padding:0 14px 14px;flex-wrap:wrap}
+#iniciar{min-width:auto}
+}
+@media(max-width:670px){
+header{height:auto;min-height:68px;flex-wrap:wrap;gap:10px;padding-block:12px}
+.estados{gap:12px;font-size:12px}
+main{grid-template-columns:minmax(0,1fr);padding-top:20px;gap:28px}
+.tarjeta{margin:16px 0}
+.movil{width:min(310px,80vw)}
+#plano{height:auto}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="marca"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="5" cy="18" r="3"/><circle cx="19" cy="6" r="3"/><path d="M8 18h8a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8"/></svg>Puente GPS</div>
+  <div class="estados" aria-live="polite">
+    <span id="red" class="estado">Conectando</span>
+    <span id="android" class="estado">Android</span>
+    <span id="waze" class="estado">Waze</span>
+  </div>
+</header>
+<main>
+<section>
+  <p class="kicker">Prueba de conducción</p>
+  <h1>Ruta por Valencia</h1>
+  <p class="sub">Carrer del Taquígraf Martí → Gran Via del Marqués del Túria</p>
+  <div id="aviso" role="status"></div>
+  <div class="tarjeta">
+    <div class="mapa">
+      <svg id="plano" viewBox="0 0 560 220" role="img" aria-label="Esquema de la ruta desde el punto A al B">
+        <defs>
+          <pattern id="barrio" width="72" height="62" patternUnits="userSpaceOnUse" patternTransform="rotate(-16)">
+            <rect width="72" height="62" fill="#f3f7f4"/>
+            <rect width="65" height="55" rx="8" fill="#e1ebe7"/>
+          </pattern>
+        </defs>
+        <rect x="-500" y="-180" width="1560" height="580" fill="url(#barrio)"/>
+        <path class="via" id="fondo" stroke="white" stroke-width="17"/>
+        <path class="via" id="ruta" stroke="#07947a" stroke-width="7"/>
+        <path class="via" id="hecho" stroke="#163c4c" stroke-width="7"/>
+        <g id="inicio"><circle r="13" fill="#153f49"/><text class="letra" y="5">A</text></g>
+        <g id="fin"><circle r="13" fill="#153f49"/><text class="letra" y="5">B</text></g>
+        <text x="179" y="191">Taquígraf Martí</text>
+        <text x="247" y="53" transform="rotate(-16 247 53)">Gran Via</text>
+        <g id="coche"><circle r="20" fill="#006d59" opacity=".16"/><circle r="14" fill="#fff"/><path d="M0 -11 9 9 0 5 -9 9Z" fill="#006d59"/></g>
+      </svg>
+    </div>
+    <progress id="progreso" value="0" max="1" aria-label="Progreso de la ruta"></progress>
+    <dl class="datos">
+      <div><dt>Velocidad</dt><dd><span id="vel">0</span> <small>km/h</small></dd></div>
+      <div><dt>Rumbo</dt><dd id="rumbo">—</dd></div>
+      <div><dt>Latitud / longitud</dt><dd id="coords">—</dd></div>
+    </dl>
+    <div class="acciones">
+      <button id="iniciar" disabled>Iniciar ruta</button>
+      <button id="reiniciar" title="Volver al inicio" aria-label="Volver al inicio" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7"/></svg></button>
+      <span id="distancia"></span>
+    </div>
+  </div>
+  <form id="enviar">
+    <input id="texto" aria-label="Texto para Android" placeholder="Calle Colón, Valencia" maxlength="240" required autocomplete="off">
+    <button id="pegar" disabled>Enviar texto</button>
+  </form>
+  <p class="nota">Toca primero un campo en el móvil. No envíes contraseñas.</p>
+  <p class="nota" style="margin-top:8px;font-size:12px">Trazado de OSRM · <a style="color:inherit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> · Esquema orientativo</p>
+</section>
+<figure class="pantalla">
+  <div class="movil"><canvas id="video" width="540" height="1170" aria-label="Pantalla táctil del emulador"></canvas><div id="espera">Esperando al puente…</div></div>
+  <div class="teclas">
+    <button data-tecla="atras" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>Atrás</button>
+    <button data-tecla="inicio" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>Inicio</button>
+  </div>
+  <figcaption id="calidad">Sin vídeo</figcaption>
+</figure>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const video = $('video'), ctx = video.getContext('2d');
+const dedos = new Set();
+let generacion = 0;
+let socket, activo = false, pendiente, decodificando = false, frames = 0, inicioFPS = performance.now();
+
+function mandar(m) {
+  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(m));
+}
+function indicador(id, valor, texto) {
+  const el = $(id);
+  el.classList.toggle('ok', valor);
+  el.setAttribute('aria-label', texto + (valor ? ' disponible' : ' sin conexión'));
+  el.textContent = texto;
+}
+function conectar() {
+  const ws = socket = new WebSocket('ws://127.0.0.1:8765');
+  ws.onopen = () => mandar({k:'hola', version:1});
+  ws.onmessage = ({data}) => {
+    if (typeof data !== 'string') {
+      pendiente = data;
+      pintar();
+      return;
+    }
+    const e = JSON.parse(data);
+    indicador('red', true, 'Conectado');
+    indicador('android', e.emulador, 'Android');
+    indicador('waze', e.waze, 'Waze');
+    $('aviso').textContent = e.error || '';
+    for (const b of document.querySelectorAll('button')) b.disabled = !e.emulador;
+    if (!e.emulador) {
+      parar();
+      limpiar(e.error || 'Esperando a Android…');
+    }
+  };
+  ws.onclose = () => {
+    parar();
+    limpiar('Reconectando…');
+    indicador('red',false,'Sin conexión');
+    indicador('android',false,'Android');
+    indicador('waze',false,'Waze');
+    for (const b of document.querySelectorAll('button')) b.disabled = true;
+    $('aviso').textContent = 'Comprueba que el puente está en marcha y permite el acceso a la red local.';
+    setTimeout(conectar, 1500);
+  };
+}
+function limpiar(mensaje) {
+  generacion++;
+  dedos.clear();
+  pendiente = null;
+  ctx.clearRect(0,0,video.width,video.height);
+  $('espera').hidden = false;
+  $('espera').textContent = mensaje;
+  $('calidad').textContent = 'Sin vídeo';
+}
+async function pintar() {
+  if (decodificando) return;
+  decodificando = true;
+  try {
+    while (pendiente) {
+      const datos = pendiente, actual = socket, serie = generacion;
+      pendiente = null;
+      const imagen = await createImageBitmap(datos);
+      if (serie === generacion && actual === socket && actual.readyState === WebSocket.OPEN) {
+        ctx.drawImage(imagen,0,0,video.width,video.height);
+        $('espera').hidden = true;
+        frames++;
+        const ahora = performance.now();
+        if (ahora - inicioFPS > 1000) {
+          $('calidad').textContent = imagen.width + ' × ' + imagen.height + '  ·  ' +
+            Math.round(frames*1000/(ahora-inicioFPS)) + ' fps';
+          frames = 0;
+          inicioFPS = ahora;
+        }
+      }
+      imagen.close();
+    }
+  } finally { decodificando = false; }
+}
+function toque(e,fase) {
+  const id = e.pointerId;
+  if (fase === 'baja') {
+    if (!$('espera').hidden || e.button !== 0 || dedos.size >= 10) return;
+    video.setPointerCapture(id);
+    dedos.add(id);
+  }
+  if (!dedos.has(id)) return;
+  const r = video.getBoundingClientRect(), limitar = x => Math.min(1,Math.max(0,x));
+  mandar({k:'toque',fase,id,x:limitar((e.clientX-r.left)/r.width),y:limitar((e.clientY-r.top)/r.height)});
+  if (fase === 'sube') dedos.delete(id);
+}
+for (const [evento,fase] of Object.entries({pointerdown:'baja',pointermove:'mueve',pointerup:'sube',pointercancel:'sube',lostpointercapture:'sube'}))
+  video.addEventListener(evento,e=>toque(e,fase));
+video.oncontextmenu = e => e.preventDefault();
+for (const b of document.querySelectorAll('[data-tecla]')) b.onclick = () => mandar({k:'tecla',v:b.dataset.tecla});
+$('enviar').onsubmit = e => {
+  e.preventDefault();
+  if ($('pegar').disabled) return;
+  mandar({k:'texto',v:$('texto').value});
+  $('texto').value = '';
+};
+
+// Geometría de conducción de OSRM, © OpenStreetMap contributors (ODbL).
+const puntos = [[-0.370201, 39.464655], [-0.370428, 39.464989], [-0.371048, 39.465885], [-0.370897, 39.465946], [-0.370764, 39.466001], [-0.370328, 39.466182], [-0.370189, 39.46624], [-0.37003, 39.466304], [-0.36992, 39.46635], [-0.369763, 39.466417], [-0.369309, 39.466609], [-0.369174, 39.466665], [-0.369016, 39.466732], [-0.368892, 39.466785], [-0.368856, 39.4668], [-0.36874, 39.466849], [-0.368207, 39.467074], [-0.36809, 39.467123], [-0.367923, 39.467194], [-0.367778, 39.467259], [-0.367632, 39.467322], [-0.367078, 39.467558], [-0.366933, 39.46762], [-0.366775, 39.467685], [-0.366639, 39.467744], [-0.366505, 39.467802], [-0.366011, 39.468016], [-0.365893, 39.468082], [-0.365412, 39.468286], [-0.365274, 39.468343], [-0.365253, 39.468352]];
+const rad = Math.PI/180, metros = 6371000*rad;
+const xy = puntos.map(([lon,lat]) => [(lon-puntos[0][0])*metros*Math.cos(lat*rad),(puntos[0][1]-lat)*metros]);
+const tramos = [];
+let total = 0;
+for (let i=1;i<xy.length;i++) {
+  const dx = xy[i][0]-xy[i-1][0], dy = xy[i][1]-xy[i-1][1];
+  const largo = Math.hypot(dx,dy);
+  tramos.push({i,desde:total,largo,rumbo:(Math.atan2(dx,-dy)/rad+360)%360});
+  total += largo;
+}
+// Giramos solo el esquema para aprovechar el ancho. El GPS usa el norte real.
+const giro = 13*rad;
+const rotado = xy.map(([x,y])=>[x*Math.cos(giro)-y*Math.sin(giro),x*Math.sin(giro)+y*Math.cos(giro)]);
+const limite = i=>Math.min(...rotado.map(p=>p[i])), maximo=i=>Math.max(...rotado.map(p=>p[i]));
+const escala = Math.min(482/(maximo(0)-limite(0)),158/(maximo(1)-limite(1)));
+const plano = rotado.map(([x,y])=>[280+(x-(limite(0)+maximo(0))/2)*escala,110+(y-(limite(1)+maximo(1))/2)*escala]);
+for (const id of ['ruta','fondo']) $(id).setAttribute('d','M'+plano.join(' L'));
+$('inicio').setAttribute('transform','translate('+plano[0]+')');
+$('fin').setAttribute('transform','translate('+plano.at(-1)+')');
+let distancia=0, anterior=0, velocidad=0;
+function posicion(emitir=true) {
+  const {i,desde,largo,rumbo} = tramos.find(t=>distancia<t.desde+t.largo) || tramos.at(-1);
+  const f = (distancia-desde)/largo;
+  const interp = lista => lista[i-1].map((v,j)=>v+(lista[i][j]-v)*f);
+  const [lon,lat]=interp(puntos), p=interp(plano);
+  $('coche').setAttribute('transform','translate('+p+') rotate('+(rumbo+13)+')');
+  $('hecho').setAttribute('d','M'+[...plano.slice(0,i),p].join(' L'));
+  $('progreso').value=distancia/total;
+  $('vel').textContent=Math.round(velocidad*3.6);
+  $('rumbo').textContent=Math.round(rumbo)+'°';
+  $('coords').textContent=lat.toFixed(5)+' / '+lon.toFixed(5);
+  $('distancia').textContent=Math.round(distancia)+' / '+Math.round(total)+' m';
+  if (emitir) mandar({k:'gps',lat,lon,alt:15,vel:velocidad,rumbo,t:Date.now()});
+}
+function parar() {
+  activo=false;
+  velocidad=0;
+  $('iniciar').textContent=distancia >= total ? 'Repetir ruta' : distancia ? 'Continuar' : 'Iniciar ruta';
+  posicion(false);
+}
+$('iniciar').onclick=()=>{
+  if (activo) parar();
+  else {
+    if (distancia>=total) distancia=0;
+    activo=true;
+    anterior=performance.now();
+    $('iniciar').textContent='Pausar';
+  }
+  posicion();
+};
+$('reiniciar').onclick=()=>{ distancia=0; parar(); posicion(); };
+setInterval(()=>{
+  if (!activo) return;
+  const ahora=performance.now(), dt=Math.min(.3,(ahora-anterior)/1000);
+  anterior=ahora;
+  const objetivo=Math.min(10, Math.sqrt(4*(total-distancia)), Math.sqrt(16+4*Math.abs(distancia-tramos[1].desde)));
+  velocidad=Math.max(velocidad-2.5*dt, Math.min(objetivo,velocidad+2*dt));
+  distancia=Math.min(total,distancia+velocidad*dt);
+  if (distancia>=total-.02) { distancia=total; parar(); }
+  posicion();
+},100);
+document.addEventListener('visibilitychange',()=>{ if (document.hidden && activo) { parar(); posicion(); } });
+posicion(false);
+conectar();
+</script>
+</body>
+</html>

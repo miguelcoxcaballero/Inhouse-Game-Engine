@@ -1,0 +1,36 @@
+// Subconjunto de campos para hablar por gRPC con el emulador oficial.
+// Referencia: <sdk>/emulator/lib/emulator_controller.proto (Android SDK).
+// Regenerar mensajes_pb2.py con grpcio-tools 1.76.0:
+// python -m grpc_tools.protoc -I. --python_out=. mensajes.proto
+syntax = "proto3";
+package puente;
+
+message Gps {
+  double latitude = 2;
+  double longitude = 3;
+  double speed = 4;
+  double bearing = 5;
+  double altitude = 6;
+  int32 satellites = 7;
+}
+message Dedo {
+  int32 x = 1;
+  int32 y = 2;
+  int32 identifier = 3;
+  int32 pressure = 4;
+}
+message Toque { repeated Dedo touches = 1; }
+message Tecla {
+  int32 eventType = 2;
+  string key = 4;
+}
+message Portapapeles { string text = 1; }
+message Formato {
+  int32 format = 1;
+  uint32 width = 3;
+  uint32 height = 4;
+}
+message Captura {
+  Formato format = 1;
+  bytes image = 4;
+}
