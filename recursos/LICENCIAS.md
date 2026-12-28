@@ -8,3 +8,4 @@ Mapa real de España (`?mapa=es`, se descarga al jugar):
 Carreteras, edificios y usos del suelo: © colaboradores de OpenStreetMap (https://www.openstreetmap.org/copyright), licencia ODbL 1.0. Esquema de teselas: © OpenMapTiles (https://openmaptiles.org), CC BY 4.0. Servidas por OpenFreeMap (https://openfreemap.org).
 Altitud: Mapterhorn (https://mapterhorn.com/attribution); en España procede del MDT del IGN/CNIG, CC BY 4.0 scne.es. Si falla, Terrain Tiles de Tilezen en AWS (https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 `pruebas/zonas/*` son extractos de esas mismas fuentes y conservan sus licencias (los datos de OpenStreetMap, ODbL).
+Letra de los carteles: Overpass (The Overpass Project Authors), licencia SIL Open Font License 1.1, texto en `recursos/fuentes/OFL-overpass.txt`.

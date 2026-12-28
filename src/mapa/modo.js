@@ -1,6 +1,7 @@
 // Modo «mapa de España» (?mapa=es&lat=..&lon=..): une el worker, la escena y la física. No toca el circuito inventado.
 import * as THREE from 'three';
 import { clamp } from '../util.js';
+import { aGeo } from '../geo.js';
 import { Mapa } from './nucleo.js';
 import { Red, CocheMapa } from './coche.js';
 import * as MAT from './materiales.js';
@@ -16,7 +17,8 @@ export async function crear(q, carga, errores) {
   }; W.onmessage = ({ data }) => recibe(data); W.onerror = e => { errores.push('mapa: ' + e.message); falla(Error('mapa: ' + e.message)); }; W.postMessage({ k: 'ini', lat, lon }); await primera;
   const pie = document.createElement('div'); pie.id = 'atrib'; pie.innerHTML = '<span id="mapaest"></span>' + ATRIBUCION; document.getElementById('vista').append(pie);
   const malla = (g, k, x, z) => { const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.BufferAttribute(g.p, 3)); if (g.n) b.setAttribute('normal', new THREE.BufferAttribute(g.n, 3, true)); for (const a in g.a) b.setAttribute(a, new THREE.BufferAttribute(g.a[a][1], g.a[a][0])); b.setIndex(new THREE.BufferAttribute(g.i, 1)); if (!g.n) b.computeVertexNormals(); const o = new THREE.Mesh(b, mats[k]); o.name = k; o.castShadow = k === 'hormigon' || k === 'edificio' || k === 'tunel'; o.receiveShadow = true; o.userData = { x, z }; o.position.set(x - red.ox, 0, z - red.oz); o.updateMatrixWorld(); grupo.add(o); return o; };
-  const M = { red, D, Coche: CocheMapa, trafico: traficoNulo, base, zonas, W, grupo, mundo(escena) { mats = { calzada: MAT.calzada(), acera: MAT.acera(), hormigon: MAT.hormigon(), tunel: MAT.tunel(), terreno: MAT.terreno(), edificio: MAT.edificio(), lejos: MAT.lejos() }; escena.add(grupo); M.volcar(1e9); },
+  const M = { red, D, geo(c) { const [la, lo] = base.P.aLL(c.x + red.ox, c.z + red.oz); return { ...aGeo(c), lat: la, lon: lo, alt: c.y }; }, // posición real, para el móvil
+    Coche: CocheMapa, trafico: traficoNulo, base, zonas, W, grupo, mundo(escena) { mats = { calzada: MAT.calzada(), acera: MAT.acera(), hormigon: MAT.hormigon(), tunel: MAT.tunel(), terreno: MAT.terreno(), edificio: MAT.edificio(), lejos: MAT.lejos() }; escena.add(grupo); M.volcar(1e9); },
     volcar(n) { // sube a la gráfica unos pocos trozos por fotograma para que no haya tirones
       for (const [id, z] of zonas) if (!z.puesto && !z.lejana) { z.puesto = true; for (const t of z.trozos) for (const k in t.M) cola.push({ z, k, t }); }
       while (n-- > 0 && cola.length) { const c = cola.shift(); if (c.lejos) { const P = c.lejos.p, L = base.L * 1.4; for (let i = 0; i < P.length; i += 3) if (Math.max(Math.abs(P[i]), Math.abs(P[i + 2])) < L * 1.3) P[i + 1] -= 90; else P[i + 1] -= 6; malla({ p: P, i: c.lejos.i, a: {} }, 'lejos', 0, 0).name = 'lejos'; } else if (c.z.puesto) c.z.mallas.push(malla(c.t.M[c.k], c.k, c.t.x, c.t.z)); }

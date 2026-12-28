@@ -14,7 +14,7 @@ export class Entrada {
   k(c) { return this.t.has(c) || this.pul.has(c); } // un toque más corto que un fotograma también cuenta
   paso(dt, coche) { // convierte teclas en mandos progresivos
     const w = this.k('KeyW'), s = this.k('KeyS'), g = (this.k('KeyD') ? 1 : 0) - (this.k('KeyA') ? 1 : 0), v = coche.vx, av = Math.abs(v); this.tRaton += dt;
-    if (!s) this.sinAtras = false; if (s && !w && v < .6 && !coche.atras && !this.sinAtras) coche.atras = true; if (w && coche.atras && v > -1.0) coche.atras = false; const gas = coche.atras ? s : w, fr = coche.atras ? w && v < -1 : s;
+    const man = coche.manual; /* en manual la marcha atrás se mete con la palanca */ if (!s) this.sinAtras = false; if (!man && s && !w && v < .6 && !coche.atras && !this.sinAtras) coche.atras = true; if (!man && w && coche.atras && v > -1.0) coche.atras = false; const inv = coche.atras && !man, gas = inv ? s : w, fr = inv ? w && v < -1 : s;
     this.gas += clamp((gas ? 1 : 0) - this.gas, -6 * dt, 3.2 * dt); this.freno += clamp((fr ? 1 : 0) - this.freno, -9 * dt, 4.2 * dt);
     const max = lerp(.58, .040, Math.pow(sstep(0, 1, clamp(av / 46, 0, 1)), .42)), vel = (g ? (Math.sign(g) !== Math.sign(this.dir) && this.dir ? 5.2 : 2.6) : 4.4) * lerp(1, .8, clamp(av / 40, 0, 1)); this.dir += clamp(g - this.dir, -vel * dt, vel * dt);
     let d = this.dir * max; if (av > 6 && !coche.atras) { const des = Math.atan2(coche.vy, av); d += clamp(des, -.35, .35) * .75; } // contravolante asistido, como en Forja
