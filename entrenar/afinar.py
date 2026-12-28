@@ -65,7 +65,7 @@ class Fuentes:
 
 
 def main(a):
-    torch.set_num_threads(2)
+    torch.set_num_threads(1)  # Con la máquina cargada dos hilos cuestan el triple por paso.
     cv2.setNumThreads(1)
     SALIDAS.mkdir(parents=True, exist_ok=True)
     F = Fuentes(a.ronda)

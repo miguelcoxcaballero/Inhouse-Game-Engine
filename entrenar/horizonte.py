@@ -8,6 +8,16 @@ from comun import DATOS, guardar, leer
 FOCAL_REL = 0.735  # focal / ancho habitual de un móvil en horizontal, supuesta
 
 
+def fila_horizonte(s, foto, tabla=None):
+    """Horizonte de una foto. El soporte del móvil se mueve: puede cambiar a mitad de viaje."""
+    c = (tabla or leer(DATOS / "kv/horizontes.json"))[s]
+    n, hz = int(str(foto).split(".")[0]), c.get("hz")
+    for desde, valor in c.get("v", []):
+        if n >= desde:
+            hz = valor
+    return hz
+
+
 def a_640(ruta):
     im = cv2.imdecode(np.fromfile(ruta, np.uint8), cv2.IMREAD_COLOR)
     h, w = im.shape[:2]
@@ -50,7 +60,16 @@ def fuga(ims):
 def encuadrar(im, hz, cx=320, escala=1.0):
     """Lleva el horizonte a la fila 180. Lo que falte se rellena con el borde."""
     M = np.float32([[escala, 0, 320 - escala * cx], [0, escala, 180 - escala * hz]])
-    return cv2.warpAffine(im, M, (640, 360), flags=cv2.INTER_AREA if escala < 1 else cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    fl = cv2.INTER_AREA if escala < 1 else cv2.INTER_LINEAR
+    out = cv2.warpAffine(im, M, (640, 360), flags=fl, borderMode=cv2.BORDER_REPLICATE)
+    y = int(180 + escala * (im.shape[0] - hz))
+    if y < 360:  # Bajo el límite de la foto no hay calzada: tapa lisa, sin rayas inventadas.
+        out[y:] = (out[max(0, y - 6) : y].reshape(-1, 3).mean(0) * 0.35).astype(np.uint8)
+    return out
+
+
+def ultima_fila(alto, hz, escala=1.0):
+    return min(360, int(180 + escala * (alto - hz)))
 
 
 if __name__ == "__main__":

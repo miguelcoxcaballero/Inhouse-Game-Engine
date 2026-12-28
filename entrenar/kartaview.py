@@ -8,6 +8,7 @@ import argparse
 import json
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from comun import DATOS, guardar, leer
 
 API = "https://api.kartaview.org/2.0/"
@@ -83,6 +84,24 @@ def buscar(pausa):
     return sec
 
 
+def una(f, dest):
+    # La API ofrece su propia red de distribución; los servidores storageN no siempre responden.
+    for k in range(2):
+        try:
+            with urllib.request.urlopen(f["imageLthUrl"], timeout=40) as r:
+                b = r.read()
+            if b.startswith(b"\xff\xd8"):
+                dest.write_bytes(b)
+                time.sleep(0.05)
+                return True
+            return False
+        except Exception as e:
+            if "500" in str(e):
+                return False
+            time.sleep(4)
+    return False
+
+
 def bajar(sec, por_secuencia, tope, pausa):
     d = DATOS / "kv" / "fotos"
     d.mkdir(parents=True, exist_ok=True)
@@ -101,27 +120,18 @@ def bajar(sec, por_secuencia, tope, pausa):
             continue
         v = sec[s]
         pag = max(1, v["indice"] // por_secuencia + 1)
-        fotos = pedir(f"photo/?sequenceId={s}&itemsPerPage={por_secuencia}&page={pag}&orderBy=sequenceIndex&orderDirection=asc")
+        fotos = pedir(f"photo/?sequenceId={s}&itemsPerPage={por_secuencia}&page={pag}")
         time.sleep(pausa)
-        info = pedir(f"sequence/{s}")
         ds.mkdir(exist_ok=True)
-        meta = []
-        for f in sorted(fotos, key=lambda f: int(f["sequenceIndex"])):
-            dest = ds / f"{int(f['sequenceIndex']):06}.jpg"
-            if not dest.exists():
-                try:
-                    with urllib.request.urlopen(f["fileurlProc"], timeout=40) as r:
-                        b = r.read()
-                except Exception as e:
-                    print("foto", s, e, flush=True)
-                    time.sleep(3)
-                    continue
-                if not b.startswith(b"\xff\xd8"):
-                    continue
-                dest.write_bytes(b)
-                total += 1
-                time.sleep(0.12)
-            meta.append({k: f[k] for k in ("id", "sequenceIndex", "heading", "lat", "lng", "shotDate", "distance", "fileurlProc")})
+        fotos.sort(key=lambda f: int(f["sequenceIndex"]))
+        # Hay almacenes antiguos caídos: si falla la primera, se deja la secuencia en paz.
+        if fotos and not una(fotos[0], ds / f"{int(fotos[0]['sequenceIndex']):06}.jpg"):
+            fotos = []
+        with ThreadPoolExecutor(2) as ex:  # Dos a la vez: es un servicio comunitario.
+            hechas = list(ex.map(lambda f: (ds / f"{int(f['sequenceIndex']):06}.jpg").exists() or una(f, ds / f"{int(f['sequenceIndex']):06}.jpg"), fotos))
+        total += sum(hechas)
+        info = pedir(f"sequence/{s}") if any(hechas) else None
+        meta = [{k: f[k] for k in ("id", "sequenceIndex", "heading", "lat", "lng", "shotDate", "distance", "fileurlProc")} for f, ok in zip(fotos, hechas) if ok]
         guardar(ds / "meta.json", dict(v, secuencia=s, autor=(info or {}).get("userId") if isinstance(info, dict) else None, direccion=(info or {}).get("address") if isinstance(info, dict) else None, licencia="CC BY-SA 4.0, KartaView", fotos=meta))
         print(s, v["zona"], len(meta), "total", total, flush=True)
 
