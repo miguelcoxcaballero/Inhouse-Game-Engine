@@ -35,12 +35,12 @@ export function gasta(as, { p, s, u, e, rod, eje, urb, r1, r2, r3, fu, limpio = 
 // --- Firmes. Cada vía, y dentro de ella cada tramo de 300 a 1500 m (de 90 a 400 en ciudad), tiene su aglomerado y su edad, fijos para siempre por id y posición:
 // 0 nuevo casi negro, 1 drenante de autovía, 2 gris medio de árido fino, 3 viejo y claro con el árido a la vista, 4 urbano parcheado, 5 rural cuarteado, 6 losas de hormigón
 const tabla = (t, L) => { let r = float(L[L.length - 1]); for (let i = L.length - 2; i >= 0; i--) r = select(t.lessThan(i + .5), float(L[i]), r); return r; };
-export function tramo(s, id, urb, aut) {
+export function tramo(s, id, urb, aut, avda = float(0)) {
   const L = mix(760, 210, urb), S = s.add(id.mul(97.3)), c = floor(S.div(L)), az = k => { const q = fract(vec3(k, id, k).mul(.1031)), r = q.add(dot(q, q.yzx.add(33.33))); return fract(r.x.add(r.y).mul(r.z)); } /* sin senos: da lo mismo en todas las gráficas */, b = c.add(.12).add(az(c).mul(.76)).mul(L), k = c.add(step(b, S)).add(floor(id).mul(3)), h = az(k.add(.5)), h2 = fract(h.mul(57.31)), h3 = fract(h.mul(913.7));
   const tipo = select(aut.greaterThan(.5), elige(h, [[.32, 1], [.52, 0], [.86, 2], [.985, 3]], 6) /* las losas de hormigón son raras en España */, select(urb.greaterThan(.5), elige(h, [[.12, 0], [.42, 2], [.76, 4]], 3), elige(h, [[.16, 0], [.42, 2], [.70, 3]], 5))).toVar();
   const edad = tabla(tipo, [.05, .30, .45, .72, .70, .88, .60]).add(h2.sub(.5).mul(.30)).clamp(0, 1).toVar();
   // pintura: las autovías se repintan; calles y carreteras secundarias, mucho menos. Tope .74: más allá el piloto pierde la línea
-  return { tipo, edad, h2, h3, junta: abs(S.sub(b)), pintura: edad.mul(mix(mix(.78, .92, urb), .48, aut)).add(h3.sub(.5).mul(.16)).clamp(.02, .74).toVar(), t: L => tabla(tipo, L) };
+  return { tipo, edad, h2, h3, junta: abs(S.sub(b)), pintura: edad.mul(mix(mix(.78, mix(.92, .42, avda), urb), .48, aut)) /* las avenidas se repintan a menudo: la línea se lee casi entera */.add(h3.sub(.5).mul(.16)).clamp(.02, .74).toVar(), t: L => tabla(tipo, L) };
 }
 export function firme(p, r1, r2, T) {
   const t = T.tipo, q = p.div(T.t([1, 2, 1, 2, 2, 2, 2])), wA = T.t([0, 0, 1, 1, 0, 1, 0]), wB = T.t([1, 1, 0, 0, 0, 0, 0]), wC = T.t([0, 0, 0, 0, 1, 0, 0]), wH = T.t([0, 0, 0, 0, 0, 0, 1]), a = tesela('asfalto', q, { peso: wA }), b = tesela('asfalto_viejo', q, { peso: wB, canal: 'g' }), c = tesela('asfalto_grieta', q, { peso: wC, canal: 'b' }), h = tesela('hormigon_sucio', q, { peso: wH }), M = macro(p, 1.25);

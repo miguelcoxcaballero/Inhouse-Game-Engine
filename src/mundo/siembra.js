@@ -62,7 +62,7 @@ function hueco(h, r, L, cl) {
 }
 // Mediana de avenida: seto recortado o matas en cada media mediana, o una sola fila si es estrecha; los árboles del eje los pone plantas.js
 const SETO = [['seto', 1], ['len_a', 1.05], ['rom_c', 1.2], ['len_c', 1.1]];
-function mediana(X, Z, nx, nz, y, A, segunda, r, L, q) { const tx = -nz, tz = nx, dos = A >= 1.25; if (A < .7 || !dos && segunda) return; const [p, e] = SETO[Math.floor(mez(q) * SETO.length)], s = p === 'seto', a = dos ? .95 : A, m = s ? 2 : 4; for (let b = 0; b < m; b++) { const k = ((b + .5) / m - .5) * PH, f = s ? 0 : r.range(-.12, .12); L.push({ p, x: X - nx * (a + f) + tx * k, z: Z - nz * (a + f) + tz * k, y: y - (s ? 0 : .05), g: s ? Math.atan2(nx, nz) : r() * TAU, e: e * (s ? 1 : r.range(.85, 1.15)), t: r.range(.85, 1.1), ch: b & 1 ? undefined : .3 }); } }
+function mediana(X, Z, nx, nz, y, A, segunda, r, L, q) { const tx = -nz, tz = nx, dos = A >= 1.25; if (A < .7 || !dos && segunda) return; const [p, e] = SETO[Math.floor(mez(q) * SETO.length)], s = p === 'seto', a = dos ? .95 : A, m = s ? 2 : 4, tono = r.range(.9, 1.1); for (let b = 0; b < m; b++) { const k = ((b + .5) / m - .5) * PH, f = s ? 0 : r.range(-.12, .12); L.push({ p, x: X - nx * (a + f) + tx * k, z: Z - nz * (a + f) + tz * k, y: y - (s ? 0 : .05), g: s ? Math.atan2(nx, nz) : r() * TAU, e: e * (s ? 1 : r.range(.85, 1.15)), t: s ? [.62, .74, .50].map(c => c * tono) : r.range(.85, 1.1), ch: b & 1 ? undefined : .3 }); } }
 const PH = 3.7; // metros entre huecos de acera
 const mez = n => { n = Math.imul(n ^ n >>> 15, 0x2c1b3c6d); n = Math.imul(n ^ n >>> 12, 0x297a2d39); return ((n ^ n >>> 15) >>> 0) / 4294967296; };
 // Tendido de una carretera: postes cada 40 m con sus hilos. pie(k) -> { x, y, z } o null
