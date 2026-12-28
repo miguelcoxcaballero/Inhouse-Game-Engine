@@ -14,7 +14,8 @@ const red = x => Math.round(x*1000)/1000;
 // Una discontinua mantiene el carril en los huecos. Una doble se anota por su centro.
 function limites(road, i, carril) {
   const p = road.P[i], borde = [p.edge, 0];
-  const interior = p.m > .15 ? [p.inner, 0] : [0, lineaCentral(road, i) ? 2 : 1];
+  // La geometría pintada ya ha eliminado los tramos centrales muy cortos.
+  const interior = p.m > .15 ? [p.inner, 0] : [0, (road.central?.[i] ?? lineaCentral(road, i)) ? 2 : 1];
   if (p.w2 < 1.2) return [p.m <= .15 ? [-p.edge, 0] : null, interior, borde, null];
   const division = [p.div, 1];
   return carril === 1 ? [null, interior, division, borde] : [interior, division, borde, null];

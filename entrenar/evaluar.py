@@ -149,6 +149,8 @@ def estimar(linea, v):
         return None
     i = min(34, int((v - FILAS[0]) / 5))
     t = (v - FILAS[i]) / 5
+    if (t < 1 and linea[i, 1] < 0.5) or (t > 0 and linea[i + 1, 1] < 0.5):
+        return None
     x, p = (1 - t) * linea[i, :2] + t * linea[i + 1, :2]
     return float(x) if p >= 0.5 and 0 <= x < 640 else None
 

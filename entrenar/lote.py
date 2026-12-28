@@ -58,13 +58,13 @@ def variar(bgr, etiquetas, rng):
         giro = rng.uniform(-0.13, 0.13)
         delta = rng.uniform(-18.0, 18.0)
         a[:, :, 0] += delta + giro * (FILAS - 180)
-        a[:, :, 1] *= (a[:, :, 0] >= 0) & (a[:, :, 0] < 640)
         bgr = cv2.warpAffine(
             bgr,
             np.float32([[1, giro, (delta - 180 * giro) / 2], [0, 1, 0]]),
             (320, 180),
             borderMode=cv2.BORDER_REPLICATE,
         )
+    a[:, :, 1] *= (a[:, :, 0] >= 0) & (a[:, :, 0] < 640)
     if rng.random() < 0.65:
         color = rng.uniform(0.78, 1.18) * np.array(
             [rng.uniform(0.92, 1.08), 1, rng.uniform(0.92, 1.08)]
@@ -114,11 +114,18 @@ def catalogo(ronda, limite=0):
         firma.update(
             f"{f.parent.name}/{f.name}:{f.stat().st_mtime_ns}:{foto.stat().st_mtime_ns}".encode()
         )
-    cache = DATOS / "cache" / ("v1-" + firma.hexdigest()[:16] + ".npy")
+    cache = DATOS / "cache" / ("v2-" + firma.hexdigest()[:16] + ".npy")
     if cache.exists():
         y = np.load(cache, allow_pickle=False)
     else:
-        y = np.stack([proyectar(leer(f))[0] for f in grupos])
+
+        def verificar(f):
+            m = leer(f)
+            if m.get("semilla") != int(f.parent.name) or m.get("indice") != int(f.stem):
+                raise ValueError(f"Semilla o índice incorrecto en {f}")
+            return proyectar(m)[0]
+
+        y = np.stack([verificar(f) for f in grupos])
         cache.parent.mkdir(parents=True, exist_ok=True)
         tmp = cache.with_suffix(".tmp")
         with tmp.open("wb") as fp:
