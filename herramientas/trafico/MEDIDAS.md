@@ -1,0 +1,82 @@
+# Comprobaciones de la flota de tráfico
+
+Las pruebas parten de la revisión `d0000e2` del recorrido normal del simulador. Se ejecutaron en Chromium 156.0.8078.79 en Linux con SwiftShader. Este equipo compartido usa renderizado por software. El objetivo de 60 FPS en la RTX 3070 queda sin verificar.
+
+## Recursos
+
+| Tipo | LOD0 alto | LOD1 medio | LOD2 bajo | Tamaño del GLB en bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Utilitario | 37.290 | 6.950 | 1.120 | 1.138.604 |
+| Compacto | 38.556 | 7.132 | 1.140 | 1.183.736 |
+| Berlina | 39.428 | 7.412 | 1.140 | 1.210.188 |
+| Familiar | 38.840 | 7.344 | 1.156 | 1.208.808 |
+| SUV | 39.960 | 7.524 | 1.188 | 1.245.156 |
+| Furgoneta | 35.646 | 7.678 | 1.186 | 1.084.940 |
+| Autobús | 42.900 | 7.484 | 1.116 | 1.386.536 |
+| Camión | 38.094 | 7.760 | 1.186 | 1.020.444 |
+
+El total por nivel incluye todas las ruedas colocadas. Los ocho GLB y el atlas compartido de 698.146 bytes suman **10.176.558 bytes**. El atlas es el único mapa del tráfico en carretera. Las miniaturas del estudio se dibujan localmente con los GLB.
+
+- Khronos glTF Validator 2.0.0-dev.3.10 registró cero errores y cero advertencias en los ocho archivos. Emitió notas informativas sobre atributos que aplica el material de Three.
+- `verificar.py` comprobó escenas, atributos, ruedas compartidas, oclusión ambiental, señales de iluminación y presupuestos de triángulos.
+- El ajuste final de las ruedas lejanas de los pesados pasó de siete a ocho segmentos. En reposo se midió una separación de 48,53 mm en el autobús y 49,52 mm en el camión antes del cambio. Después, el error de altura de cada apoyo fue inferior a 0,001 mm. Los datos de los niveles alto y medio coinciden byte a byte con los anteriores.
+
+## Cámara del piloto
+
+Se comparan la flota original y la nueva sobre el mismo recorrido generado con semilla 2026. La cámara delantera de 640 × 360 mira el frontal o la trasera de un único objetivo. Cada pareja comparte la posición, la pintura efectiva, la iluminación y el ruido del sensor. La distancia se mide sobre el trazado hasta la cara más próxima. El detector YOLOX del piloto conserva su preprocesado, sus pesos y sus umbrales.
+
+Se cuenta un acierto si una caja de coche, autobús o camión solapa al menos un 50 % de la caja nominal proyectada, en términos de intersección sobre unión. Identificar un turismo como camión cuenta para esta medida de presencia. Las tasas describen estos fotogramas diurnos sin tráfico que tape el objetivo. Para medir otros riesgos harían falta pruebas de clasificación, falsas alarmas, oclusiones y conducción en movimiento.
+
+### Comparación WebGL2
+
+Se procesaron [384 pares completos](webgl2.csv), un total de 768 imágenes. Cada grupo reúne ocho tipos y ocho escenarios por tipo. La nueva flota obtuvo **342 aciertos de 384** frente a los **343 de la original**. Se recuperaron siete detecciones y se perdieron ocho. A 60 m el total pasó de 87/128 (68,0 %) a 88/128 (68,8 %).
+
+| Vista | Distancia | Original | Nueva | Cambio en puntos porcentuales |
+| --- | ---: | ---: | ---: | ---: |
+| Frontal | 15 m | 100,0 % (64/64) | 100,0 % (64/64) | 0,0 |
+| Frontal | 30 m | 100,0 % (64/64) | 98,4 % (63/64) | −1,6 |
+| Frontal | 60 m | 76,6 % (49/64) | 75,0 % (48/64) | −1,6 |
+| Trasera | 15 m | 100,0 % (64/64) | 98,4 % (63/64) | −1,6 |
+| Trasera | 30 m | 100,0 % (64/64) | 100,0 % (64/64) | 0,0 |
+| Trasera | 60 m | 59,4 % (38/64) | 62,5 % (40/64) | +3,1 |
+| Ambas | Todas | 89,3 % (343/384) | 89,1 % (342/384) | −0,3 |
+
+Las diferencias se calculan antes de redondear. Los dos fallos nuevos a menos de 60 m fueron el frontal de la berlina oscura a 30 m en el escenario 3 y la trasera del autobús a 15 m en el escenario 8. El detector original los había clasificado como camión.
+
+| Tipo a 60 m | Original | Nueva |
+| --- | ---: | ---: |
+| Utilitario | 10/16 | 9/16 |
+| Compacto | 10/16 | 9/16 |
+| Berlina | 9/16 | 9/16 |
+| Familiar | 9/16 | 9/16 |
+| SUV | 12/16 | 11/16 |
+| Furgoneta | 11/16 | 10/16 |
+| Autobús | 15/16 | 16/16 |
+| Camión | 11/16 | 15/16 |
+
+La ganancia de los vehículos pesados compensa las pérdidas en otros tipos. Los cinco turismos bajaron de 50/80 a 47/80 a 60 m. A esa distancia, la mediana de la caja nominal de un turismo fue de 14,82 × 11,56 píxeles. Al exigir también la clase exacta `coche` en los cinco turismos, los aciertos pasaron de 72 a 78 a 15 m, de 52 a 57 a 30 m y de 33 a 35 a 60 m, sobre 80 casos por distancia.
+
+La comparación utiliza los niveles alto y medio. Las distancias ensayadas quedan por debajo de los umbrales de 90 y 132 m que activan el nivel lejano.
+
+### Ensayo de acabado
+
+Se probaron por separado tres acabados en los 40 frontales de los cinco turismos a 60 m. La flota original obtuvo 29 aciertos y la nueva, 26. Simular luz diurna en las ópticas mantuvo los 26. Reducir la metalicidad de la pintura y limitar su oclusión a la luz ambiental dio 27, tanto con luz diurna como sin ella. El único acierto recuperado correspondía al compacto del séptimo escenario y su confianza era 0,143 frente al umbral de 0,14. Se mantuvo la pintura inicial por el escaso cambio y la pérdida de contraste que se apreciaba en los reflejos de cerca. Este ensayo reutilizó el fondo fuera del área central de la imagen. Se informa por separado de la comparativa de fotogramas completos.
+
+### Control de WebGPU
+
+Se procesaron [48 pares con WebGPU](webgpu-control.csv) en la primera ubicación. Cada celda representa ocho vehículos. Los dos conjuntos sumaron 8/8 aciertos en cada una de las cuatro combinaciones de 15 y 30 m. A 60 m, el original acertó 4/8 de frente y 2/8 de espaldas. La nueva flota acertó 3/8 y 2/8 respectivamente. El total pasó del 79,2 % (38/48) al 77,1 % (37/48). La cobertura de una única ubicación y una única pintura por tipo limita las conclusiones de este control.
+
+## Integración y rendimiento
+
+Se sustituyó en memoria el import de `src/trafico.js` usando `probar.py`. En el arranque normal del simulador se mostraron el asfalto, el terreno, la vegetación y la ciudad. La prueba por pasos utilizó la opción `?paso&calidad=baja&sombras=512&ms=1&simple&sin=veg,ciudad&v=60&s=.034&semilla=2026`, con `&gl` para repetirla en WebGL2.
+
+- Chromium dibujó la flota del simulador en WebGPU y WebGL2 y se revisaron las capturas. En los dos motores, 46 vehículos se repartieron entre 2 de detalle alto, 5 medio y 39 bajo en los dos primeros muestreos. En el tercero pasaron a 3, 4 y 39. La lista interna de errores del simulador quedó vacía. El icono de pestaña del simulador original devolvía 404.
+- En el estudio se revisaron la vista de escritorio y la estrecha, el perfil de los pesados y la vista nocturna de los frenos. Se recorrieron las 24 combinaciones de tipo y nivel y se probaron pintura, dirección, rodadura, luces, articulación y cámara en WebGL2. La vista del compacto se comprobó también en WebGPU.
+- En la prueba de CPU aislada, 1.000 actualizaciones de la nueva flota con una media de 44,90 vehículos dieron una mediana de 0,10 ms y un percentil 95 de 0,20 ms. En otra ejecución el percentil 95 llegó a 0,30 ms. La resolución del reloj del navegador limita la precisión de estas muestras. Estas cifras excluyen el dibujo del mundo.
+- En una prueba corta de la escena completa con 46 vehículos, calidad baja y 960 × 540 en WebGL2, el renderizado por software solo produjo 3 intervalos en 26,52 segundos, unos 0,11 FPS. El entorno compartía CPU con el detector y otras tareas. SwiftShader emitió advertencias de rendimiento. La muestra sirve para comprobar que la prueba termina y exporta el JSON. Es demasiado pequeña para estimar la velocidad de una tarjeta física.
+
+La comprobación de CPU y la medición del mundo preceden al cambio de los neumáticos lejanos. Tras ese cambio se comprobaron en WebGL2 las posiciones de las 14 ruedas de los pesados con sus matrices reales. La última ampliación del JSON de rendimiento, que registra las mallas y los triángulos, se verificó con datos de control. Para repetir la medición completa, consulta [las instrucciones de Windows](README.md#medir-la-integración).
+
+## Comprobación en la base de integración
+
+En `5a0be41` se eliminó `DynamicDrawUsage` de la nueva flota y se verificó la carga de las ocho miniaturas y del compacto en el estudio con WebGL2 y WebGPU. Las miniaturas se dibujan al abrir el estudio. Las medidas del detector anteriores a este cambio conservan como referencia `d0000e2`.
