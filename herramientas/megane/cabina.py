@@ -23,7 +23,7 @@ TAP = redondo(.30, .105, .022, -.355, .725)
 def zgris(x, y):
     a = -x; q = np.stack([a, y], 1); z = labio(x) + .010 - .12 * (bocaB(x) - y); zc = .487 + .1925 * (y - .72) + .007; d = np.maximum(0, -dsig(q, CONxy)); k = np.exp(-(d / .045) ** 2); z = lerp(z, zc, k) + .010 * ss(.02, .07, d) * ss(.17, .11, d)
     # hueco alargado del acompañante: labio alto marcado, fondo suave
-    u = (x + .435) / .205; hh = .040 * np.maximum(0, 1 - np.abs(u) ** 2.6) ** .55 + 1e-4; yc = .812 - .008 * u; v = (y - yc) / hh; z += np.where(np.abs(u) < 1, .024 * (hh / .0401) * ss(1.06, .25, v) * ss(-1.25, .15, v) * ss(1, .72, np.abs(u)), 0); z -= .006 * ss(.03, 0, np.abs(y - yc - hh - .006)) * ss(1.05, .7, np.abs(u))
+    u = (x + .435) / .205; hh = .040 * np.maximum(0, 1 - np.abs(u) ** 2.6) ** .55 + 1e-4; yc = .812 - .008 * u; v = (y - yc) / hh; z += np.where(np.abs(u) < 1, .029 * (hh / .0401) * ss(1.05, .42, v) * ss(-1.25, .15, v) * ss(1, .72, np.abs(u)), 0); z -= .006 * ss(.03, 0, np.abs(y - yc - hh - .006)) * ss(1.05, .7, np.abs(u))
     return z
 def Sgris(q):
     x = -q[:, 0]; y = q[:, 1]; yb = yfon(x); R = .036; t = np.maximum(0, yb - y); an = np.minimum(t / R, 1.75); ex = np.maximum(0, t - R * 1.75); y1 = np.maximum(y, yb); z = zgris(x, y1); return np.stack([x, y1 - R * np.sin(an) + ex * .1, z + R * (1 - np.cos(an)) + ex], 1)
@@ -64,7 +64,7 @@ def modulo(*cortes):
     for n, c in cortes: P = recorta(P, n, c)
     return esquinas(limpia(P, 1e-4), .0025)
 VE = [(-.079, .1010), (.049, .1010)]; PV = modulo(((0, -1), -(J1 + g))); PR = modulo(((0, 1), J1 - g), ((0, -1), -(J2 + g)), ((1, 0), JU - g)); PH = modulo(((0, 1), J1 - g), ((0, -1), -(J2 + g)), ((-1, 0), -(JU + g))); PC = modulo(((0, 1), J2 - g))
-borde = lambda q: dsig(q, CONT) < .020; KW = dict(r=.0011, h=.020, paso=.016, col=ANT, rug=.6, fino=borde)
+borde = lambda q: dsig(q, CONT) < .020; KW = dict(r=.0011, h=.020, paso=.016, col='#313337', rug=.52, fino=borde)
 C.pieza('plas', Scon, PV, [redondo(.1035, .0815, .0245, x, y, 8) for x, y in VE] + [redondo(.0125, .046, .006, -.015, .101)], **KW)
 RAD = redondo(.196, .063, .028, -.040, .0075, 9); BLO = redondo(.0605, .0495, .0125, .1062, .0070, 7); C.pieza('plas', Scon, PR, [mete(RAD, -.0008)], **KW); C.pieza('plas', Scon, PH, [BLO], **KW)
 CLI = redondo(.187, .0585, .02925, -.031, -.061, 10); LUN = redondo(.0365, .0525, .0165, .1035, -.0660, 7); CEN = chaikin(np.array([(-.083, -.0985), (-.0905, -.1035), (-.088, -.125), (-.070, -.147), (-.050, -.1500), (.030, -.1500), (.050, -.147), (.068, -.125), (.0705, -.1035), (.063, -.0985)]), 2); CEN = CEN if area(CEN) > 0 else CEN[::-1]
