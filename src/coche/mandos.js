@@ -23,7 +23,7 @@ const PIEZAS = await cargar(new URL('../../recursos/modelos/megane/mandos.glb', 
 export class Mandos {
   constructor(yo, g) {
     this.logica = new Logica(); const D = this.D = {}, vol = marco(SITIO.volante), cua = marco(SITIO.cuadro), agu = P => { const [x, y] = en(...P); return cua.clone().multiply(MX(x, y, 0)); }, ped = n => marco(SITIO[n]).multiply(MX(0, PIVOTE, -.03));
-    Object.assign(D, { fijo: new THREE.Matrix4(), aro: vol, cojin: vol, palI: vol.clone().multiply(MX(-.048, -.002, -.082)), palD: vol.clone().multiply(MX(.048, -.002, -.082)), palanca: marco(SITIO.palanca).multiply(MX(0, -.035, 0)), mano: marco(SITIO.mano), gas: ped('gas'), freno: ped('freno'), embrague: ped('embrague'), nRpm: agu(RPM), nVel: agu(VEL), nGas: agu(GAS), nTem: agu(TEM) }); D.anillo = D.palI;
+    Object.assign(D, { fijo: new THREE.Matrix4(), aro: vol, cojin: vol, palI: vol.clone().multiply(MX(-.058, -.016, -.118)), palD: vol.clone().multiply(MX(.058, -.016, -.118)), palanca: marco(SITIO.palanca).multiply(MX(0, -.035, 0)), mano: marco(SITIO.mano), gas: ped('gas'), freno: ped('freno'), embrague: ped('embrague'), nRpm: agu(RPM), nVel: agu(VEL), nGas: agu(GAS), nTem: agu(TEM) }); D.anillo = D.palI;
     const L = [], add = (q, h, mat, M = null, pesos = null, base = D[h]) => { // mat = null: la pieza del GLB ya trae color, oclusión y material
       const A = q.attributes.position, n = A.count, C = new Float32Array(n * 4), R = new Float32Array(n * 4), I = new Uint16Array(n * 4), W = new Float32Array(n * 4), id = HUESOS.indexOf(h), co = mat && new THREE.Color(mat[0]), c = q.attributes.color, mr = q.attributes._mr;
       for (let i = 0; i < n; i++) { const w = mat ? pesos ? pesos(A.getX(i), A.getY(i), A.getZ(i)) : 1 : mr.getW(i); if (mat) { C.set([co.r, co.g, co.b, 1], i * 4); R.set([mat[1], mat[2] || 0, mat[3] || 0, mat[4] || 0], i * 4); } else { C.set([c.getX(i), c.getY(i), c.getZ(i), c.getW(i)], i * 4); R.set(h === 'aro' ? [.50, 0, 0, 1.7] : [mr.getX(i), mr.getY(i), 0, mr.getZ(i)], i * 4); } I[i * 4] = id; W[i * 4] = w; W[i * 4 + 1] = 1 - w; }
@@ -38,7 +38,7 @@ export class Mandos {
   }
   _costura(add) { // el aro es espuma moldeada de una pieza: la unión del molde deja un cordón fino por dentro y por fuera
     class C extends THREE.Curve { constructor(s) { super(); this.s = s; } getPoint(t, o = new THREE.Vector3()) { const f = t * 2 * Math.PI, x = Math.cos(f), y = Math.sin(f), a = Math.atan2(y, Math.abs(x)), r = .183 + this.s * (.0166 * (1 + .085 * Math.exp(-(((a - .60) / .26) ** 2))) + .00005); return o.set(x * r, y * r, 0); } }
-    for (const s of [-1, 1]) add(new THREE.TubeGeometry(new C(s), 200, .00055, 5, true), 'aro', ['#3b3d40', .42]);
+    for (const s of [-1, 1]) add(new THREE.TubeGeometry(new C(s), 160, .00055, 4, true), 'aro', ['#3b3d40', .42]);
   }
   _cambio(add) {
     // esquema grabado en la tapa del pomo (1-3-5 delante, 2-4-R detrás)
