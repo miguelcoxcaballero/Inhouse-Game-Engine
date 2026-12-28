@@ -15,6 +15,7 @@ export class Sonido {
   tic(on) { this.tono(on ? 1500 : 1150, 0, .028, .10, 'square'); }
   activar() { this.tono(587, 0, .22); this.tono(880, .11, .4); }
   desactivar() { this.tono(740, 0, .2); this.tono(494, .12, .42); }
+  fija(sube) { this.tono(sube ? 1050 : 840, 0, .05, .07); }
   rechazo() { this.tono(330, 0, .12, .16, 'triangle'); this.tono(330, .17, .16, .16, 'triangle'); }
   aviso() { for (let i = 0; i < 3; i++) this.tono(960, i * .22, .16, .24, 'triangle'); }
 }
