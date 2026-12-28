@@ -171,11 +171,11 @@ def compilar():
     color, normal, rugo = [Image.new('RGB', (8*N, 8*N), p)
                            for p in ['white', (128, 128, 255), (255, 156, 0)]]
     from rotulos import ciudad
-    for j in range(36):
+    for j in range(38):
         gris, altura, rug = material(j)
         if 8 <= j <= 14:
             gris = etiqueta(j) * (gris/250)[..., None]
-        if 22 <= j <= 35:
+        if 22 <= j <= 37:
             gris = ciudad(j, Tinta) * (gris/249)[..., None]
         if gris.ndim == 2:
             gris = np.repeat(gris[:, :, None], 3, axis=2)

@@ -8,6 +8,8 @@ from recogida import recipiente, iglu
 from acera import banco, papelera, horquilla, bolardo
 from servicios import armario, buzon, marquesina, quiosco, parquimetro
 from alumbrado import LUCES, farola, farola_clasica, semaforo
+from terraza import mesa, silla, sombrilla
+from obras import valla_obra, cono, new_jersey, contenedor_obra
 
 # Identificador, título, constructor, zona de colocación y volumen de choque en m.
 ACERA = [
@@ -31,7 +33,18 @@ CIUDAD = [
     ('quiosco', 'Quiosco de prensa', quiosco, 'acera', [2.78, 2.66, 1.92]),
     ('parquimetro', 'Parquímetro de zona azul', parquimetro, 'acera', [.41, 1.91, .35]),
 ]
-LOTES = {'acera': ACERA, 'ciudad': CIUDAD}
+TERRAZA = [
+    ('mesa', 'Mesa de aluminio', mesa, 'terraza', None),
+    ('silla', 'Silla de listones', silla, 'terraza', None),
+    ('sombrilla', 'Sombrilla de ocho paños', sombrilla, 'terraza', None),
+]
+OBRAS = [
+    ('valla_obra', 'Valla de obra amarilla', valla_obra, 'acera', None),
+    ('cono', 'Cono reflectante', cono, 'arcen', None),
+    ('new_jersey', 'Barrera New Jersey', new_jersey, 'arcen', [2.01, .8, .57]),
+    ('contenedor_obra', 'Contenedor de escombros', contenedor_obra, 'bordillo', [3.21, 1.19, 1.51]),
+]
+LOTES = {'acera': ACERA, 'ciudad': CIUDAD, 'terraza': TERRAZA, 'obras': OBRAS}
 
 
 def guardar(datos):

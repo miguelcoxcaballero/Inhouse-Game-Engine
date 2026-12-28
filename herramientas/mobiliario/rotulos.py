@@ -138,4 +138,16 @@ def ciudad(j, Tinta):
         txt(202, 102, 'VERANO', 68, tinta, 316)
         txt(256, 340, 'AL AIRE LIBRE', 68, papel)
         txt(256, 413, 'JULIO · PLAZA MAYOR', 33, papel)
+    if j == 36:
+        d.rectangle((0, 0, 511, 511), fill=amarillo)
+        d.rounded_rectangle((24, 21, 488, 491), 40, fill=amarillo, outline=tinta, width=17)
+        txt(256, 174, 'OBRAS', 107, tinta)
+        d.rectangle((57, 288, 455, 304), fill=tinta)
+        txt(256, 391, 'PRECAUCIÓN', 60, tinta)
+    if j == 37:
+        d.rectangle((0, 0, 511, 511), fill=papel)
+        for i in range(-2, 4):
+            x = i*245
+            d.polygon([(x-123, 34), (x, 34), (x+123, 256), (x, 478), (x-123, 478),
+                       (x, 256)], fill='#ca3c27')
     return t.fin()

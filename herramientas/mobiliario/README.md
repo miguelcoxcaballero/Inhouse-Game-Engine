@@ -36,3 +36,9 @@ Geometría, mapas, desgaste, carteles y pictogramas originales, definidos en est
 Las fichas de farola y semáforo incluyen una lista `luces`. Cada elemento especifica `centro` y `radio` en metros locales y un identificador de color. En el semáforo, el eje óptico de los discos es +Z y los centros ya incluyen el pequeño desplazamiento necesario para colocar una luz delante de la lente. La placa de contraste es negra con cerco blanco. La malla lleva las ópticas apagadas. Para iluminar una de ellas, coloca un disco con la matriz de la instancia multiplicada por la traslación de su centro. Se han probado los tres colores con este procedimiento. El simulador decide el estado.
 
 El centro de la farola de báculo se refiere a la proyección vertical del poste. Su brazo se extiende hacia +Z. Los paños de la marquesina son abiertos, con perfiles opacos y bandas de seguridad para evitar materiales transparentes que haya que ordenar por cámara. Las rutas de bus, los impresos de prensa y las tarifas de aparcamiento son decorativos y ficticios.
+
+## Terrazas y obras
+
+La mesa, la silla y la sombrilla son independientes. El asiento mira hacia +Z y la mesa tiene 0,73 m de diámetro. Para una mesa de cuatro se pueden situar las sillas a 0,61 m del centro mirando hacia él. La sombrilla tiene pie propio y 2,48 m de diámetro. Desplaza su pie para que no se cruce con el de la mesa.
+
+La valla de obra, el cono, la barrera y el contenedor son familias separadas. La longitud de barrera y valla sigue X. En la barrera las flechas de obra son decorativas y el juego decide la orientación. Los volúmenes del catálogo son una sugerencia conservadora de choque. Las decoraciones, por ejemplo el gancho, pueden sobresalir unos centímetros.
