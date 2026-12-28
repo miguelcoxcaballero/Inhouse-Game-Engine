@@ -1,0 +1,26 @@
+// Peatones: gente que anda por las aceras del mapa real, cerca del coche y solo en calles de ciudad. Nunca pisan la calzada: cada persona recorre un trozo de acera despejado y al llegar al final se da la vuelta (cruzar por los pasos, pendiente).
+// Los modelos y su marcha (peaton_01 a peaton_10) son del catálogo de calle; los dibuja objetos.js con las mismas dos mallas que el mobiliario: no añaden llamadas. Aquí solo se decide dónde está cada uno. Sin three: se prueba en node (pruebas/peatones.mjs).
+import { clamp, lerp, rng, TAU } from '../util.js';
+import { alturaVia } from '../mapa/alturas.js';
+export const VE = 150, CERCA = 55, PASO = 1.2; // metros: más allá se retiran; no aparecen a menos de CERCA si ya se está circulando; cada cuánto se mira si la acera sigue libre
+export class Gente {
+  constructor(red, n, { obst = () => [], semilla = 5, piezas = 10 } = {}) { this.red = red; this.n = n; this.obst = obst; this.r = rng(semilla); this.ini = true; this.L = []; for (let i = 0; i < n; i++) this.L.push({ p: 'peaton_' + String(i % piezas + 1).padStart(2, '0'), x: 0, y: 0, z: 0, g: 0, f: 0, e: 1, t: [1, 1, 1], anda: true, vivo: false, nuevo: false }); }
+  // Punto de la acera del lado d de la vía v en el kilómetro s, a a metros del bordillo; null si ahí no se puede andar
+  punto(v, d, s, a, mira, O) {
+    let i = 0, j = v.n - 1; if (s < 1 || s > v.L - 1) return null; while (j - i > 1) { const m = i + j >> 1; v.s[m] > s ? j = m : i = m; } const t = (s - v.s[i]) / (v.s[i + 1] - v.s[i]), tx = lerp(v.tx[i], v.tx[i + 1], t), tz = lerp(v.tz[i], v.tz[i + 1], t), W = d < 0 ? v.pl : v.pr_, u = d * (lerp(W[i], W[i + 1], t) + a), x = lerp(v.x[i], v.x[i + 1], t) - tz * u, z = lerp(v.z[i], v.z[i + 1], t) + tx * u, y = alturaVia(v, i, x, z) + .14, q = { x, y, z, tx, tz };
+    if (!mira) return q; const A = d < 0 ? v.al : v.ar, S = this.red.sup; if (!v.urb[i] || v.br[i] || v.mu[i] || v.med && v.med[i] & (d < 0 ? 1 : 2) || Math.min(A[i], A[i + 1]) < a + .4) return null;
+    let mal = false; S.cubre(x, z, (o, k, uu, dd, w) => { if (o !== v && !o.br[k] && dd < w + .45 && Math.abs(o.y[k] - y) < 2.5) mal = true; }, 1); if (mal) return null; for (const o of S.D.en(x, z)) if (Math.hypot(o.x - x, o.z - z) < o.r + .4) return null; // calzada de otra calle o de un cruce
+    for (const m of S.M.en(x, z)) { const ax = m[2] - m[0], az = m[3] - m[1], l = ax * ax + az * az || 1, w = clamp(((x - m[0]) * ax + (z - m[1]) * az) / l, 0, 1); if (m[5] > y + .3 && m[4] < y + 1.6 && Math.hypot(x - m[0] - ax * w, z - m[1] - az * w) < .38) return null; } // fachadas y muros
+    for (const o of O) if ((o.x - x) ** 2 + (o.z - z) ** 2 < o.m) return null; return q;
+  }
+  nace(w, X, Z) { // busca un trozo de acera libre al azar alrededor del coche
+    const r = this.r, S = this.red.sup, R = Math.sqrt(r.range((this.ini ? 6 : CERCA) ** 2, (VE - 20) ** 2)), f = r() * TAU, px = X + Math.cos(f) * R, pz = Z + Math.sin(f) * R; let b = null, bd = 16; S.cubre(px, pz, (v, i, u, d, W) => { if (v.urb[i] && !v.br[i] && d < bd) { bd = d; b = { v, i, u }; } }, 16); if (!b) return false; const v = b.v, i = b.i, d = b.u < 0 ? -1 : 1, A = (d < 0 ? v.al : v.ar)[i]; if (A < 1.2) return false;
+    const s0 = clamp(v.s[i] + (px - v.x[i]) * v.tx[i] + (pz - v.z[i]) * v.tz[i], v.s[i], v.s[i + 1]), O = this.obst(px, pz, 48); let m = null; for (let k = 0; k < 3; k++) { const a = A < 2 ? A * lerp(.5, .66, r()) : lerp(Math.min(1.05, A * .5), A - .6, r()); if (!this.punto(v, d, s0, a, true, O)) continue; let e0 = s0, e1 = s0; while (s0 - e0 < 45 && this.punto(v, d, e0 - PASO, a, true, O)) e0 -= PASO; while (e1 - s0 < 45 && this.punto(v, d, e1 + PASO, a, true, O)) e1 += PASO; if (!m || e1 - e0 > m.e1 - m.e0) m = { a, e0, e1 }; }
+    if (!m || m.e1 - m.e0 < 9) return false; const anda = r() > .1; Object.assign(w, { v, d, s: s0, a: m.a, s0: m.e0, s1: m.e1, dir: r() < .5 ? -1 : 1, anda, vel: r.range(1.05, 1.5), va: 0, f: r(), e: r.range(.95, 1.03), t: [r.range(.75, 1.1), r.range(.75, 1.1), r.range(.75, 1.1)], vivo: true, nuevo: true, id: v.id }); const q = this.punto(v, d, w.s, w.a, false); w.x = q.x; w.y = q.y; w.z = q.z; w.g = anda ? Math.atan2(q.tx * w.dir, q.tz * w.dir) : Math.atan2(q.tz * d, -q.tx * d) + r.range(-1, 1); return true;
+  }
+  paso(dt, X, Z, zan = () => 1.29) { // X, Z: el coche, en metros del mapa. Devuelve true si alguien ha cambiado de cuerpo
+    const V = this.red.sup.vias; let cambia = false, busca = this.ini ? this.n * 14 : 3; dt = Math.min(dt, .1); for (const w of this.L) { if (w.vivo && (V.get(w.id) !== w.v || Math.hypot(w.x - X, w.z - Z) > VE)) { w.vivo = false; cambia = true; } while (!w.vivo && busca-- > 0) if (this.nace(w, X, Z)) cambia = true; if (!w.vivo || !w.anda) continue;
+      const fin = w.dir > 0 ? w.s1 - w.s : w.s - w.s0; if (fin <= .1) w.dir = -w.dir; const q = this.punto(w.v, w.d, w.s, w.a, false), g = Math.atan2(q.tx * w.dir, q.tz * w.dir), dg = Math.atan2(Math.sin(g - w.g), Math.cos(g - w.g)); w.g += clamp(dg, -3.2 * dt, 3.2 * dt); w.va += clamp((Math.abs(dg) > .5 ? .25 : w.vel) - w.va, -2.5 * dt, 1.5 * dt); const m = w.va * dt; if (Math.abs(dg) < 1.2) w.s = clamp(w.s + w.dir * m, w.s0, w.s1); w.f = (w.f + m / (zan(w.p) * w.e)) % 1; const p = this.punto(w.v, w.d, w.s, w.a, false); w.x = p.x; w.y = p.y; w.z = p.z; }
+    this.ini = false; return cambia;
+  }
+}
