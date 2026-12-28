@@ -17,6 +17,7 @@ from heredar import desde_onnx
 from lote import imagen, variar
 from modelo import perdida
 from aumentos import castigar
+from parabrisas import parabrisas
 from ajustar import exportar
 
 
@@ -54,7 +55,7 @@ class Fuentes:
         if not self.sim:
             fs = [f for sem in ENTRENO for f in sorted((DATOS / "sim" / "entreno" / str(sem)).glob("*.json")) if f.with_suffix(".jpg").is_file()]
             m = memoria(f"sim-{len(fs)}", len(fs), (imagen(f.with_suffix(".jpg"), True) for f in fs))
-            self.sim = [(m, i, proyectar(leer(f))[0], 1.0) for i, f in enumerate(fs)]
+            self.sim = [(m, i, proyectar(leer(f), ocultar=True)[0], 1.0) for i, f in enumerate(fs)]  # Sin líneas detrás de los coches.
         for f in sorted((DATOS / "sint").glob("????.npz")):
             if f not in self.vistos:
                 self.vistos.add(f)
@@ -93,6 +94,8 @@ class Fuentes:
                 im = np.array(m[j])
                 if banco is not self.sint:
                     im, y = castigar(im, y, r)
+                    if r.random() < 0.22:
+                        im, y = parabrisas(np.ascontiguousarray(im), y, r, capo=r.random() < 0.6, agua=r.random() < 0.4, limpiaparabrisas=r.random() < 0.3)[:2]
                 im, y = variar(im, y, r)
                 xs.append(im[:, :, ::-1].transpose(2, 0, 1))
                 ys.append(y)
