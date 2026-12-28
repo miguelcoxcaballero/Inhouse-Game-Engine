@@ -46,6 +46,7 @@ Los nombres de los comercios son los de OpenStreetMap. El mobiliario usa las pos
 | A, D | Girar |
 | Espacio | Freno de mano |
 | V, C, ratón | Cambiar de cámara, mirar atrás, mover la vista |
+| 3 | Cámara 360: el suelo visto desde arriba, montado solo con las dos cámaras del coche y lo que han ido viendo |
 | ← → | Intermitentes. Con el piloto activo, piden cambio de carril |
 | ↓ dos veces | Activar o desactivar el piloto |
 | ↑ / ↓ con el piloto activo | Subir o bajar la velocidad fijada de 5 en 5 km/h |
