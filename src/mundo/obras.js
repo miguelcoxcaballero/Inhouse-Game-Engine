@@ -2,9 +2,10 @@
 // Las formas y proporciones salen de mirar fotos de la A-7 y la A-4; los dibujos y la geometría son propios.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { uv, vec2, vec3, mix, smoothstep, float, normalView, positionWorld, normalMap, dot } from 'three/tsl';
+import { uv, vec2, vec3, mix, smoothstep, float, normalView, positionWorld, normalMap, dot, step } from 'three/tsl';
 import { capa, matNodo, geo, ruido, franja } from './base.js';
-import { roto } from './desgaste.js';
+import { roto, hormigon } from './desgaste.js';
+import { tesela } from './teselado.js';
 import { fwidth } from 'three/tsl';
 import { clamp, lerp } from '../util.js';
 
@@ -39,8 +40,8 @@ const bloque = (w, h, d, x, y, z, c = '#fff') => { const g = new THREE.BoxGeomet
 const tubo = (r0, r1, h, x, y, z, seg = 8, c = '#fff') => { const g = new THREE.CylinderGeometry(r1, r0, h, seg); g.rotateY(Math.PI / seg); g.translate(x, y + h / 2, z); return pinta(g, c); };
 let mats; export function materiales() {
   if (mats) return mats; const galva = matNodo({ metalness: .72, roughness: .46, vertexColors: true }), r = ruido(uv().mul(.9)); galva.colorNode = vec3(.62, .65, .67).mul(r.r.mul(.22).add(.86)); galva.roughnessNode = r.g.mul(.2).add(.36);
-  const horm = matNodo({ roughness: .86 }), p = uv(), h = capa('hormigon', p.div(2.6)), chorro = ruido(p.mul(vec3(.55, .035, 1).xy)).r, junta = franja(p.x.div(2.5).fract().mul(2.5), .02, .018, fwidth(p.x)); // vertidos de agua verticales y juntas de encofrado cada 2,5 m
-  horm.colorNode = mix(vec3(.47, .455, .42), h.c.mul(vec3(3.0, 3.3, 3.5)), .35).mul(mix(.84, 1.05, smoothstep(.18, .5, chorro))).mul(junta.mul(.18).oneMinus()); horm.roughnessNode = h.r.mul(.3).add(.62);
+  const horm = matNodo({ roughness: .86 }), p = uv(), h = hormigon(p, { tono: vec3(.44, .425, .39), tablas: step(.5, ruido(p.div(97)).b) }), junta = franja(p.x.div(2.5).fract().mul(2.5), .02, .018, fwidth(p.x)); // juntas de encofrado cada 2,5 m
+  horm.colorNode = h.c.mul(junta.mul(.35).oneMinus()); horm.roughnessNode = h.r; horm.aoNode = h.o;
   return mats = { galva, horm };
 }
 const chapaMat = t => { const m = matNodo({ map: t, roughness: .42, metalness: 0, alphaTest: .5, transparent: false }); return m; };
@@ -90,7 +91,7 @@ export function obras(road, g) {
   const torre = s => { const q = (s - .03 * L) / 230; return Math.abs(q - Math.round(q)) * 230; }, ocupado = [.022, .04, .105, .13, .215, .262, .29, .33, .35, .372], S = []; road.pasos = S;
   for (const [a, b] of [[.055, .098], [.142, .205], [.225, .255], [.298, .325]]) { let mj = null; for (let f = a; f < b; f += .0012) { const s = f * L, y = road.at(s, 0).y, c = Math.max(...[-90, -60, -35, 35, 60, 90].map(u => { const p = road.at(s, u); return Math.abs(road.ground(p.x, p.z) - y); })) + Math.abs(road.k[Math.floor(s / 2) % road.n]) * 3000 + (torre(s) < 55 ? 9 : 0) + (ocupado.some(q => Math.abs(q - f) * L < 90) ? 9 : 0); if (!mj || c < mj.c) mj = { s, c }; } if (mj.c < 9) S.push(mj.s); }
   const tierra = matNodo({ roughness: .95 }), p = uv(), r2 = ruido(p.div(37)), a = capa('seca', p.div(3.1)), b = capa('tierra', p.div(2.7)), k = smoothstep(.42, .62, r2.g.mul(.6).add(ruido(p.div(6)).r.mul(.4))); const rr = capa('roca', p.div(6.3)), gr = capa('grava', p.div(2.1)), r3 = ruido(p.div(2.9)), pd = positionWorld.xz, mt_ = roto(pd), t1 = smoothstep(.50, .66, r3.r.mul(.5).add(r2.b.mul(.5))), t2 = smoothstep(.56, .70, r2.a.mul(.6).add(r3.g.mul(.4))); let tc = mix(a.c.mul(1.3), b.c, k); tc = mix(vec3(dot(tc, vec3(.3, .59, .11))), tc, .66).mul(vec3(.74, .70, .64)); const reg = ruido(vec2(p.x.div(2.3), p.y.div(17))); tc = tc.mul(mix(.55, 1.12, smoothstep(.30, .62, reg.b.mul(.6).add(reg.a.mul(.4))))); /* regueros de la lluvia ladera abajo */ tc = mix(tc, gr.c.mul(vec3(.62, .55, .45)), t1.mul(.8)); tc = mix(tc, rr.c.mul(.95), t2.mul(.9)); tc = mix(tc, mt_.tono.mul(.8), mt_.hoja.mul(.7)); tierra.colorNode = tc.mul(mix(.78, 1.14, r2.r)); tierra.roughnessNode = float(.94); const nt = mix(mix(b.n, gr.n, t1), rr.n, t2).mul(1.3); tierra.normalNode = normalMap(vec3(nt.mul(.5).add(.5), 1)); // tierra con gravilla, roca que asoma y broza
-  const firme = matNodo({ roughness: .9 }), q = uv(), fw = fwidth(q.x), f = capa('asfalto_viejo', q.div(2.2)), linea = franja(q.x.abs(), 3.35, .12, fw).add(franja(q.x, 0, .10, fw).mul(q.y.div(12).fract().step(.375))).clamp(0, 1); firme.colorNode = mix(f.c, vec3(.72), linea.mul(.85)); firme.roughnessNode = f.r;
+  const firme = matNodo({ roughness: .9 }), q = uv(), fw = fwidth(q.x), f = tesela('asfalto_viejo', q.div(2)), linea = franja(q.x.abs(), 3.35, .12, fw).add(franja(q.x, 0, .10, fw).mul(q.y.div(12).fract().step(.375))).clamp(0, 1); firme.colorNode = mix(f.c, vec3(.72), linea.mul(.85)); firme.roughnessNode = f.r;
   for (const s of S) {
     const G = new THREE.Group(), e = road.at(s, 0), P = road.prof(s); G.applyMatrix4(road.Mt(s, 0)); const xe = 31, h0 = 6.75, w = 4.7, pend = .065, inv = new THREE.Matrix4().copy(G.matrix).invert(), v = new THREE.Vector3();
     const suelo = (x, z) => { v.set(x, 0, z).applyMatrix4(G.matrix); return road.surface(v.x, v.z).y - e.y; }, alt = x => { const d = Math.abs(x), t = 46; return h0 - (d < t ? d * d * pend / (2 * t) : pend * t / 2 + (d - t) * pend); };

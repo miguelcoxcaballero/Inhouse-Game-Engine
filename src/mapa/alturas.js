@@ -123,3 +123,4 @@ export function alturaVia(v, i, x, z, prof = 0) {
     const g = a.P * (1 - Math.max(sstep(0, R, d), sstep(.8 - .5 * l, 2.6 - 1.4 * l, e) * (1 - a.c * (1 - sstep(0, Math.min(3, R), d))) /* junto al nudo que comparten, su calzada es una sola */)); s += g * (yo - y); w += g; }
   return y + s / Math.max(1, w);
 }
+export const sello = v => v.firme ??= 2 * (((Math.imul(Math.round(v.x[0]) | 0, 73856093) ^ Math.imul(Math.round(v.z[0]) | 0, 19349663)) >>> 7) % 64); // qué firme y qué edad tocan a la vía: va en aE.z como 2·id + urbana

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Vegetacion, DE_CALLE } from '../mundo/plantas.js';
 import { ESPECIES, CEL, matas } from './plantas.js';
 import { clamp } from '../util.js';
+import { clima } from '../mundo/monte.js';
 const SUB = 8, LILA = ESPECIES.indexOf('jacaranda'); // flor de adelfa teñida de lila
 export class VegetacionMapa extends Vegetacion {
   constructor(red, base, escena, cal) { super(Object.assign(red, { seed: 7, L: 1 }), escena, cal); this.base = base; this.red = red; this.Z = new Map(); this.H = new Map(); this.f = 0; }
@@ -11,7 +12,7 @@ export class VegetacionMapa extends Vegetacion {
   zona(id, P, uso) { const [tx, ty] = id.split('_').map(Number), [x0, z0] = this.base.P.esquina(tx, ty), L = this.base.L, S = Array.from({ length: SUB * SUB }, () => []); for (let i = 0; i < P.length; i += 7) S[clamp(Math.floor(P[i + 3] / L * SUB), 0, SUB - 1) * SUB + clamp(Math.floor(P[i + 1] / L * SUB), 0, SUB - 1)].push(i); this.Z.set(id, { P, uso, x0, z0, S: S.map((l, k) => ({ l, m: l.reduce((m, i) => m | 1 << P[i], 0), x: x0 + (k % SUB + .5) * L / SUB, z: z0 + (Math.floor(k / SUB) + .5) * L / SUB })) }); this.H.clear(); this.ult.set(1e9, 0, 0); this.ultL = null; }
   quita(id) { if (this.Z.delete(id)) this.H.clear(), this.ult.set(1e9, 0, 0), this.ultL = null; }
   uso(X, Z) { const [a, b] = this.base.P.tesela(X, Z), t = this.Z.get(a + '_' + b); return t ? t.uso[clamp(Math.floor((Z - t.z0) / this.base.L * 256), 0, 255) * 256 + clamp(Math.floor((X - t.x0) / this.base.L * 256), 0, 255)] : 1; }
-  mata(i, j) { const k = i + '_' + j; let q = this.H.get(k); if (q) return q; if (this.H.size > 400) this.H.delete(this.H.keys().next().value); q = matas(this.red.sup, (x, z) => this.uso(x, z), this.red.noise, i, j); this.H.set(k, q); return q; }
+  mata(i, j) { const k = i + '_' + j; let q = this.H.get(k); if (q) return q; if (this.H.size > 400) this.H.delete(this.H.keys().next().value); q = matas(this.red.sup, (x, z) => this.uso(x, z), this.red.noise, i, j, clima.value.x); this.H.set(k, q); return q; }
   // una planta de la tesela z en el sitio n de los vectores A (matriz) y B (tono)
   pinta(A, B, n, z, P, i, t, placa) {
     const a = n * 16, E = P[i + 4], g = P[i + 5], co = Math.cos(g) * E, si = Math.sin(g) * E, w = P[i + 6], I = (t.e.inc ?? .02) * E, T = t.tin; A[a] = co; A[a + 1] = 0; A[a + 2] = -si; A[a + 3] = 0; A[a + 4] = I * Math.sin(g * 7); A[a + 5] = E * (1 + .12 * Math.sin(g * 5)); A[a + 6] = I * Math.cos(g * 13); A[a + 7] = 0; A[a + 8] = si; A[a + 9] = 0; A[a + 10] = co; A[a + 11] = 0; A[a + 12] = P[i + 1] + z.x0 - this.red.ox; A[a + 13] = P[i + 2]; A[a + 14] = P[i + 3] + z.z0 - this.red.oz; A[a + 15] = 1;
