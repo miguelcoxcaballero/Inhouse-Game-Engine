@@ -3,3 +3,8 @@ Cielo: kloofendal_48d_partly_cloudy_puresky. Follaje: pine_tree_01, island_tree_
 
 Detector de vehículos: YOLOX-nano (Megvii, https://github.com/Megvii-BaseDetection/YOLOX), licencia Apache 2.0, pesos COCO originales; solo se ha cambiado el tamaño de entrada a 512×288.
 Ejecución: onnxruntime-web 1.31.1 (Microsoft), licencia MIT. three.js r188, licencia MIT.
+
+Mapa real de España (`?mapa=es`, se descarga al jugar):
+Carreteras, edificios y usos del suelo: © colaboradores de OpenStreetMap (https://www.openstreetmap.org/copyright), licencia ODbL 1.0. Esquema de teselas: © OpenMapTiles (https://openmaptiles.org), CC BY 4.0. Servidas por OpenFreeMap (https://openfreemap.org).
+Altitud: Mapterhorn (https://mapterhorn.com/attribution); en España procede del MDT del IGN/CNIG, CC BY 4.0 scne.es. Si falla, Terrain Tiles de Tilezen en AWS (https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
+`pruebas/zonas/*` son extractos de esas mismas fuentes y conservan sus licencias (los datos de OpenStreetMap, ODbL).
