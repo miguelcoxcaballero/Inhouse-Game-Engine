@@ -29,11 +29,7 @@ export function seleccionar(nombres, densidad) {
   return elegidos;
 }
 
-<<<<<<< HEAD
-async function directorio(archivo, maximo = 4096) {
-=======
 export async function directorio(archivo, maximo = 4096) {
->>>>>>> b32a754465d0ffaabfa02c99d9929b8daa503ef4
   validar(archivo.size > 22 && archivo.size < 2 ** 32);
   const inicio = Math.max(0, archivo.size - 65557);
   const fin = await tramo(archivo, inicio, archivo.size - inicio);
@@ -65,14 +61,10 @@ export async function directorio(archivo, maximo = 4096) {
   return filas;
 }
 
-<<<<<<< HEAD
-async function contenido(archivo, entrada) {
-=======
 export async function contenido(archivo, entrada, esAPK = true) {
   validar(!entrada.cifrado && [0,8].includes(entrada.metodo));
   const maximo = esAPK ? 512 * MIB : 16 * MIB;
   validar(entrada.tam > 0 && entrada.tam <= maximo && entrada.longitud > 0 && entrada.longitud <= maximo + MIB);
->>>>>>> b32a754465d0ffaabfa02c99d9929b8daa503ef4
   const { cabecera, nombre, tam, metodo, longitud, limite } = entrada;
   const local = await tramo(archivo, cabecera, 30);
   validar(local.getUint32(0, true) === 0x04034b50 && !(local.getUint16(6, true) & 1)
@@ -91,12 +83,8 @@ export async function contenido(archivo, entrada, esAPK = true) {
     salida.set(parte, cursor);
     cursor += parte.length;
   }
-<<<<<<< HEAD
-  validar(cursor === tam && salida[0] === 80 && salida[1] === 75, 'APK incompleto o dañado.');
-=======
   validar(cursor === tam);
   if (esAPK) validar(salida[0] === 80 && salida[1] === 75, 'APK incompleto o dañado.');
->>>>>>> b32a754465d0ffaabfa02c99d9929b8daa503ef4
   return salida;
 }
 

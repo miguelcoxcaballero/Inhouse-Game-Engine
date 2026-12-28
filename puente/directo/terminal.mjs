@@ -1,9 +1,5 @@
 import { arrancar } from './motor.mjs';
-<<<<<<< HEAD
-import { lineaGPS } from '/navegador/entrada.mjs';
-=======
 import { lineaGPS } from '../navegador/entrada.mjs';
->>>>>>> b32a754465d0ffaabfa02c99d9929b8daa503ef4
 import { valencia } from './ruta.mjs';
 
 const enviar = (k, datos) => self.postMessage({ k, ...datos });
