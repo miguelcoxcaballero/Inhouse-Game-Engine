@@ -160,3 +160,8 @@ footer a {color:inherit;text-underline-offset:3px}
 @media(max-width:385px){
   .marca svg,.iluminacion svg {display:none}
 }
+#pruebas {margin:0 0 20px}
+#pruebas div {display:flex;flex-wrap:wrap;gap:8px}
+#pruebas button {font-size:13px;font-weight:600;background:var(--suave);color:var(--azul);border-radius:8px;padding:8px 12px}
+#pruebas button:disabled {opacity:.55;cursor:progress}
+#pruebas pre {font:13px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}

@@ -81,7 +81,8 @@ function filtrar() {
     a.textContent=f.codigo;b.textContent=f.nombre;
     return [a,b];
   }));
-  texto(disponibles.length+(disponibles.length===1?' modelo':' modelos'),'cuenta');
+  const cuenta=disponibles.length+(disponibles.length===1?' modelo':' modelos');
+  texto(!disponibles.length&&otras.length?otras.length+(otras.length===1?' ficha externa':' fichas externas'):cuenta,'cuenta');
   if(disponibles.length&&!disponibles.includes(seleccion))seleccionar(disponibles[0]);
   $('visor').hidden=!disponibles.length;
 }
@@ -100,12 +101,17 @@ function actualizar() {
   const m=medidas(codigo,via,datos);
   for(const k of ['ancho','alto','altura'])texto(mostrarMetros(m[k]),k);
   $('variable').hidden=!m.variable;
+  const cara=svg(codigo,datos);
+  const miniatura=tarjetas.get(codigo)?.querySelector('.figura');
+  if(miniatura)miniatura.innerHTML=cara;
   if(vista)vista.cambiar(codigo,via,datos);
-  else $('modelo').innerHTML=svg(codigo,datos);
+  else $('modelo').innerHTML=cara;
 }
 
 function seleccionar(f,abrir=false) {
-  tarjetas.get(seleccion.codigo)?.setAttribute('aria-pressed','false');
+  const anterior=tarjetas.get(seleccion.codigo);
+  anterior?.setAttribute('aria-pressed','false');
+  if(anterior&&seleccion!==f)anterior.querySelector('.figura').innerHTML=svg(seleccion.codigo);
   seleccion=f;
   tarjetas.get(f.codigo)?.setAttribute('aria-pressed','true');
   texto(f.codigo,'codigo');texto(f.grupo,'categoria');texto(f.nombre,'nombre');
@@ -221,3 +227,5 @@ async function iniciar(){
   }
 }
 iniciar();
+
+if(q.has('pruebas'))import('./pruebas.js');
