@@ -1,6 +1,6 @@
 // Cámara 360 sobre una grabación (bucle-mapa.cjs … graba=archivo ambas=1): deriva de la postura estimada frente a la real, coste y hoja PPM.
 // node pruebas/camara360.mjs archivo [salida.ppm] [segundo de la foto]
-import fs from 'fs'; import { Mosaico } from '../src/camara360/mosaico.js';
+const { Mosaico } = await import(new URL(process.env.MOS || '../src/camara360/mosaico.js', import.meta.url)); import fs from 'fs';
 const [, , f, sal, tf = 1e9] = process.argv, G = JSON.parse(fs.readFileSync(f + '.json')), F = fs.openSync(f, 'r'), cam = (w, h, a, pos) => ({ w, h, f: h / 2 / Math.tan(a * Math.PI / 360), pos }), m = new Mosaico({ del: cam(640, 360, 42, [0, 1.262, .5]), tras: cam(640, 360, 66, [0, .6, -2.235]) });
 let pos = 0, p0 = null, ms = 0, n = 0, peor = 0, foto = null; const D = []; const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 for (const g of G) {
