@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {uCam, lineaCentral} from '../src/mundo/suelo.js';
 import {DS} from '../src/road.js';
 import {rng} from '../src/util.js';
+import {SPECS} from '../src/cars.js';
 
 const lienzo = document.createElement('canvas');
 lienzo.width = 640;
@@ -47,44 +48,91 @@ function verdad(road, cam, s, carril, sentido) {
   return lineas;
 }
 
+// Aproximación conservadora de la chapa, sin incluir el hueco bajo el coche.
+// Una caja para el cuerpo y otra más estrecha para el habitáculo. Guardar la
+// transformación desde la cámara permite comprobar la profundidad de cada rayo.
+function obstaculos(tra, cam, coches) {
+  const salida = [];
+  for (const c of coches) {
+    const p = tra.pose(c), datos = SPECS[c.t];
+    const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(
+      -Math.atan(p.grade || 0)-Math.max(-5,Math.min(3,c.a || 0))*.004, Math.PI/2-p.yaw, 0, 'YXZ'));
+    m.setPosition(p.x,p.y,p.z).invert().multiply(cam.matrixWorld);
+    const e = m.elements;
+    const matriz = [e[0], e[4], e[8], e[12], e[1], e[5], e[9], e[13], e[2], e[6], e[10], e[14]]
+      .map(x => Math.round(x*1e6)/1e6);
+    const rx = c.W*.46, rz = c.L*.46, alto = datos.H;
+    let cajas;
+    if (datos.truck) {
+      // En la flota original el origen está en la cabeza tractora.
+      const dz = tra.flotas[c.t]?.lotes ? 0 : -4.7;
+      cajas = [[-rx,.58,dz-rz,rx,3.54,dz+rz]];
+    } else if (c.t === 'furgoneta' || c.t === 'autobus') {
+      cajas = [[-rx,.25,-rz,rx,alto*.91,rz*.87]];
+    } else {
+      cajas = [[-rx,.22,-rz,rx,alto*.6,rz],[-rx*.85,alto*.59,-rz*.72,rx*.85,alto*.91,rz*.41]];
+    }
+    salida.push({tipo:c.t,matriz,cajas});
+  }
+  return salida;
+}
+
 export async function foto(indice) {
   const {road, coche, tra, sens, cielo, veg} = window.sim;
   const r = rng((indice+1)*65537+road.seed*98747);
+  const a = rng((indice+7)*15551+road.seed*34769);
   const sentido = r()<.5 ? 1 : -1;
-  // Recorrer el anillo completo sin sesgar los tramos fáciles.
-  const s = ((indice*.618033988749895+r()*.005+road.seed*.1568)%1)*road.L;
+  // La mayor parte conserva el muestreo uniforme. Reforzar las avenidas
+  // y los cruces evitando que un índice dependa del orden de captura.
+  let s = ((indice*.618033988749895+r()*.005+road.seed*.1568)%1)*road.L;
+  const zona = a();
+  if (zona<.085 && road.cebras.length) {
+    const paso = road.cebras[Math.floor(a()*road.cebras.length)];
+    s = road.wrap(paso-sentido*a.range(6,33));
+  } else if (zona<.16) {
+    const tramo = road.sec.find(([tipo])=>tipo==='V');
+    if (tramo) s = road.wrap((tramo[1]+a.range(.009,.087))*road.L);
+  }
   const p = road.prof(s);
   const carril = p.w2>=3.125 && r()<.43 ? 1 : 2;
   const lateral = r.range(-.9,.9)*(.28+.72*r());
   const q = road.at(s,road.laneU(s,carril,sentido)+sentido*lateral);
   coche.colocar(s,carril,sentido);
   const inclinacion = Math.atan(q.grade*sentido);
+  const variable = a()<.23;
   Object.assign(coche,{x:q.x,z:q.z,y:q.y,y0:q.y,pit0:inclinacion,rol0:0,
-    pit:inclinacion+r.range(-.027,.023),rol:r.range(-.017,.017),
+    pit:inclinacion+(variable ? a.range(-.067,.056) : r.range(-.027,.023)),
+    rol:variable ? a.range(-.035,.035) : r.range(-.017,.017),
     yaw:Math.atan2(q.tz*sentido,q.tx*sentido)+r.range(-.048,.048)});
-  const o = sens.del, f = r()<.6 ? 42 : r.range(38,48);
+  const o = sens.del, f = variable ? a.range(34,57) : (r()<.6 ? 42 : r.range(38,48));
   o.cam.fov = f;
   o.cam.updateProjectionMatrix();
-  o.c.pos[1] = r()<.6 ? 1.262 : r.range(1.11,1.53);
+  o.c.pos[1] = variable ? a.range(1.02,1.79) : (r()<.6 ? 1.262 : r.range(1.11,1.53));
   const hora = cielo.hora || 'mediodia';
   const intensidad = r.range(2.5,13.4);
-  // El motor nuevo fija la luz del sensor al entrar en persona(false).
-  // La iluminación del perfil no es la de la cámara del jugador.
   const sol = cielo.H?.sol[1] ?? intensidad;
   if (!cielo.H) cielo.sol.intensity = sol;
-  const conTrafico = r()<.69;
-  // Respetar las flotillas, las medidas y las pinturas del propio simulador.
-  let dist = r.range(11,48);
+  const cola = a()<.21, conTrafico = cola || r()<.69;
+  const coches = [];
+  let dist = cola ? a.range(3.9,10.8) : r.range(11,48);
   for (let i=0;i<tra.v.length;i++) {
     const c = tra.v[(i+indice)%tra.v.length];
     c.fuera = !conTrafico || i>=7;
     if (c.fuera) continue;
-    c.s = road.wrap(s+sentido*dist);
-    c.d = i>0 && r()<.32 ? -sentido : sentido;
-    c.u = road.laneU(c.s,i===0 ? carril : (r()<.4 ? 1 : 2),c.d);
-    c.v = 20;
-    c.a = r()<.17 ? -1 : 0;
-    dist += r.range(18,44);
+    // En cola se controla la distancia entre parachoques para no solaparlos.
+    const separacion = cola ? dist+c.L/2 : dist;
+    c.d = !cola && i>0 && r()<.32 ? -sentido : sentido;
+    const origen = c.t==='camion' && !tra.flotas[c.t]?.lotes ? 4.7 : 0;
+    c.s = road.wrap(s+sentido*separacion+c.d*origen);
+    const otro = i>0 && !cola && r()<.4 ? 1 : 2;
+    const canal = (i===0 || cola) ? carril : otro;
+    c.ca = road.prof(c.s).w2>=3.125 ? canal : 2;
+    c.u = road.laneU(c.s,c.ca,c.d);
+    if (cola) c.u += sentido*a.range(-.42,.42);
+    c.v = cola ? 0 : 20;
+    c.a = !cola && r()<.17 ? -1 : 0;
+    dist += cola ? c.L+a.range(1.7,4.7) : r.range(18,44);
+    if (separacion-c.L/2<78) coches.push(c);
   }
   const tiempo = indice*.1;
   window.sim.postura();
@@ -109,5 +157,7 @@ export async function foto(indice) {
   const lineas = verdad(road,o.cam,s,carril,sentido);
   return {jpg:lienzo.toDataURL('image/jpeg',.965).split(',')[1], indice,semilla:road.seed,
     f:180*o.cam.projectionMatrix.elements[5],altura:o.c.pos[1],s,carril,sentido,lateral,
-    via:p.kind,trafico:conTrafico,hora,sol,lineas};
+    via:p.kind,trafico:conTrafico,hora,sol,lineas,version:4,cola,variable,
+    cruce:road.cebras.some(z=>{const d=sentido*road.delta(s,z);return d>0 && d<40;}),
+    obstaculos:obstaculos(tra,o.cam,coches)};
 }

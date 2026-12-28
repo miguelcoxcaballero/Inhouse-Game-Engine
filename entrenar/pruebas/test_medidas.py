@@ -94,6 +94,28 @@ class Comparacion(CasoTemporal):
         self.assertEqual(r[12]["red"]["sin_referencia"], 1)
         self.assertIsNone(r[12]["red"]["px"])
 
+    def test_confianza_separa_filas_ocultas_de_omitidas(self):
+        y = np.zeros((4, 36, 3), np.float32)
+        y[1:3, 10, :2] = [[200, 1], [400, 1]]
+        tapa = np.zeros((4, 36), bool)
+        tapa[1, 10] = True
+        a = y.copy()
+        a[1, 10, 1] = .25
+        a[2, 10, 1] = .875
+        a[2, 11] = [400, .75, 0]
+        self.assertIsNone(evaluar.confianza([dict(y=y)], dict(red=[a])))
+        r = evaluar.confianza([dict(y=y, tapa=tapa)], dict(red=[a], clasico=[y]))
+        self.assertEqual(r["filas"], dict(visibles=1, tapadas=1, sin_trazado=70))
+        self.assertEqual(r["red"]["media"]["tapadas"], .25)
+        self.assertEqual(r["red"]["media"]["visibles"], .875)
+        umbrales = r["red"]["umbrales"]
+        self.assertEqual(umbrales[0]["respuestas"]["tapadas"], 1)
+        self.assertEqual(umbrales[1]["respuestas"]["tapadas"], 0)
+        self.assertEqual(umbrales[1]["respuestas"]["visibles"], 1)
+        self.assertEqual(umbrales[2]["respuestas"]["sin_trazado"], 1)
+        self.assertIsNone(umbrales[-1]["px_visibles"])
+        self.assertAlmostEqual(r["clasico"]["brier_presencia"], 1 / 72, places=6)
+
     def test_mismos_fotogramas_y_diez_peores_entre_las_treinta_capturas(self):
         with self.assertRaises(ValueError):
             evaluar.evaluar(video=True, desarrollo=True)
