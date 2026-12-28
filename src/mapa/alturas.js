@@ -74,8 +74,8 @@ export function alturas(R, terr, viejas, G) { // viejas = vías ya resueltas (no
 }
 // Calzadas paralelas a distinta altura cuyas anchuras estimadas se pisan: cede la de menos categoría (y si no basta, la otra), hasta un carril. Entre las dos queda sitio para el muro y nadie rueda sobre el escalón ni bajo un canto.
 function aparta(R, viejo, G) {
-  const MIN = 1.75, toca = new Set(), cota = (v, i, u, w) => { const [A, I] = u > 0 ? ['pr_', 'ir'] : ['pl', 'il'], m = Math.min(v[A][i], MIN); if (w >= v[A][i]) return; v[A][i] = Math.max(m, w); v[I][i] = Math.min(v[I][i], v[A][i]); if (u > 0) v.ar[i] = 0; else v.al[i] = 0; toca.add(v); };
-  for (const v of R) for (let i = 0; i < v.n; i++) for (const { v: o, i: j } of G.en(v.x[i], v.z[i])) {
+  let parte = .8; const MIN = 1.75, toca = new Set(), cota = (v, i, u, w) => { const [A, I] = u > 0 ? ['pr_', 'ir'] : ['pl', 'il'], m = Math.min(v[A][i], Math.max(MIN, v[I][i] * parte)); if (w >= v[A][i]) return; v[A][i] = Math.max(m, w); v[I][i] = Math.min(v[I][i], v[A][i]); if (u > 0) v.ar[i] = 0; else v.al[i] = 0; toca.add(v); };
+  for (parte of [.8, 0]) for (const v of R) for (let i = 0; i < v.n; i++) for (const { v: o, i: j } of G.en(v.x[i], v.z[i])) { // primero se estrechan los carriles de las dos; solo si no basta, uno se queda en el mínimo
     if (o === v || !o.y || !viejo.has(o) && (o.pr < v.pr || o.pr === v.pr && o.id > v.id) || Math.abs(v.tx[i] * o.tx[j] + v.tz[i] * o.tz[j]) < .75) continue; const p = proy(o, j, v.x[i], v.z[i]); if (p.tt < -.02 || p.tt > 1.02 || p.d < 1) continue; const e = Math.abs(lerp(o.y[j], o.y[j + 1], p.t) - v.y[i]); if (e < .3 || e > 4.5 + CANTO) continue;
     const uo = p.u, uv = (o.x[j] + (o.x[j + 1] - o.x[j]) * p.t - v.x[i]) * -v.tz[i] + (o.z[j] + (o.z[j + 1] - o.z[j]) * p.t - v.z[i]) * v.tx[i], Wo = uo < 0 ? lerp(o.pl[j], o.pl[j + 1], p.t) : lerp(o.pr_[j], o.pr_[j + 1], p.t), Wv = uv < 0 ? v.pl[i] : v.pr_[i], hueco = p.d - .5; if (Wo + Wv <= hueco) continue; cota(v, i, uv, hueco - Wo); const q = uv < 0 ? v.pl[i] : v.pr_[i]; if (!viejo.has(o) && q + Wo > hueco) for (const k of [j, j + 1]) cota(o, k, uo, hueco - q);
   }
