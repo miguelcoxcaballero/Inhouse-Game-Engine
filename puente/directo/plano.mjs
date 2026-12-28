@@ -78,6 +78,7 @@ export class Plano {
     if (si === !!this.visible) return;
     this.visible = si;
     if (!si) { clearInterval(this.reloj); return; }
+    this.instante = null;
     if (!this.worker) {
       this.worker = new Worker(new URL('./pintar-plano.mjs',import.meta.url),{type:'module',name:'GPS del coche'});
       const lienzo = this.lienzo.transferControlToOffscreen();
@@ -103,12 +104,21 @@ export class Plano {
     const total = sim.mapa?.red?.sup?.vias?.size || 0;
     const renovar = !b || Math.hypot(p.x-b.x,p.z-b.z)>radio*.21 ||
       (b.total!==total && t-b.t>800);
-    if (!a || t-this.ultimoTexto>150) {
+    // El juego anula la velocidad del GPS al pasar un segundo sin pasos
+    // de física. Un dato vencido es distinto de estar parado en un semáforo.
+    if (sim.t !== this.instante || this.pulso == null) {
+      this.instante = sim.t;
+      this.pulso = t;
+    }
+    const pausa = Number.isFinite(sim.t) && t-this.pulso>1000 && p.vel===0;
+    if (!a || pausa !== this.pausa || t-this.ultimoTexto>150) {
+      this.pausa = pausa;
       const texto = (k,v) => {const e=this.$(k); if (e.textContent!==v) e.textContent=v;};
       texto('zona', p.real ? 'Carreteras de España' : 'Circuito de pruebas');
       texto('credito',p.real ? 'Vías del simulador · © OpenStreetMap' : 'Circuito del simulador');
-      texto('vel',String(Math.round(p.vel*3.6)));
-      texto('curso',rumbos[Math.round(p.rumbo/45)%8] + ' · ' + (Math.round(p.rumbo)%360) + '°');
+      texto('vel',pausa ? '—' : String(Math.round(p.vel*3.6)));
+      texto('curso',pausa ? 'GPS en pausa' :
+        rumbos[Math.round(p.rumbo/45)%8] + ' · ' + (Math.round(p.rumbo)%360) + '°');
       texto('elevacion',Math.round(p.alt)+' m de altitud');
       texto('coords',p.lat.toFixed(5)+'°, '+p.lon.toFixed(5)+'°');
       this.$('orientar').lastElementChild.style.transform = 'rotate(' + (this.norte ? 0 : -p.rumbo) + 'deg)';
