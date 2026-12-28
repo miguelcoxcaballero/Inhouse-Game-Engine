@@ -1,7 +1,6 @@
 """Conjunto balanceado de entrenamiento. Nunca se descubren imágenes recorriendo todo datos/."""
 
 import hashlib
-from pathlib import Path
 import cv2
 import numpy as np
 from comun import DATOS, ENTRENO, FILAS, leer

@@ -1,0 +1,302 @@
+"""Evalúa sin seleccionar el modelo con el test. Imágenes, tiempos y errores se quedan locales."""
+
+import argparse
+import json
+from pathlib import Path
+import struct
+import subprocess
+from time import perf_counter_ns
+import cv2
+import numpy as np
+import onnxruntime as ort
+from comun import AQUI, DATOS, MODELO, SALIDAS, FILAS, DISTANCIAS, PRUEBA, leer, guardar
+from geometria import proyectar, a_filas, dibujar
+from lote import imagen, lluvia, sombra
+
+ESCENAS = ("tunel", "sombra", "lluvia", "trafico", "obras", "salida")
+
+
+def cargar_sim():
+    for sem in PRUEBA:
+        d = DATOS / "sim" / "prueba" / str(sem)
+        for f in sorted(d.glob("*.json")):
+            m = leer(f)
+            if m["semilla"] != sem:
+                raise ValueError("Semilla de prueba incorrecta")
+            y, control = proyectar(m)
+            etiquetas = [m["via"]]
+            if m["trafico"]:
+                etiquetas.append("trafico")
+            n = m["indice"]
+            if n % 7 == 3:
+                etiquetas.append("lluvia")
+            if n % 7 == 5:
+                etiquetas.append("sombra")
+            yield dict(
+                id=f"s{sem}-{n}",
+                archivo=f.with_suffix(".jpg"),
+                y=y,
+                control=control,
+                etiquetas=etiquetas,
+                f=m["f"],
+                cam=(468.916, 1.262),
+                efecto=n % 7,
+                semilla=sem * 10000 + n,
+            )
+
+
+def cargar_video():
+    cam = leer(DATOS / "camara.json")
+    info = leer(DATOS / "video.json")
+    for n in info["prueba"]:
+        f = DATOS / "reserva" / f"{n:08}.json"
+        if not f.exists():
+            continue
+        muestra = leer(f)
+        lineas = muestra["lineas"]
+        y = np.stack([a_filas(l) for l in lineas])
+        control = np.full((4, 4, 2), np.nan)
+        h = muestra.get("horizonte") or cam["horizonte"]
+        for j, d in enumerate(DISTANCIAS):
+            v = h + cam["f"] * cam["altura"] / d
+            for l, puntos in enumerate(lineas):
+                if len(puntos) < 2:
+                    continue
+                a = np.array(sorted(puntos, key=lambda p: p[1]))
+                if a[0, 1] <= v <= a[-1, 1]:
+                    control[l, j] = (np.interp(v, a[:, 1], a[:, 0]), v)
+        yield dict(
+            id=f"v{n}",
+            archivo=f.with_suffix(".jpg"),
+            y=y,
+            control=control,
+            etiquetas=muestra["etiquetas"],
+            f=cam["f"],
+            cam=(cam["f"], cam["altura"]),
+        )
+
+
+def abrir(m):
+    img = imagen(m["archivo"])
+    efecto = m.get("efecto")
+    if efecto in (3, 5):
+        img = (lluvia if efecto == 3 else sombra)(
+            img, np.random.default_rng(m["semilla"])
+        )
+    return img
+
+
+class Motor:
+    def __init__(self, modelo):
+        op = ort.SessionOptions()
+        op.intra_op_num_threads = 1
+        self.s = ort.InferenceSession(
+            str(modelo), op, providers=["CPUExecutionProvider"]
+        )
+
+    def detectar(self, bgr):
+        x = cv2.resize(bgr, (320, 180), interpolation=cv2.INTER_AREA)
+        x = (
+            cv2.cvtColor(x, cv2.COLOR_BGR2RGB)
+            .transpose(2, 0, 1)
+            .astype("float32")[None]
+            / 255
+        )
+        antes = perf_counter_ns()
+        y = self.s.run(None, {"imagen": x})[0][0]
+        return y, (perf_counter_ns() - antes) / 1e6
+
+
+class Clasico:
+    def __enter__(self):
+        self.p = subprocess.Popen(
+            ["node", str(AQUI / "clasico.mjs")],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+        )
+        return self
+
+    def detectar(self, img, cam):
+        self.p.stdin.write(struct.pack("<ff", *cam))
+        self.p.stdin.write(cv2.cvtColor(img, cv2.COLOR_BGR2RGBA).tobytes())
+        self.p.stdin.flush()
+        resp = json.loads(self.p.stdout.readline())
+        return np.array(resp["lineas"]), resp["ms"]
+
+    def __exit__(self, *args):
+        self.p.stdin.close()
+        self.p.stdout.close()
+        try:
+            self.p.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.p.kill()
+            self.p.wait()
+
+
+def estimar(linea, v):
+    if not FILAS[0] <= v <= FILAS[-1]:
+        return None
+    i = min(34, int((v - FILAS[0]) / 5))
+    t = (v - FILAS[i]) / 5
+    x, p = (1 - t) * linea[i, :2] + t * linea[i + 1, :2]
+    return float(x) if p >= 0.5 and 0 <= x < 640 else None
+
+
+def errores(y, m):
+    salida = {}
+    for i, d in enumerate(DISTANCIAS):
+        e = []
+        for l in (1, 2):
+            x, v = m["control"][l, i]
+            if not np.isfinite(x):
+                e.append(None)
+                continue
+            u = estimar(y[l], v)
+            e.append(
+                [] if u is None else [float(abs(x - u)), float(abs(x - u) * d / m["f"])]
+            )
+        salida[d] = e
+    return salida
+
+
+def correcta(e):
+    if any(v is None for v in e[15]):
+        return None
+    return all(bool(v) and v[1] < 0.2 for v in e[15])
+
+
+def percentiles(valores):
+    if not valores:
+        return None
+    return [round(float(z), 4) for z in np.percentile(valores, [50, 95])]
+
+
+def resumir(datos, metodo):
+    salida = {
+        "n": len(datos),
+        "tiempo_ms_p50_p95": percentiles([r[metodo + "_ms"] for r in datos]),
+    }
+    for d in DISTANCIAS:
+        puntos = [v for r in datos for v in r[metodo][d] if v is not None]
+        medidos = [v for v in puntos if v]
+        salida[f"{d}m"] = dict(
+            visibles=len(puntos),
+            predichas=len(medidos),
+            px=percentiles([v[0] for v in medidos]),
+            m=percentiles([v[1] for v in medidos]),
+        )
+    for grupo in ("total", *ESCENAS):
+        serie = [
+            correcta(r[metodo])
+            for r in datos
+            if grupo == "total" or grupo in r["etiquetas"]
+        ]
+        c = [x for x in serie if x is not None]
+        salida[grupo] = dict(
+            n=len(serie),
+            evaluables=len(c),
+            fallos=len(c) - sum(c),
+            aciertos_pct=round(100 * sum(c) / len(c), 2) if c else None,
+        )
+    return salida
+
+
+def evaluar(modelo=MODELO, video=False, limite=0):
+    conjunto = "video" if video else "sim"
+    lista = list(cargar_video() if video else cargar_sim())
+    if limite:
+        lista = lista[:limite]
+    if not lista:
+        raise ValueError(
+            "Aún no hay imágenes de prueba corregidas"
+            if video
+            else "Faltan capturas de las semillas de prueba"
+        )
+    d = SALIDAS / conjunto
+    d.mkdir(parents=True, exist_ok=True)
+    red = Motor(modelo)
+    informes = []
+    with Clasico() as clasico:
+        for i in range(6):
+            img = abrir(lista[0])
+            red.detectar(img)
+            clasico.detectar(img, lista[0]["cam"])
+        for i, m in enumerate(lista):
+            img = abrir(m)
+            y, tr = red.detectar(img)
+            c, tc = clasico.detectar(img, m["cam"])
+            r = errores(y, m)
+            b = errores(c, m)
+            peores = [v[1] if v else 10 for v in r[15] if v is not None]
+            informes.append(
+                dict(
+                    id=m["id"],
+                    red=r,
+                    clasico=b,
+                    red_ms=tr,
+                    clasico_ms=tc,
+                    etiquetas=m["etiquetas"],
+                    error15=max(peores, default=-1),
+                )
+            )
+            if (i + 1) % 100 == 0:
+                print("Medidas", i + 1, flush=True)
+    guardar(d / "por-fotograma.json", informes)
+    resumen = {k: resumir(informes, k) for k in ("red", "clasico")}
+    resumen["reserva_completa"] = len(lista) == 300 if video else None
+    guardar(d / "resumen.json", resumen)
+    print(conjunto, len(lista), "imágenes", flush=True)
+    for k in ("red", "clasico"):
+        print(
+            k, "ambas a 15m", resumen[k]["total"], "20m", resumen[k]["20m"], flush=True
+        )
+    peores = sorted(range(len(lista)), key=lambda i: -informes[i]["error15"])[:10]
+    resto = [i for i in range(len(lista)) if i not in peores]
+    elegidas = peores + (
+        [
+            resto[i]
+            for i in np.linspace(0, len(resto) - 1, min(len(resto), 20), dtype=int)
+        ]
+        if resto
+        else []
+    )
+    for j, i in enumerate(elegidas, 1):
+        m = lista[i]
+        img = abrir(m)
+        y, _ = red.detectar(img)
+        comparacion = dibujar(dibujar(img, m["y"], (105, 245, 65)), y, (0, 112, 255))
+        cv2.rectangle(comparacion, (0, 0), (639, 24), (27, 27, 27), -1)
+        cv2.putText(
+            comparacion,
+            f"{m['id']}  |  Verde: referencia / naranja: red   |  15 m: "
+            + {True: "OK", False: "fallo", None: "sin referencia"}[
+                correcta(informes[i]["red"])
+            ],
+            (6, 17),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.45,
+            (245, 245, 245),
+            1,
+            cv2.LINE_AA,
+        )
+        (d / f"{j:02}.jpg").write_bytes(
+            cv2.imencode(".jpg", comparacion, [cv2.IMWRITE_JPEG_QUALITY, 94])[
+                1
+            ].tobytes()
+        )
+    guardar(
+        d / "capturas.json",
+        [
+            dict(indice=j + 1, id=lista[i]["id"], error15=informes[i]["error15"])
+            for j, i in enumerate(elegidas)
+        ],
+    )
+    return resumen
+
+
+if __name__ == "__main__":
+    a = argparse.ArgumentParser()
+    a.add_argument("--modelo", type=Path, default=MODELO)
+    a.add_argument("--video", action="store_true")
+    a.add_argument("--limite", type=int, default=0)
+    evaluar(**vars(a.parse_args()))
