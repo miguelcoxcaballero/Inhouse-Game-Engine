@@ -33,6 +33,29 @@ export async function existeDisco() {
   return bases.some(b => b.name === BASE);
 }
 
+// Lo que puede llegar a ocupar el teléfono (Waze instalado y sus datos).
+export const RESERVA = 1.25 * 1024 ** 3;
+export const espacio = async () => {
+  const {quota, usage} = await navigator.storage.estimate().catch(() => ({}));
+  return (quota || 0) - (usage || 0);
+};
+
+// ¿Se puede guardar el teléfono? Si no (ventana de incógnito, disco lleno), Android trabaja en memoria.
+// Quedarse sin sitio a medias estropearía el disco de Android, por eso se prueba antes a escribir.
+export async function puedeGuardar(prueba = 512 * 1024 ** 2) {
+  const nombre = DISCO + '-prueba';
+  try {
+    localStorage.setItem(nombre, '1');
+    localStorage.removeItem(nombre);
+    if (await espacio() < RESERVA * .8) return false;
+    const c = await caches.open(nombre), parte = new Blob([new Uint8Array(32 * 1024 ** 2)]);
+    for (let n = 0; n * parte.size < prueba; n++) await c.put(new URL('./prueba/' + n, import.meta.url).href, new Response(parte));
+    await navigator.storage.persist?.().catch(() => false);
+    return true;
+  } catch { return false; }
+  finally { try { await caches.delete(nombre); } catch {} }
+}
+
 export async function prepararAlmacen() {
   const prueba = DISCO + '-prueba';
   localStorage.setItem(prueba, '1');
