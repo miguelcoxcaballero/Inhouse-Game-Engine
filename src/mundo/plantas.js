@@ -86,13 +86,14 @@ function matLejos(im) {
   const m = mate(matNodo({ side: THREE.DoubleSide, alphaTest: .42 }), .02), I = attribute('aI', 'vec4'), Q = uv(), vF = varyingProperty('float', 'vVista'), vD = varyingProperty('vec2', 'vHacia'), vI = varyingProperty('float', 'vFila'); m.alphaToCoverage = A2C.v;
   m.positionNode = Fn(() => {
     const O = positionLocal.toVar(), n = normalLocal.toVar(), E = n.y.div(n.xz.length().max(1e-4)).toVar(), g = atan(n.z.negate(), n.x).toVar(), C = cameraPosition.sub(O).toVar(), l = C.xz.length().max(.01).toVar(), D = C.xz.div(l).toVar(), alto = I.y.mul(E).mul(sin(g.mul(5)).mul(.12).add(1)).toVar();
+    O.y.subAssign(l.sub(150).mul(.003).clamp(0, 2.6).min(alto.mul(.3))); /* de lejos el tronco se afina hasta perderse y la copa parecería flotar: el pie se hunde un poco */
     vF.assign(fract(atan(D.x, D.y).sub(g).div(TAU)).mul(VISTAS)); vD.assign(D); vI.assign(I.z); const v = Q.y.sub(.005).div(.985), el = C.y.sub(alto.mul(.5)).div(l).clamp(-.4, 1.4).mul(.6); // vista desde arriba, la placa se tumba un poco hacia atrás
     return O.add(vec3(D.y, 0, D.x.negate()).mul(Q.x.sub(.5).mul(I.x).mul(E).div(.485))).add(vec3(D.x.mul(el).negate(), 1, D.y.mul(el).negate()).normalize().mul(v.mul(alto))).add(vec3(sin(g.mul(7)), 0, cos(g.mul(13))).mul(I.w).mul(E).mul(v).mul(I.y));
   })();
   const f0 = floor(vF).mod(VISTAS), w = smoothstep(.25, .75, fract(vF)), en = v => vec2(v.add(Q.x.clamp(.012, .988)).div(VISTAS), float(1).sub(vI.add(Q.y.clamp(.006, .994)).div(im.NS))), f1 = f0.add(1).mod(VISTAS), t = mix(texture(im.c, en(f0)), texture(im.c, en(f1)), w).toVar(), q = texture(im.n, en(w.greaterThan(.5).select(f1, f0))), cob = t.a.max(.03);
   const r = ruido(positionWorld.xz.div(90)), r2 = ruido(positionWorld.xz.div(6.1)), S = S3(), V = positionWorld.sub(cameraPosition).normalize(), n = q.xyz.div(q.a.max(.03)).mul(2).sub(1), N = vec3(vD.y, 0, vD.x.negate()).mul(n.x).add(vec3(0, 1, 0).mul(n.y)).add(vec3(vD.x, 0, vD.y).mul(n.z)).normalize().add(S.mul(.28)).normalize();
   const c0 = t.rgb.div(cob), col = c0.mul(c0).mul(vec3(r2.r.sub(.5).mul(.3).add(1), 1, r2.b.sub(.5).mul(.3).add(1))).mul(r.r.mul(.4).add(.80)); m.colorNode = col.mul(.74); m.roughnessNode = float(.9);
-  m.opacityNode = recorte(t.a, CASILLA, .22).mul(paso().sub(trama()).mul(4).add(.5).clamp(0, 1)); m.normalNode = cameraViewMatrix.mul(vec4(N, 0)).xyz.normalize();
+  const lejos = smoothstep(180, 800, positionWorld.sub(cameraPosition).length()), tronco = smoothstep(.55, .3, Q.y); m.opacityNode = recorte(t.a.mul(lejos.mul(tronco).mul(2).add(1)), CASILLA, .22).mul(paso().sub(trama()).mul(4).add(.5).clamp(0, 1)); m.normalNode = cameraViewMatrix.mul(vec4(N, 0)).xyz.normalize();
   m.emissiveNode = col.mul(vec3(1.25, 1.28, .42)).mul(dot(N, S).negate().max(0).mul(.20).add(dot(V, S).max(0).pow(5).mul(.12))).mul(DIA).add(luzMin(col, float(.7))); return m;
 }
 const recorte = (a, tam, k = .28) => { const d = fwidth(uv().mul(tam)), l = log2(max(max(d.x, d.y), 1)); return a.mul(l.mul(k).add(1)); };
