@@ -1,18 +1,40 @@
 """Prueba las bibliotecas web instaladas sin descargar código en la página."""
 
 from pathlib import Path
+import cv2
 import numpy as np
 from simulador import navegador
-from comun import MODELO, SALIDAS, guardar
+from comun import DATOS, ENTRENO, MODELO, SALIDAS, guardar
+from lote import imagen
 import onnxruntime as ort
 
 
+def entrada_prueba():
+    # Una sola vista de entrenamiento, sin abrir la reserva ni los metadatos.
+    f = DATOS / "sim" / "entreno" / str(ENTRENO[0]) / "00000.jpg"
+    if f.is_file():
+        return cv2.cvtColor(imagen(f), cv2.COLOR_BGR2RGBA), "simulador"
+    patron = np.arange(360 * 640 * 4, dtype=np.uint32).reshape(360, 640, 4)
+    return ((patron * 37 + 13) % 251).astype(np.uint8), "patron"
+
+
+def tiempos_ms(serie):
+    a = np.asarray(serie)
+    return dict(
+        mediana_ms=round(float(np.median(a)), 3),
+        p95_ms=round(float(np.percentile(a, 95)), 3),
+        media_ms=round(float(a.mean()), 3),
+    )
+
+
 def medir(modelo=MODELO, dist=None, software=False, repeticiones=75):
+    if repeticiones < 1:
+        raise ValueError("Se necesita al menos una repetición")
     o = ort.SessionOptions()
     o.intra_op_num_threads = 1
-    entrada = (
-        ((np.arange(180 * 320 * 3) * 37 + 13) % 251).astype("float32") / 250
-    ).reshape(1, 3, 180, 320)
+    rgba, origen = entrada_prueba()
+    rgb = cv2.resize(rgba[:, :, :3], (320, 180), interpolation=cv2.INTER_AREA)
+    entrada = rgb.transpose(2, 0, 1).astype("float32")[None] / 255
     s = ort.InferenceSession(str(modelo), o, providers=["CPUExecutionProvider"])
     ref = s.run(None, {"imagen": entrada})[0].ravel()
     resultados = []
@@ -22,6 +44,10 @@ def medir(modelo=MODELO, dist=None, software=False, repeticiones=75):
     for proveedor, ruta in casos:
         with navegador("gpu" if proveedor == "webgpu" else "gl", software) as (b, url):
             p = b.new_page()
+            p.route(
+                "**/camara-prueba.bin",
+                lambda r: r.fulfill(body=rgba.tobytes(), content_type="application/octet-stream"),
+            )
             p.route(
                 "**/modelo-prueba.onnx",
                 lambda r: r.fulfill(
@@ -56,12 +82,20 @@ def medir(modelo=MODELO, dist=None, software=False, repeticiones=75):
                 )
                 y = np.asarray(res.pop("muestra"))
                 ms = np.array(res.pop("tiempos"))
+                completos = res.pop("completos")
+                if ms.size != repeticiones or len(completos) != repeticiones:
+                    raise ValueError("Medición incompleta")
+                if y.shape != ref.shape or not np.isfinite(y).all():
+                    raise ValueError("Tensor de salida no válido")
+                delta = abs(ref - y).reshape(-1, 6)
                 res.update(
                     n=len(ms),
-                    mediana_ms=round(float(np.median(ms)), 3),
-                    p95_ms=round(float(np.percentile(ms, 95)), 3),
-                    media_ms=round(float(ms.mean()), 3),
-                    max_diferencia=float(abs(ref - y).max()),
+                    **tiempos_ms(ms),
+                    con_preprocesado_y_lectura=tiempos_ms(completos),
+                    max_diferencia=float(delta.max()),
+                    diferencia_px=float(delta[:, 0].max()),
+                    diferencia_probabilidad=float(delta[:, 1:].max()),
+                    imagen=origen,
                 )
             except Exception as e:
                 res = dict(proveedor=proveedor, error=str(e)[:360])

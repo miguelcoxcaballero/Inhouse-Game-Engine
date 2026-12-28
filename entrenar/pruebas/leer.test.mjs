@@ -32,11 +32,11 @@ for (const proveedor of ['wasm', 'webgpu']) {
         usos++;
         const plano = 320 * 180;
         // Cuatro píxeles distintos, uno por esquina del bloque 2×2.
-        assert.equal(imagen.data[0], .25);
-        assert.equal(imagen.data[plano], .5);
-        assert.equal(imagen.data[2 * plano], .75);
+        assert.equal(imagen.data[0], Math.fround(64/255));
+        assert.equal(imagen.data[plano], Math.fround(128/255));
+        assert.equal(imagen.data[2 * plano], Math.fround(191/255));
         assert.equal(imagen.data[1], 0);
-        assert.equal(imagen.data[3 * plano - 1], .25);
+        assert.equal(imagen.data[3 * plano - 1], Math.fround(64/255));
         const data = new Float32Array(usos === 1 ? 864 : 0);
         return {lineas: {data, dispose() { liberados++; }}};
       },
@@ -63,12 +63,15 @@ for (const proveedor of ['wasm', 'webgpu']) {
     rgba.set([0, 0, 255, 255, 0, 0, 0, 255], 640 * 4);
     rgba[rgba.length - 2] = 255;
     await assert.rejects(red.detectar(rgba.subarray(4)), RangeError);
-    const lineas = await red.detectar(rgba);
+    const primero = red.detectar(rgba);
+    await assert.rejects(red.detectar(rgba), /anterior/);
+    const lineas = await primero;
     assert.deepEqual(lineas[3][35], {fila: 345, x: 0, p: 0, tipo: 'continua'});
     await assert.rejects(red.detectar(rgba), RangeError);
     assert.equal(usos, 2);
     assert.equal(liberados, 2);
     await red.cerrar();
     assert.ok(cerrado);
+    await assert.rejects(red.detectar(rgba), /cerrada/);
   });
 }

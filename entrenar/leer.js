@@ -24,15 +24,36 @@ export async function cargar({ort, proveedor='wasm', modelo=new URL('../recursos
   const sesion = await ort.InferenceSession.create(String(modelo),{executionProviders:[proveedor]});
   const rgb=new Float32Array(3*180*320);
   const x = new ort.Tensor('float32',rgb,[1,3,180,320]);
-  // Usa en orden, esperando a detectar antes de volver a escribir en el tensor.
+  // El mismo tensor de entrada sirve para todos los fotogramas, en serie.
+  let ocupado=false, cerrado=false;
   async function detectar(rgba) {
-    if (rgba.length!==640*360*4) throw new RangeError('Se esperaba la cámara RGBA de 640 × 360');
-    for(let i=0,v=0;v<360;v+=2) for(let u=0;u<640;u+=2,i++){
-      const j=(v*640+u)*4;
-      for(let c=0;c<3;c++) rgb[i+c*57600]=(rgba[j+c]+rgba[j+c+4]+rgba[j+c+2560]+rgba[j+c+2564])/1020;
+    if (cerrado) throw new Error('La sesión está cerrada');
+    if (ocupado) throw new Error('Espera al fotograma anterior antes de enviar el siguiente');
+    if (rgba?.length!==640*360*4) throw new RangeError('Se esperaba la cámara RGBA de 640 × 360');
+    ocupado=true;
+    let salida;
+    try {
+      for(let i=0,v=0;v<360;v+=2) for(let u=0;u<640;u+=2,i++){
+        const j=(v*640+u)*4;
+        // Reducción 2×2 de INTER_AREA en uint8, con el mismo redondeo que Python.
+        for(let c=0;c<3;c++) {
+          const suma=rgba[j+c]+rgba[j+c+4]+rgba[j+c+2560]+rgba[j+c+2564];
+          rgb[i+c*57600]=((suma+2)>>2)/255;
+        }
+      }
+      salida=await sesion.run({imagen:x});
+      return leer(salida.lineas);
+    } finally {
+      ocupado=false;
+      salida?.lineas?.dispose?.();
     }
-    const {lineas}=await sesion.run({imagen:x});
-    try {return leer(lineas);} finally {lineas.dispose?.();}
   }
-  return {detectar,cerrar:()=>sesion.release()};
+  async function cerrar() {
+    if (ocupado) throw new Error('Espera al fotograma anterior antes de cerrar');
+    if (cerrado) return;
+    cerrado=true;
+    x.dispose?.();
+    await sesion.release();
+  }
+  return {detectar,cerrar};
 }
