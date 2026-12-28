@@ -19,7 +19,7 @@ Rama independiente: no comparte historial con `main`, donde está el motor Forja
 | `?puente=8766` | Otro puerto para el puente del móvil |
 | `?gl` | Fuerza WebGL2 en lugar de WebGPU |
 | `?mapa=es&lat=40.4968&lon=-3.6460` | España real, empezando en esas coordenadas |
-| `?op=0` | Sin la segunda opinión de openpilot |
+| `?op=1` | Con la segunda opinión de openpilot (apagada mientras se corrige) |
 | `?carril=1` | Sale en el carril izquierdo |
 | `?medir` | Recorrido automático que mide FPS y qué parte del dibujo cuesta más |
 
@@ -92,7 +92,7 @@ Solo recibe la imagen delantera, la trasera (640×360) y un GPS a 10 Hz con ruid
 - **Carril:** crestas claras en los píxeles, ajuste conjunto de las dos líneas y seguimiento con cabeceo y cambio de rasante. Distingue líneas continuas y discontinuas.
 - **Red de carril:** si el detector no ve el carril, una red pequeña (3 MB, en su propio hilo) mira la misma imagen y propone dónde buscar. El detector tiene que encontrar pintura en las dos líneas; si no, no hay carril. No opina en los cambios de carril. `?red=0` la quita, y si el archivo no se descarga todo sigue igual.
 - **Vehículos:** detector YOLOX-nano ejecutado en el navegador sobre la imagen. La cámara delantera tiene 1280×720 píxeles y se analiza dos veces: entera a la mitad y, a la vez, su centro sin reducir, para los coches lejanos (`src/piloto/fino.js`; se mide con `pruebas/lejos.cjs`). No hay máscaras ni posiciones del simulador. La distancia sale de la base, la anchura y la altura de la caja.
-- **Segunda opinión (openpilot):** el modelo de conducción de openpilot (comma.ai, MIT, 70 MB) mira la misma cámara delantera en su propio hilo. Si no ve a nadie delante, un objeto nuevo, dudoso o plano, como una sombra, no hace frenar. No recibe nada más: ni velocidad ni radar. Usa WebGPU a 10 Hz y, si no hay, WASM a 5 Hz; en equipos lentos se apaga solo. Se carga después de arrancar. `?op=0` lo quita; `?op=wasm` y `?op=gpu` fuerzan el motor. Detalle en `src/piloto/openpilot/`.
+- **Segunda opinión (openpilot):** el modelo de conducción de openpilot (comma.ai, MIT, 70 MB) mira la misma cámara delantera en su propio hilo. Si no ve a nadie delante, un objeto nuevo, dudoso o plano, como una sombra, no hace frenar. No recibe nada más: ni velocidad ni radar. Usa WebGPU a 10 Hz y, si no hay, WASM a 5 Hz; en equipos lentos se apaga solo. Se carga después de arrancar. **Apagada por defecto:** si openpilot no veía un coche parado y nuestro detector dudaba, el piloto no frenaba. `?op=1` la enciende; `?op=wasm` y `?op=gpu` fuerzan el motor. Detalle en `src/piloto/openpilot/`.
 - **Límites:** se leen en la imagen de la señal.
 - **Entorno 360:** une las dos cámaras. En los ángulos muertos los coches se estiman con su última velocidad y se dibujan de otra forma.
 - **Control:** IDM y MOBIL para distancia y huecos, persecución pura para la dirección. Portados de `driver.rs` de Forja.
