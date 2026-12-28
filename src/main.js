@@ -58,7 +58,7 @@ async function arrancar() {
     S.postura(); tra.dibujar(coche, luces.faros, S.t); luces.t += dt; const pr = (luces.izq || luces.der) && luces.t % .72 < .38; if (pr !== luces.on) { luces.on = pr; son.tic(pr); }
     yo.luces(coche.freno > .02 || coche.mano > .5 ? 1 : 0, luces.faros, pr && luces.izq ? 1 : 0, pr && luces.der ? 1 : 0); mt.paso(dt); cam.actualizar(dt, coche, ent, S.Mc, road); uCam.value.copy(cam.c.position); cielo.esf.position.copy(cam.c.position); veg.mira?.(cam.c); veg.actualizar(cam.c.position, coche.info.s); rec.mat = true; son.paso(coche, ent.k('KeyE'), cam.modo === 3); coche.choque = 0; img.dibujar(); esp?.paso(cam.modo === 3, cam.c);
   };
-  await carga('Compilando sombreadores', .93); S.mover(DT); S.pintar(DT); $('carga').remove(); S.listo = true; let ant = performance.now(), nf = 0, tf = ant;
+  await carga('Compilando sombreadores', .93); S.mover(DT); S.pintar(DT); $('carga').remove(); S.listo = true; if (q.has('medir')) import('./medir.js').then(m => m.medir(S)).catch(e => errores.push('medir: ' + e.stack)); let ant = performance.now(), nf = 0, tf = ant;
   const graf = S.grafica = (() => { // qué gráfica dibuja de verdad: en portátiles el navegador puede coger la integrada
     const a = render.backend.device?.adapterInfo, g = render.backend.gl || ui.v.g; let t = ''; try { const e = g?.getExtension('WEBGL_debug_renderer_info'); t = e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; } catch { }
     const n = (/ANGLE \([^,]+, (.+?) \(0x/.exec(t)?.[1] || t).replace(/ Direct3D.*|NVIDIA |GeForce | GPU$/g, '').trim(), w = [a?.vendor, a?.architecture].filter(Boolean).join(' '), igual = !a?.vendor || t.toLowerCase().includes(a.vendor); // la vista 3D del panel es WebGL y puede ir por otra gráfica
