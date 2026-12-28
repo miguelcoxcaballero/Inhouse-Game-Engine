@@ -1,7 +1,7 @@
 // Carga y encaja zonas: teselas -> grafo -> vías -> alturas. Sin gráficos ni red propia: `traer(tx, ty)` lo pone quien lo use (worker o prueba).
 import { leerMVT, Proy } from './tesela.js';
 import { lineasDeTesela, grafo, vias, Rejilla, CLASES } from './grafo.js';
-import { alturas, indice, indexa } from './alturas.js';
+import { alturas, indice, indexa, proy } from './alturas.js';
 import { limpiar } from './limpia.js';
 import { clamp, lerp } from '../util.js';
 // Un edificio que cruza el borde de la tesela viene en las dos. Si cabe entero en el margen de ambas, se lo queda la de su centro; si no, cada una recibe un trozo distinto
@@ -39,6 +39,11 @@ export class Mapa {
   }
   estrecha(R) { // calzadas paralelas del mismo nivel que no se tocan: se reparten el hueco en vez de pisarse
     for (const v of R) { const v0 = new Set(v.nd.filter(Boolean)); for (let i = 0; i < v.n; i++) for (const { v: o, i: j } of this.G.en(v.x[i], v.z[i])) { if (o === v || o.y && false) continue; const dx = o.tx[j] * v.tx[i] + o.tz[j] * v.tz[i]; if (Math.abs(dx) < .94 || o.e[j + 1].niv !== v.e[i].niv) continue; const ax = o.x[j] - v.x[i], az = o.z[j] - v.z[i], bx = o.x[j + 1] - v.x[i], bz = o.z[j + 1] - v.z[i], u0 = -ax * v.tz[i] + az * v.tx[i], u1 = -bx * v.tz[i] + bz * v.tx[i], s0 = ax * v.tx[i] + az * v.tz[i], s1 = bx * v.tx[i] + bz * v.tz[i]; if (Math.min(s0, s1) > 1 || Math.max(s0, s1) < -1) continue; const u = lerp(u0, u1, clamp(-s0 / (s1 - s0 || 1), 0, 1)), d = Math.abs(u); if (d < 5) continue; let com = false; for (let k = Math.max(0, i - 25); k < Math.min(v.n, i + 25) && !com; k++) if (v.nd[k]) for (let q = Math.max(0, j - 25); q < Math.min(o.n, j + 25); q++) if (o.nd[q] === v.nd[k]) { com = true; break; } if (com) continue; const lado = u > 0 ? 'pr_' : 'pl', S = v.sec[i], base = u > 0 ? S.ir : S.il, otro = (dx > 0) === (u > 0) ? 'pl' : 'pr_', suma = v[lado][i] + o[otro][j]; if (suma > d - .5) v[lado][i] = Math.max(Math.min(base, d / 2 - .3), v[lado][i] - (suma - d + .5) * .5 - .05); if (S.al || S.ar) { const q = Math.max(0, (d - suma) / 2); if (u > 0) v.ar[i] = Math.min(v.ar[i], q); else v.al[i] = Math.min(v.al[i], q); } } }
+    for (const v of R) this.horquilla(v); for (const v of R) for (let i = 0; i < v.n; i++) { v.il[i] = Math.min(v.il[i], v.pl[i]); v.ir[i] = Math.min(v.ir[i], v.pr_[i]); } // los carriles, nunca más anchos que su calzada
+  }
+  horquilla(v) { // una vía que vuelve sobre sí misma en una curva cerrada: por dentro, cada rama se queda con la mitad del hueco
+    const X0 = { pl: v.pl.slice(), pr_: v.pr_.slice() }, topa = (i, u, d) => { const lado = u > 0 ? 'pr_' : 'pl', m = Math.max(1.3, d / 2 - .15); if (v[lado][i] <= m) return; v[lado][i] = m; if (u > 0) v.ar[i] = 0; else v.al[i] = 0; };
+    for (let i = 0; i < v.n; i++) for (const { v: o, i: j } of this.G.en(v.x[i], v.z[i])) { if (o !== v || Math.abs(j - i) < 2 || v.tx[i] * v.tx[j] + v.tz[i] * v.tz[j] > .3 || v.e[i].niv !== v.e[j + 1].niv) continue; const p = proy(v, j, v.x[i], v.z[i]); if (p.tt < 0 || p.tt > 1 || p.d < .5) continue; const ax = lerp(v.x[j], v.x[j + 1], p.t) - v.x[i], az = lerp(v.z[j], v.z[j + 1], p.t) - v.z[i], u = -ax * v.tz[i] + az * v.tx[i], uo = p.u, A = u > 0 ? X0.pr_[i] : X0.pl[i], B = uo > 0 ? X0.pr_[j] : X0.pl[j]; if (Math.abs(u) < p.d * .6 || A + B < p.d - .3) continue; let com = false; for (let k = Math.max(0, i - 3); k <= Math.min(v.n - 1, i + 3) && !com; k++) if (v.nd[k]) for (let q = Math.max(0, j - 2); q <= Math.min(v.n - 1, j + 3); q++) if (q !== k && v.nd[q] === v.nd[k]) com = true; if (com) continue; topa(i, u, p.d); for (const k of [j, j + 1]) topa(k, uo, p.d); }
   }
   quitar(claves) { for (const k of claves) this.T.delete(k); }
 }
