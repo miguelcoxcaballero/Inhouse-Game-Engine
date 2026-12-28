@@ -38,14 +38,14 @@ export class Imagen {
 // Resolución dinámica: se llama una vez por fotograma con dt en segundos. Baja un escalón si no se llega a 60 y sube con calma.
 // Con sincronía vertical a 60 Hz un fotograma dura 16,7 ms aunque sobre tiempo: eso no cuenta como lento, y para subir se prueba cada vez más tarde si la prueba falla.
 export class Escalado {
-  constructor(img, quieto = false) { this.img = img; this.quieto = quieto; this.P = [1, .9, .8, .72, .65]; this.i = 0; this.d = []; this.t = 0; this.espera = 6; this.subio = -99; this.desde = 0; this.ms = 0; this.antes = null; this.cpu = -99; this.pausa = 30; }
-  pon(i) { this.i = i; this.img.escala(this.P[i]); this.d.length = 0; this.desde = this.t; }
+  constructor(img, quieto = false) { this.img = img; this.quieto = quieto; this.P = [1, .9, .8, .72, .65]; this.i = 0; this.d = []; this.t = 0; this.espera = 6; this.subio = -99; this.desde = 0; this.ms = 0; this.antes = null; this.cpu = -99; this.pausa = 30; this.V = [1, 1, 1, .75, .55]; this.veg = null; } // V: distancia del detalle de la vegetación en cada escalón
+  pon(i) { this.i = i; this.img.escala(this.P[i]); this.veg?.detalle?.(this.V[i]); this.d.length = 0; this.desde = this.t; }
   paso(dt) {
     if (this.quieto || !(dt > 0)) return; this.t += dt; if (this.t < 3) return; /* arranque */ this.d.push(dt * 1000); if (this.d.length < 45) return;
     const o = this.d.sort((a, b) => a - b), a = o.slice(4, 41), m = this.ms = a.reduce((x, y) => x + y, 0) / a.length, rapido = o[4]; this.d = []; const lento = m > 17.6 || (m > 15 && rapido < 14.5); // sin los extremos: un tirón suelto no cuenta
     if (lento) {
       if (this.t < this.cpu) return; if (this.t - this.subio < 5) this.espera = Math.min(this.espera * 2, 120); if (this.i === 0) this.antes = m;
-      if (this.i >= 2 && this.antes && m > this.antes * .95) { this.cpu = this.t + this.pausa; this.pausa = Math.min(this.pausa * 2, 480); this.antes = null; this.pon(0); return; } // bajar no ayuda: el límite no es la gráfica
+      if (this.i === this.P.length - 1 && this.antes && m > this.antes * .95) { this.cpu = this.t + this.pausa; this.pausa = Math.min(this.pausa * 2, 480); this.antes = null; this.pon(0); return; } // ni en el último escalón ayuda: el límite no es la gráfica. Antes no se sabe: con sincronía vertical, de 33 ms se pasa de golpe a 16
       if (this.i < this.P.length - 1) this.pon(this.i + 1);
     } else if (this.i && this.t - this.desde > (m < 12 ? 3 : this.espera)) { this.subio = this.t; this.pon(this.i - 1); }
   }

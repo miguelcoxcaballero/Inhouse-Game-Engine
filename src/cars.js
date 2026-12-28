@@ -225,7 +225,7 @@ export class Fleet { // un tipo de coche, con instancias
     this.body.setMatrixAt(i, susp ? _m2.multiplyMatrices(mat, susp) : mat); this.state.setXYZW(i, brake, l, r, head); let k = i * this.axles.length * 2;
     for (let a = 0; a < this.axles.length; a++) for (const s of [1, -1]) { _e.set(s > 0 ? roll : -roll, (a ? 0 : steer) + (s > 0 ? 0 : Math.PI), 0, 'YXZ'); _m.makeRotationFromEuler(_e).setPosition(s * this.wx, this.p.r, this.axles[a]); _m.premultiply(mat); this.wheels.setMatrixAt(k++, _m); }
   }
-  commit() { this.body.instanceMatrix.needsUpdate = this.wheels.instanceMatrix.needsUpdate = this.state.needsUpdate = true; }
+  commit() { if (!this.n) return; const r = this.axles.length * 2; for (const [a, k] of [[this.body.instanceMatrix, 16], [this.wheels.instanceMatrix, 16 * r], [this.state, 4], [this.paint, 3], [this.plate, 2]]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * k); a.needsUpdate = true; } } // solo lo que se usa
 }
 const clamp01 = x => x.clamp(0, 1), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _e = new THREE.Euler();
 const CABINAS = ['#e4e5e4', '#e4e5e4', '#8e1a1c', '#1c3f74', '#5a5f64', '#d9dad8', '#235a3c'].map(k => new THREE.Color(k));
