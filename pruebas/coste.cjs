@@ -1,9 +1,9 @@
-// Coste por fotograma en calidad alta, desglosado por pasada y por grupo. node pruebas/coste.cjs [circuito|mapa|todo] [clave=valor...]
+// Coste por fotograma en calidad alta, desglosado por pasada y por grupo. node pruebas/coste.cjs [circuito|mapa|monte|todo] [clave=valor...]
 // Claves: q (parámetros extra), cam (3 = interior), n (fotogramas), foto (prefijo de capturas), dpr, w, h. PORT = servidor ya abierto; sin él, abre uno.
 // Son triángulos y llamadas exactos (los cuenta three al dibujar); los ms son de JavaScript en esta máquina. Los ms no incluyen a la gráfica. No mide FPS de ninguna gráfica.
 const { chromium } = require('playwright'), fs = require('fs'), http = require('http'), path = require('path');
 const [, , cual = 'todo', ...r] = process.argv, o = { q: '', cam: 3, n: 60, foto: '', w: 960, h: 540, dpr: 1, motor: 'gl', quien: 0, ...Object.fromEntries(r.map(x => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; })) };
-const SITIOS = { circuito: 's=.0865&v=80', mapa: 'mapa=es&lat=40.4340&lon=-3.7030' };
+const SITIOS = { circuito: 's=.0865&v=80', mapa: 'mapa=es&lat=40.4340&lon=-3.7030', monte: 'mapa=es&lat=38.3850&lon=-3.5060' };
 const medir = async ([n, quien]) => {
   const S = sim, R = S.render, I = R.info, T = {}, pila = []; const GL = R.backend.gl; let camAct = '?', act = null, nf = 0; const L = S.cielo.sol.shadow?.shadowNode?.luces || [];
   const pasada = c => { const i = L.findIndex(l => l.shadow.camera === c); return i >= 0 ? 'sombra ' + (i + 1) : c === S.cam.c ? 'principal' : c === S.img.cp ? 'previa' : c === S.sens.del.cam ? 'cámara delantera' : c === S.sens.tras.cam ? 'cámara trasera' : S.esp?.L.some(e => e.cam === c) ? 'espejo' : 'posproceso'; };

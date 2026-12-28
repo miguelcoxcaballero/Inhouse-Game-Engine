@@ -40,6 +40,18 @@ def rama(ps, n, tam, paleta, sub, abre, haz=1.0):
         C[q] = C[q] * (1 - som); C[q] = C[q] * (1 - al[..., None]) + c * al[..., None]; N[q] = N[q] * (1 - al[..., None]) + no * al[..., None]; X[q] = X[q] * (1 - al) + al * (.55 + .45 * f); A[q] = np.maximum(A[q], al)
     s = (slice(O, O + T), slice(O, O + T)); red = lambda a: nd.zoom(nd.uniform_filter(a, M), 1 / M, order=0) if a.ndim == 2 else np.dstack([nd.zoom(nd.uniform_filter(a[..., i], M), 1 / M, order=0) for i in range(a.shape[2])])
     return C[s][::1], A[s], N[s], X[s]
+def palma():  # hoja de palmera: raquis y foliolos finos separados, con las puntas secas
+    K = 2; T = S * M * K; im = Image.new('RGB', (T, T), (80, 92, 40)); al = Image.new('L', (T, T)); no = Image.new('RGB', (T, T), (128, 128, 215)); d, e, f = ImageDraw.Draw(im), ImageDraw.Draw(al), ImageDraw.Draw(no); c = T / 2
+    for i in range(84):
+        t = .05 + .945 * i / 83; y0 = T * (1 - t) - 2
+        for l in (-1, 1):
+            L = T * .47 * (.30 + .70 * min(1, t / .30)) * (1 - .72 * max(0, (t - .45) / .55) ** 1.5) * random.uniform(.84, 1.06); a = math.radians(66 - 38 * t + random.uniform(-7, 7)); w = 5.4 * K * random.uniform(.85, 1.15); P = []
+            for k in range(7): u = k / 6; b = a + .30 * u * (1 if t < .5 else .4); P.append((c + l * (6 + math.sin(b) * L * u), y0 - math.cos(b) * L * u + 26 * K * u * u, w * math.sin(math.pi * min(1, .22 + u * .80)) ** .7))
+            v = random.uniform(.70, 1.16); col = [int(x * v) for x in ((92, 112, 50) if random.random() < .90 else (138, 122, 70))]; sec = random.random() < .35
+            for k in range(6):
+                (x1, y1, w1), (x2, y2, w2) = P[k], P[k + 1]; q = [(x1, y1 - w1), (x2, y2 - w2), (x2, y2 + w2), (x1, y1 + w1)]; cc = tuple(int(x * (.62 + .38 * min(1, k / 2.5)) + (22 if sec and k > 3 else 0)) for x in col); d.polygon(q, fill=cc); d.polygon([(x1, y1), (x2, y2), (x2, y2 + w2), (x1, y1 + w1)], fill=tuple(int(x * .74) for x in cc)); e.polygon(q, fill=255); f.polygon(q, fill=(int(128 + l * 52), int(128 + 40 * random.uniform(-1, 1)), 215))
+    d.polygon([(c - 7 * K, T), (c - 2, 8), (c + 2, 8), (c + 7 * K, T)], fill=(142, 134, 78)); e.polygon([(c - 7 * K, T), (c - 2, 8), (c + 2, 8), (c + 7 * K, T)], fill=255)
+    r = lambda i: np.asarray(i.resize((S, S), Image.BOX), float) / 255; A = np.asarray(al, float)[..., None] / 255; m = lambda i: np.stack([np.asarray(Image.fromarray(np.uint8(np.asarray(i, float)[..., k] * A[..., 0])).resize((S, S), Image.BOX), float) / 255 for k in range(3)], 2) / (r(al)[..., None] + 1e-3); return m(im), r(al), m(no)
 def reduce(a): return a.reshape(S, M, S, M, -1).mean((1, 3))
 arce, tilo = piezas('027', 9), piezas('004', 6)
 verdes = [(.29, .41, .15), (.34, .45, .18), (.25, .37, .15), (.38, .48, .19), (.31, .42, .21), (.27, .40, .13)]; plat = verdes * 6 + [(.45, .50, .20), (.50, .48, .18), (.41, .49, .30)] ; tl = [(.27, .37, .14), (.31, .41, .16), (.24, .33, .13), (.35, .44, .18)] * 4 + [(.44, .46, .2)]
@@ -48,6 +60,7 @@ lum = nd.gaussian_filter(G[..., :3] @ [.3, .59, .11], 1.2); H[..., 0] = np.clip(
 for cel, (ps, n, t, pal, sub, ab) in {8: (arce, 420, 58, plat, 6.5, 1.3), 9: (arce, 360, 62, plat, 5.5, 1.5), 16: (tilo, 480, 46, tl, 6.5, 1.3), 17: (tilo, 420, 50, tl, 5.5, 1.5), 18: (arce, 260, 60, plat, 5, 1.6), 19: (tilo, 300, 50, tl, 5, 1.6)}.items():
     C, A, N, X = rama(ps, n, t, pal, sub, ab); w = A[..., None] + 1e-4; a = reduce(A)[..., 0]; r = reduce(np.dstack([C, N, X]) * w) / reduce(w); y, x = cel // 4 * S, cel % 4 * S
     G[y:y + S, x:x + S, :3] = r[..., :3]; G[y:y + S, x:x + S, 3] = a; H[y:y + S, x:x + S, 0] = np.clip(.5 + r[..., 3] * .5, 0, 1); H[y:y + S, x:x + S, 1] = np.clip(.5 + r[..., 4] * .5, 0, 1); H[y:y + S, x:x + S, 2] = r[..., 5]; print(cel, 'cubre', round((a > .4).mean(), 2))
+C, A, N = palma(); G[1536:2048, :512, :3] = C; G[1536:2048, :512, 3] = A; H[1536:2048, :512] = N
 for y in range(0, 2560, S):  # el color de la hoja más cercana bajo lo transparente: sin halos en los mipmaps
     for x in range(0, 2048, S):
         q = (slice(y, y + S), slice(x, x + S)); i = nd.distance_transform_edt(G[q][..., 3] < .35, return_distances=False, return_indices=True); G[q][..., :3] = G[q][..., :3][i[0], i[1]]; H[q] = H[q][i[0], i[1]]
