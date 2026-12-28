@@ -2,7 +2,7 @@
 // Medidas de ficha: 4,400 x 1,699 x 1,420 m, batalla 2,580, vías 1,450/1,432, ruedas 185/60 R15.
 // La carrocería es un sólido implícito (F = 0) cuyas siluetas salen de las vistas lateral, planta, frontal y trasera.
 import * as THREE from 'three';
-import { positionGeometry, positionView, vec2, vec3, float, mix, max, smoothstep, uniform, Fn, length, normalView, positionViewDirection, dot, pow, sin, pmremTexture, positionWorld, vertexColor, hash } from 'three/tsl';
+import { positionGeometry, positionView, vec2, vec3, float, mix, max, smoothstep, uniform, Fn, length, normalView, positionViewDirection, dot, pow, sin, pmremTexture, positionWorld, vertexColor, hash, frontFacing } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clamp } from './util.js';
 import { ZD, ZT, RR, F } from './coche/forma.js';
@@ -19,7 +19,7 @@ const CHAPA = {}; { const g = (await new GLTFLoader().loadAsync(new URL('../recu
 const entorno = m => { const base = m.setupEnvironment; m.setupEnvironment = function (b) {
   const e = base.call(this, b); if (!e || !e.envNode) return e; const cielo = e.envNode.isTextureNode ? pmremTexture(e.envNode.value) : e.envNode;
   e.envNode = Fn(b => { const d = b.context.getUV(null, b), niv = b.context.getTextureLevel(null), w = niv.mul(.6).add(.010), h = d.xz.div(length(d.xz).add(1e-4)), f = positionWorld.xz.mul(.045), a = sin(h.x.mul(9).add(h.y.mul(5)).add(f.x)).mul(.030).add(sin(h.x.mul(23).sub(h.y.mul(17)).add(f.y.mul(2))).mul(.020)).add(sin(h.x.mul(61).add(h.y.mul(47))).mul(.010)).add(.085);
-    const suelo = mix(vec3(.25, .245, .235), vec3(.055, .052, .050), smoothstep(-.02, -.55, d.y)), monte = vec3(.085, .090, .072), bajo = mix(suelo, monte, smoothstep(w.mul(-1).sub(.015), w, d.y)); return mix(cielo, bajo, smoothstep(a.add(w), a.sub(w), d.y)); })(); return e; }; return m; };
+    const suelo = mix(vec3(.25, .245, .235), vec3(.080, .077, .074), smoothstep(-.02, -.55, d.y)), monte = vec3(.085, .090, .072), bajo = mix(suelo, monte, smoothstep(w.mul(-1).sub(.015), w, d.y)); return mix(cielo, bajo, smoothstep(a.add(w), a.sub(w), d.y)); })(); return e; }; return m; };
 // chapa: escamas metálicas granates bajo una laca lisa; de frente más vino, de canto casi negra
 const laca = (pint, extra = {}) => { const m = entorno(new THREE.MeshPhysicalNodeMaterial({ metalness: .78, roughness: .40, clearcoat: 1, clearcoatRoughness: .02, ...extra })); m.colorNode = pint; return m; };
 export class Megane {
@@ -27,14 +27,14 @@ export class Megane {
     const g = this.grupo = new THREE.Group(); this.u = { freno: uniform(0), luz: uniform(0), izq: uniform(0), der: uniform(0), pintura: uniform(new THREE.Color(color)) };
     const ao = vertexColor().r, cor = max(dot(normalView, positionViewDirection), 0), con = (m, aoN = ao) => { m.aoNode = aoN; return entorno(m); }, pon = (k, m, sombra) => { const o = new THREE.Mesh(CHAPA[k], m); o.name = k; o.receiveShadow = true; o.castShadow = !!sombra; g.add(o); return o; };
     // laca: escamas finas que chispean de cerca, más vino de frente y casi negra de canto
-    const grano = hash(positionGeometry.xy.add(positionGeometry.zz.mul(1.7)).mul(2600).floor().dot(vec2(1, 517))), escama = mix(grano, .5, smoothstep(1.5, 5, positionView.z.negate())), U = this.u, tono = c => mix(c.mul(.50), c.mul(1.18), pow(cor, 1.4)).mul(escama.mul(.5).add(.75)).mul(mix(.35, 1, ao));
-    this.pint = laca(tono(U.pintura)); this.pint.aoNode = null; const pin = laca(tono(U.pintura)); con(pin); this.pint.colorNode = mix(U.pintura.mul(.50), U.pintura.mul(1.18), pow(cor, 1.4)); this.pintD = laca(this.pint.colorNode, { side: THREE.DoubleSide }); pon('pintura', pin);
-    const veta = hash(positionGeometry.mul(900).floor().dot(vec3(1, 57, 997))), pla = this.mat('#2d3236', .52); pla.colorNode = vec3(.026, .031, .036).mul(veta.mul(.35).add(.82)).mul(mix(.4, 1, ao)); pla.roughnessNode = veta.mul(.10).add(.47); pon('plastico', con(pla));
-    pon('goma', con(this.mat('#08090a', .46))); pon('lama', con(this.mat('#0d0e10', .60))); pon('cromo', con(this.mat('#d3d7da', .09, 1))); pon('negro', this.mat('#020203', 1)); pon('bajos', con(this.mat('#0b0b0c', .92)));
-    pon('forro', this.mat('#2b2c2e', .95, 0, { side: THREE.DoubleSide }), true); const cen = con(new THREE.MeshPhysicalNodeMaterial({ color: '#030304', roughness: .30, clearcoat: 1, clearcoatRoughness: .015 }), float(1)); pon('cenefa', cen);
+    const grano = hash(positionGeometry.xy.add(positionGeometry.zz.mul(1.7)).mul(2600).floor().dot(vec2(1, 517))), escama = mix(grano, .5, smoothstep(1.5, 5, positionView.z.negate())), U = this.u, tono = c => mix(c.mul(.50), c.mul(1.18), pow(cor, 1.4)).mul(escama.mul(.30).add(.85)).mul(mix(.35, 1, ao));
+    this.pint = laca(tono(U.pintura)); this.pint.aoNode = null; const pin = laca(tono(U.pintura)); pin.aoNode = ao; this.pint.colorNode = mix(U.pintura.mul(.50), U.pintura.mul(1.18), pow(cor, 1.4)); this.pintD = laca(this.pint.colorNode, { side: THREE.DoubleSide }); pon('pintura', pin);
+    const veta = hash(positionGeometry.mul(900).floor().dot(vec3(1, 57, 997))), pla = this.mat('#2d3236', .52); pla.colorNode = vec3(.026, .031, .036).mul(veta.mul(.10).add(.95)).mul(mix(.4, 1, ao)); pla.roughnessNode = veta.mul(.05).add(.48); pon('plastico', con(pla));
+    pon('goma', con(this.mat('#050506', .55))); pon('lama', con(this.mat('#0d0e10', .60))); pon('cromo', con(this.mat('#d3d7da', .09, 1))); pon('negro', this.mat('#020203', 1)); pon('bajos', con(this.mat('#0b0b0c', .92)));
+    const fo = this.mat('#2b2c2e', 1, 0, { side: THREE.DoubleSide }); fo.colorNode = mix(vec3(.030, .031, .033), vec3(.001), frontFacing.select(float(1), float(0))); fo.envMapIntensity = 1; pon('forro', fo, true); const cen = con(new THREE.MeshPhysicalNodeMaterial({ color: '#030304', roughness: .30, clearcoat: 1, clearcoatRoughness: .015 }), float(1)); pon('cenefa', cen);
     // lunas: el reflejo se suma entero y la opacidad solo es el tinte (por eso la mezcla propia)
-    const v = entorno(new THREE.MeshPhysicalNodeMaterial({ transparent: true, side: THREE.FrontSide, roughness: .012, metalness: 0, ior: 2.1, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }));
-    v.colorNode = vec3(.004, .010, .008); v.opacityNode = max(float(.42), pow(float(1).sub(cor), 5).mul(.85).add(.05)); const cri = pon('cristal', v); cri.renderOrder = 3; cri.receiveShadow = false; this.cristal = cri; this.geoCristal = CHAPA.cristal;
+    const v = entorno(new THREE.MeshPhysicalNodeMaterial({ transparent: true, side: THREE.FrontSide, roughness: .012, metalness: 0, ior: 2.4, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }));
+    v.colorNode = vec3(.004, .010, .008); v.opacityNode = max(float(.52), pow(float(1).sub(cor), 5).mul(.85).add(.05)); const cri = pon('cristal', v); cri.renderOrder = 3; cri.receiveShadow = false; this.cristal = cri; this.geoCristal = CHAPA.cristal;
     this.huecos = true; this.contornos = { FA, PI };
     cabina(this, g); this.mandos = new Mandos(this, g); bajos(this, g); opticas(this, g); accesorios(this, g); rotulos(this, g); this.ruedas = hacerRuedas(this, g);
   }
