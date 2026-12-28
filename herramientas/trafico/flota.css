@@ -1,0 +1,116 @@
+:root {
+  font: 15px/1.4 Inter, "Segoe UI", system-ui, sans-serif;
+  --tinta: #152432; --fino: #566571; --linea: #dce3e9; --azul: #145bcc; --panel: #fff;
+  --lateral: clamp(310px, 24vw, 372px);
+  --fila: clamp(116px, 17vh, 166px);
+  color: var(--tinta); background: var(--panel); font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body, h1, h2, p { margin: 0 }
+button, input, a { color: inherit; font: inherit; -webkit-tap-highlight-color: transparent; cursor: pointer }
+button, input { margin: 0; border: 0; background: none }
+button { display: inline-flex; align-items: center; justify-content: center; gap: .38rem; font-weight: 580 }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid #347be9; outline-offset: 3px }
+button:active { transform: translateY(1px) }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round }
+header, .marca, .derecha, .linea, .prueba, .pie, .titulo p { display: flex; align-items: center }
+header { height: 68px; justify-content: space-between; gap: 20px; padding: 0 clamp(20px, 3.1vw, 56px); border-bottom: 1px solid var(--linea) }
+.marca { gap: .68rem; font-weight: 760; font-size: 24px; letter-spacing: -.05em }
+.marca svg { width: 36px; height: 36px; color: var(--azul) }
+.secundario, .prueba { font-size: 14px; letter-spacing: -.015em; font-weight: 530; color: var(--fino) }
+.division { height: 21px; width: 1px; background: var(--linea); margin: 0 9px }
+.derecha { gap: 22px }
+.prueba { gap: 7px; text-decoration: none }
+.prueba:hover, .prueba:focus { color: var(--azul) }
+.prueba svg { width: 17px }
+#motor { background: #e9f4f0; border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 630; color: #155d4c }
+main { display: grid; grid-template-columns: minmax(0, 1fr) var(--lateral); grid-template-areas: "vista opciones" "modelos modelos"; grid-template-rows: minmax(558px, 1fr) var(--fila); min-height: calc(100dvh - 68px) }
+#estudio { grid-area: vista; position: relative; overflow: hidden; background: #dae0e5; isolation: isolate; min-height: 100% }
+#lienzo { position: absolute; inset: 0; z-index: -2 }
+canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none }
+canvas:active { cursor: grabbing }
+#estudio:before { content: ''; pointer-events: none; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg,#c7d5df38 0%, transparent 36%), radial-gradient(ellipse at 50% 40%,transparent 40%,#102b3f14 100%) }
+#estudio.noche { color: #f3f6fa; --fino: #cfdae6; --tinta: #fff; background: #17212d }
+#estudio.noche:before { background: radial-gradient(ellipse at 50% 40%,transparent 40%,#02091247 100%) }
+.titulo { pointer-events: none; position: absolute; top: clamp(25px, 4.7vh, 62px); left: clamp(28px, 4vw, 80px) }
+.titulo p { font-size: 12px; font-weight: 720; letter-spacing: .085em; text-transform: uppercase; color: var(--tinta) }
+#numero { color: var(--azul) }.noche #numero { color: #84beff }.total { color: var(--fino); margin-left: 4px }
+.titulo i { width: 25px; height: 1px; background: currentColor; margin: 0 13px; opacity: .48 }
+h1 { margin: 5px 0 9px; font-size: clamp(38px, 4vw, 75px); letter-spacing: -.059em; line-height: 1.07; font-weight: 650 }
+#medidas { font-size: 14px; font-weight: 520; color: var(--fino) }
+.herramientas { position: absolute; top: 28px; right: 26px; display: flex; gap: 8px }
+.icono, #angulos { background: #ffffffcf; box-shadow: 0 3px 14px #11283812; color: #20394c; border-radius: 100px; border: 1px solid #ffffff79 }
+.icono { padding: 0; width: 43px; height: 43px; transition: background .16s }
+.icono:hover { background: #fff }
+.icono[aria-pressed=true] { color: #fff; background: #17364b }
+.pie { position: absolute; bottom: 50px; left: 50%; transform: translateX(-50%); gap: 10px; white-space: nowrap }
+#angulos { display: flex; padding: 4px; gap: 2px; font-size: 13px }
+#angulos button { padding: 8px 15px; border-radius: 100px; font-size: inherit; font-weight: 580 }
+#angulos button:hover { background: #e8edf0 }
+#angulos button[aria-pressed=true] { background: #193447; color: white }
+.instrucciones { position: absolute; bottom: 19px; width: 100%; text-align: center; pointer-events: none; font-size: 12px; color: var(--fino) }
+#carga { position: absolute; inset: 42% 10% auto; text-align: center; color: var(--fino) }
+aside { grid-area: opciones; border-left: 1px solid var(--linea); padding: 12px clamp(22px, 2.25vw, 38px); display: flex; flex-direction: column; justify-content: center }
+aside section { padding: clamp(17px, 2.65vh, 32px) 0 }
+aside section + section { border-top: 1px solid var(--linea) }
+.linea { justify-content: space-between; gap: 8px }
+h2 { font-size: 17px; font-weight: 660; letter-spacing: -.025em }
+output { color: var(--fino); font-size: 13px }
+label { font-size: 14px; color: #334657 }
+#colores { display: flex; justify-content: space-between; margin: 20px 2px 6px }
+#colores button { position: relative; width: clamp(22px, 1.94vw, 32px); padding: 0; aspect-ratio: 1; background: linear-gradient(#ffffff33,transparent 58%,#0000001f), var(--color); border-radius: 50%; box-shadow: inset 0 0 0 1px #11263829 }
+#colores button:before { content: ''; position: absolute; inset: -5px; border-radius: inherit; border: 2px solid transparent }
+#colores button:hover:before { border-color: #b7c9dd }
+#colores button[aria-pressed=true]:before { border-color: var(--azul) }
+.interruptor { appearance: none; width: 39px; height: 22px; background: #d1d9e1; border-radius: 20px; padding: 3px; transition: background .18s }
+.interruptor:checked { background: var(--azul) }
+.interruptor:before { content: ''; display: block; width: 16px; height: 16px; background: white; box-shadow: 0 1px 3px #0f172437; border-radius: 50%; transition: transform .18s }
+.interruptor:checked:before { transform: translateX(17px) }
+h2 + .linea, .linea + .linea, #semi, .segmentos { margin-top: 15px }
+.segmentos { display: flex; border-radius: 9px; background: #edf1f4; padding: 4px; gap: 2px; font-size: 13px }
+.segmentos button { min-width: 0; padding: 8px 0; flex: 1; border-radius: 6px; color: #425667 }
+.segmentos svg { width: 15px; height: 15px; stroke-width: 2 }
+.segmentos button:hover { background: #ffffff91 }
+.segmentos button[aria-pressed=true] { background: white; color: var(--azul); box-shadow: 0 1px 5px #0c212622 }
+#intermitentes button[aria-pressed=true] { background: #fff0cf; color: #a35209 }
+.rodar { font-size: 13px; color: var(--azul); font-weight: 600 }
+.rodar svg { width: 15px; height: 15px }
+input[type=range] { appearance: none; margin: 10px 0 0; display: block; width: 100%; height: 17px; border-radius: 5px; background: linear-gradient(#9aa9b9,#9aa9b9) center/2px 10px no-repeat, linear-gradient(#d5dfe6,#d5dfe6) center/100% 4px no-repeat }
+input[type=range]::-webkit-slider-thumb { appearance: none; background: var(--azul); width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 2px white,0 1px 4px #223a5e77 }
+input[type=range]::-moz-range-thumb { background: var(--azul); width: 16px; height: 16px; border-radius: 50%; border: 2px solid white }
+#modelos { grid-area: modelos; border-top: 1px solid var(--linea); display: grid; grid-template-columns: repeat(8, minmax(116px, 1fr)); padding: 0 2.2vw; overflow-x: auto; scrollbar-width: thin; scroll-snap-type: x proximity }
+#modelos button { position: relative; flex-direction: column; gap: 2px; color: #475866; font-size: 13px; padding: 7px 4px 13px; scroll-snap-align: center; border-top: 3px solid transparent }
+#modelos button:hover { background: #f6f9fc }
+#modelos button[aria-pressed=true] { border-color: var(--azul); color: var(--azul); background: linear-gradient(#e6effc, white) }
+#modelos button:focus-visible { outline-offset: -4px }
+.mini { width: 92%; max-width: 210px; max-height: 88px; aspect-ratio: 2.15; display: block; height: auto; object-fit: contain }
+@media(min-width:761px) and (max-height:900px) {
+  aside:has(#semi:not([hidden])) section { padding-block: 13px }
+  aside:has(#semi:not([hidden])) :is(h2+.linea, .linea+.linea, #semi, .segmentos) { margin-top: 11px }
+}
+@media(max-height:780px) {
+  header{height:58px}main{min-height:calc(100dvh - 58px);grid-template-rows:minmax(494px,1fr) 114px}
+  aside section {padding-block:14px}h2+.linea,.linea+.linea,#semi,.segmentos{margin-top:11px}
+  .titulo{top:22px}.pie{bottom:38px}.instrucciones{bottom:12px}.mini{max-width:145px}
+}
+@media(max-width:990px) {
+  :root{--lateral:275px}.titulo{left:23px}.herramientas{right:18px;top:20px}.herramientas .icono{width:37px;height:37px}
+  .segmentos{font-size:12px}.segmentos svg{width:14px}aside{padding-inline:19px}
+  #angulos button{padding-inline:11px}#modelos{padding:0}
+}
+@media(max-width:760px) {
+  header{height:56px;padding:0 18px}.marca{font-size:22px}.marca svg{width:31px}.secundario,.division,#motor{display:none}
+  .prueba{font-size:12px}#rendimiento span{display:none}.derecha{gap:12px}main{display:flex;flex-direction:column;min-height:auto}#estudio{min-height:clamp(390px,63vw,510px)}
+  .titulo{top:21px;left:19px}.titulo p{font-size:10px}h1{font-size:clamp(28px,6.6vw,36px)}#medidas{font-size:12px}
+  .herramientas{top:14px;right:13px;gap:4px}.herramientas .icono,.pie .icono{width:33px;height:33px}svg{width:17px}
+  #angulos{font-size:11px;padding:3px}#angulos button{padding:7px 9px}.pie{bottom:34px;gap:6px}.instrucciones{bottom:9px;font-size:11px}
+  #modelos{order:2;min-height:100px;border-bottom:1px solid var(--linea);grid-template-columns:repeat(8,111px)}
+  #modelos button{padding-top:2px;font-size:12px}aside{order:3;border:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 25px}
+  #colores button{width:27px}aside section{padding-block:21px}aside section:first-child{border-top:1px solid var(--linea)}
+}
+@media(max-width:382px) {
+  .titulo{left:13px}.titulo i{width:12px;margin:0 7px}
+  #angulos button{padding-inline:6px}.herramientas{flex-direction:column}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}

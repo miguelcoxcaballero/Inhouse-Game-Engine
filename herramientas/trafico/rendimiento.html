@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rendimiento del simulador · Flota</title>
+  <link rel="icon" href="data:,">
+  <script type="importmap">{"imports":{"three":"../../lib/three.webgpu.js","three/webgpu":"../../lib/three.webgpu.js","three/tsl":"../../lib/three.tsl.js","three/addons/":"../../lib/addons/"}}</script>
+  <style>
+    * { box-sizing: border-box }
+    body { font: 15px/1.5 "Segoe UI", system-ui, sans-serif; color: #152432; background: #f5f7f9; max-width: 1280px; margin: 20px auto; padding: 0 24px }
+    h1 { font-size: clamp(26px,3vw,40px); margin: .5em 0; letter-spacing: -.05em }
+    a { color: #145bcc; text-decoration: none; font-weight: 620 }
+    p { max-width: 84ch; color: #485e72 }
+    fieldset, dl { margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; border: 0 }
+    label { color: #435668; font-size: 13px }
+    button, select { font: 14px/1.4 "Segoe UI", system-ui, sans-serif; border-radius: 6px; cursor: pointer; height: 40px; padding: 0 14px }
+    select { display: block; color: #152432; border: 1px solid #d6dde4; background: white; margin-top: 5px }
+    button { border: 0; font-weight: 600; background: #145bcc; color: white }
+    button:disabled { opacity: .43; cursor: default }
+    #descargar { background: #17364b }
+    hr { margin: 32px 0 16px; border: 0; border-top: 1px solid #d6dde4 }
+    h2 { font-size: 22px; letter-spacing: -.03em }
+    progress { width: 100%; margin-top: 24px; height: 7px; accent-color: #145bcc }
+    #estado { margin: 6px 0 18px }
+    dl { margin-bottom: 20px; font-variant-numeric: tabular-nums }
+    dl div { flex: 1; background: white; padding: .8rem 1rem; border-radius: 9px; white-space: nowrap }
+    dt { color: #485e72; font-size: 13px }
+    dd { margin: 0; font-weight: 610; font-size: 21px }
+    #visor { width: 100%; aspect-ratio: 16/9; overflow: hidden; background: #dce3e9 }
+    iframe { display: block; border: 0; transform-origin: 0 0; pointer-events: none }
+    @media(max-width:600px) { body { padding-inline: 14px } dl { gap: 6px } dl div { padding: .45rem .8rem } }
+  </style>
+</head>
+<body>
+  <a href="../../flota.html">← Volver a la flota</a>
+  <h1>Rendimiento del simulador</h1>
+  <p>La prueba usa la carretera y los 46 vehículos del simulador, con la resolución interna fija al 100 %. Mantén esta pestaña visible. Tras cinco segundos de calentamiento se miden los intervalos entre fotogramas.</p>
+  <fieldset id="opciones">
+    <label>Motor<select id="motor"><option value="">Automático</option><option value="gl">WebGL2</option></select></label>
+    <label>Resolución<select id="ancho"><option value="960">960 × 540</option><option value="1280">1280 × 720</option><option value="1920" selected>1920 × 1080</option><option value="2560">2560 × 1440</option></select></label>
+    <label>Calidad<select id="calidad"><option>alta</option><option>media</option><option>baja</option></select></label>
+    <label>Duración<select id="duracion"><option value="10">10 s</option><option value="30" selected>30 s</option><option value="60">60 s</option></select></label>
+    <button id="iniciar">Iniciar prueba</button>
+    <button id="descargar" disabled>Descargar JSON</button>
+  </fieldset>
+  <progress id="barra" value="0" max="1" aria-label="Progreso"></progress>
+  <div id="estado" role="status">Para probar la flota nueva, sirve el proyecto con herramientas/trafico/probar.py.</div>
+  <dl>
+    <div><dt>Flota</dt><dd id="version">—</dd></div>
+    <div><dt>Motor activo</dt><dd id="activo">—</dd></div>
+    <div><dt>FPS medios</dt><dd id="fps">—</dd></div>
+    <div><dt>Mediana</dt><dd id="p50">—</dd></div>
+    <div><dt>Percentil 95</dt><dd id="p95">—</dd></div>
+  </dl>
+  <p id="trafico"></p>
+  <div id="visor" hidden><iframe title="Simulador con tráfico" tabindex="-1"></iframe></div>
+  <p>Los FPS incluyen la simulación, la preparación de gráficos y la espera hasta el siguiente fotograma. La sincronización vertical y la frecuencia de la pantalla pueden limitar la cifra. El percentil 95 indica el tiempo que no supera el 95 % de los intervalos.</p>
+  <hr>
+  <h2>Instancias y coste de CPU</h2>
+  <p>Este control verifica los ocho modelos nuevos y sus tres niveles. Después mide mil actualizaciones de las matrices y luces del tráfico activo, sin dibujar el mundo.</p>
+  <button id="comprobar">Comprobar instancias</button>
+  <p id="cpu" role="status"></p>
+  <script type="module" src="./rendimiento.js"></script>
+</body>
+</html>
