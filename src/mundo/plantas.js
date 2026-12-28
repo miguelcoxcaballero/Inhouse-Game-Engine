@@ -134,7 +134,8 @@ function matLejos(im) {
     vF.assign(fract(atan(D.x, D.y).sub(g).div(TAU)).mul(VISTAS)); vD.assign(D); vI.assign(I.z); const v = Q.y.sub(.005).div(.985), el = C.y.sub(alto.mul(.5)).div(l).clamp(-.4, 1.4).mul(.6); // vista desde arriba, la placa se tumba un poco hacia atrás
     return O.add(vec3(D.y, 0, D.x.negate()).mul(Q.x.sub(.5).mul(I.x).mul(E).div(.485))).add(vec3(D.x.mul(el).negate(), 1, D.y.mul(el).negate()).normalize().mul(v.mul(alto))).add(vec3(sin(g.mul(7)), 0, cos(g.mul(13))).mul(I.w).mul(E).mul(v).mul(I.y));
   })();
-  const f0 = floor(vF).mod(VISTAS), w = smoothstep(.25, .75, fract(vF)), en = v => vec2(v.add(Q.x.clamp(.012, .988)).div(VISTAS), float(1).sub(vI.add(Q.y.clamp(.006, .994)).div(im.NS))), f1 = f0.add(1).mod(VISTAS), t = mix(texture(im.c, en(f0)), texture(im.c, en(f1)), w).toVar(), q = texture(im.n, en(w.greaterThan(.5).select(f1, f0))), cob = t.a.max(.03);
+  const f0 = floor(vF).mod(VISTAS), w = smoothstep(.25, .75, fract(vF)), en = v => vec2(v.add(Q.x.clamp(.012, .988)).div(VISTAS), float(1).sub(vI.add(Q.y.clamp(.006, .994)).div(im.NS))), f1 = f0.add(1).mod(VISTAS), t = mix(texture(im.c, en(f0)), texture(im.c, en(f1)), w).toVar(), // Las normales usan el mismo fundido que el color al girar alrededor de la copa.
+    q = mix(texture(im.n, en(f0)), texture(im.n, en(f1)), w).toVar(), cob = t.a.max(.03);
   const r = ruido(positionWorld.xz.div(90)), r2 = ruido(positionWorld.xz.div(6.1)), S = S3(), V = positionWorld.sub(cameraPosition).normalize(), n = q.xyz.div(q.a.max(.03)).mul(2).sub(1), N = vec3(vD.y, 0, vD.x.negate()).mul(n.x).add(vec3(0, 1, 0).mul(n.y)).add(vec3(vD.x, 0, vD.y).mul(n.z)).normalize().add(S.mul(.28)).normalize();
   const c0 = t.rgb.div(cob), col = c0.mul(c0).mul(vec3(r2.r.sub(.5).mul(.3).add(1), 1, r2.b.sub(.5).mul(.3).add(1))).mul(r.r.mul(.4).add(.80)); m.colorNode = col.mul(.74); m.roughnessNode = float(.9);
   const lejos = smoothstep(180, 800, positionWorld.sub(cameraPosition).length()), tronco = smoothstep(.55, .3, Q.y); m.opacityNode = recorte(t.a.mul(lejos.mul(tronco).mul(2).add(1)), CASILLA, .22).mul(paso().sub(trama()).mul(4).add(.5).clamp(0, 1)); m.normalNode = cameraViewMatrix.mul(vec4(N, 0)).xyz.normalize();
@@ -142,7 +143,7 @@ function matLejos(im) {
 }
 const recorte = (a, tam, k = .28) => { const d = fwidth(uv().mul(tam)), l = log2(max(max(d.x, d.y), 1)); return a.mul(l.mul(k).add(1)); };
 function matHoja(tex, tam, rel) {
-  const m = mate(matNodo({ side: THREE.DoubleSide, alphaTest: .42 }), .02); m.alphaToCoverage = A2C.v; const t = texture(tex, uv()).bias(float(-.9)), /* un nivel más fino: la acícula y la hoja no se empastan en un borrón */ h = attribute('aH', 'vec2'), q = texture(rel, uv()); 
+  const m = mate(matNodo({ side: THREE.DoubleSide, alphaTest: .42 }), .02); m.alphaToCoverage = A2C.v; const t = texture(tex, uv()).bias(float(-.32)), h = attribute('aH', 'vec2'), q = texture(rel, uv());
   // cada hoja con su inclinación: la copa deja de sombrearse como una bola lisa
   const V = positionWorld.sub(cameraPosition).normalize(), S = S3(), N = normalWorldGeometry.add(vec3(q.x.sub(.5), q.y.sub(.5).mul(.7), q.x.sub(q.y).mul(.7)).mul(1.5)).normalize(), r = ruido(positionWorld.xz.div(90)), r2 = ruido(positionWorld.xz.div(6.1).add(positionWorld.y.div(9)));
   m.opacityNode = recorte(t.a, tam, .15).mul(trama().sub(paso()).mul(4).add(.5).clamp(0, 1)); // cerca del límite se deshace en trama mientras aparece el impostor
@@ -150,7 +151,12 @@ function matHoja(tex, tam, rel) {
   // luz que atraviesa la hoja: más amarilla, solo por fuera de la copa, y mucho más fuerte mirando hacia el sol
   const tras = dot(N, S).negate().max(0).mul(.34).add(dot(V, S).max(0).pow(5).mul(.30)); m.emissiveNode = col.mul(vec3(1.25, 1.28, .42)).mul(tras).mul(h.x.mul(h.x)).mul(q.z).mul(DIA).add(luzMin(col, h.x));
   m.normalNode = cameraViewMatrix.mul(vec4(N, 0)).xyz.normalize(); // sin invertir en la cara trasera: la copa se sombrea como un volumen
-  const f = positionLocal.x.mul(1.3).add(positionLocal.z.mul(1.7)); m.positionNode = positionLocal.add(vec3(sin(time.mul(1.7).add(f)), sin(time.mul(2.3).add(f.mul(1.4))).mul(.4), sin(time.mul(1.3).add(f.mul(.8)))).mul(h.y).mul(.035)); return m;
+  // La posición ya lleva la matriz de instancia. El viento pierde fuerza antes
+  // de pasar a la copa plana y se mantiene igual en la pasada de sombra.
+  const f = positionLocal.x.mul(1.3).add(positionLocal.z.mul(1.7));
+  const viento = mix(.022, .002, smoothstep(9, 48, positionLocal.xz.sub(uCam.xz).length()));
+  m.positionNode = positionLocal.add(vec3(sin(time.mul(1.7).add(f)), sin(time.mul(2.3).add(f.mul(1.4))).mul(.4), sin(time.mul(1.3).add(f.mul(.8)))).mul(h.y).mul(viento));
+  return m;
 }
 // cortezas con relieve: 'corteza' (pino, rojiza a surcos), gris para el resto y de placas para el plátano de sombra
 function matCorteza(k, gris = 0, tono = vec3(1), rep = vec2(1)) {
