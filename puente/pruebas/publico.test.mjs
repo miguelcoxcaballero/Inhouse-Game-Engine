@@ -191,3 +191,32 @@ test('el teléfono vuelve a pedir el núcleo si falla su validación',async()=>{
   assert.equal(r.status,409);
   assert.equal(eliminado,'https://ejemplo.test/puente/directo/sistema/cache/'+'c'.repeat(64));
 });
+
+test('un reloj parado se indica como pausa y un coche detenido sigue marcando cero', t => {
+  const sim = { t:7, coche:{ x:4, z:5 } };
+  simular(t,{sim, devicePixelRatio:1, ResizeObserver:class {observe(){}}});
+  const elementos = {};
+  const raiz = {
+    querySelector:()=>({}),
+    getElementById:id=>elementos[id] ??= {lastElementChild:{style:{}}},
+  };
+  let vel=0;
+  const plano = new Plano(raiz,()=>({ lat:39,lon:-1,rumbo:90,vel,alt:12 }));
+  Object.assign(plano,{w:320,h:720,worker:{postMessage() {}}});
+  plano.actualizar(2000);
+  assert.equal(elementos.vel.textContent,'0');
+  plano.pendiente=false;
+  plano.actualizar(2800);
+  assert.equal(elementos.curso.textContent,'Este · 90°');
+  plano.actualizar(3010);
+  assert.equal(elementos.curso.textContent,'GPS en pausa');
+  assert.equal(elementos.vel.textContent,'—');
+  sim.t+=.016;
+  plano.actualizar(3030);
+  assert.equal(elementos.vel.textContent,'0');
+  assert.equal(elementos.curso.textContent,'Este · 90°');
+  sim.t+=.016;
+  vel=10;
+  plano.actualizar(3300);
+  assert.equal(elementos.vel.textContent,'36');
+});
