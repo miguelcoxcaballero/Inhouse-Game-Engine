@@ -1,10 +1,10 @@
 // Cambios de número de carriles sin saltos. La banda de carriles se ancla a la línea que separa los sentidos (o al borde izquierdo si es de sentido único): esas líneas siguen rectas y el carril que nace o muere
-// se abre por fuera en una cuña, dentro del tramo que tiene menos. v.il / v.ir = bordes con la cuña incluida; v.cu[i * 4 ...] = cuña izquierda al empezar y al acabar el tramo i -> i + 1, y lo mismo a la derecha.
+// se abre por fuera en una cuña, dentro del tramo que tiene menos. v.il / v.ir = bordes con la cuña incluida; v.cuna[i * 4 ...] = cuña izquierda al empezar y al acabar el tramo i -> i + 1, y lo mismo a la derecha.
 import { clamp, lerp } from '../util.js';
 const largo = (e, urb, v) => urb ? 28 : clamp((v - 20) * 1.35, 28, 135); // urbana: 28 m; carretera: cuña de la tabla 8.1 de la 3.1-IC (50 km/h, 40 m; 90, 95 m; 120, 135 m)
 const media = (v, A, H) => { const n = v.n, o = new Float32Array(n); for (let i = 0; i < n; i++) { let s = 0, w = 0; const h = Math.min(H, Math.max(8, Math.min(v.s[i], v.L - v.s[i]))); for (let k = i; k >= 0 && v.s[i] - v.s[k] <= h; k--) { const p = 1 - (v.s[i] - v.s[k]) / (h + 1); s += A[k] * p; w += p; } for (let k = i + 1; k < n && v.s[k] - v.s[i] <= h; k++) { const p = 1 - (v.s[k] - v.s[i]) / (h + 1); s += A[k] * p; w += p; } o[i] = s / w; } return o; };
 export function cunas(v, CLASES) {
-  const n = v.n, S = v.sec, W = new Float32Array(n), A = new Float32Array(n), cu = v.cu = new Float32Array(n * 4); let hay = false;
+  const n = v.n, S = v.sec, W = new Float32Array(n), A = new Float32Array(n), cu = v.cuna = new Float32Array(n * 4); let hay = false;
   for (let i = 0; i < n; i++) { const s = S[i]; W[i] = (s.il + s.ir) / Math.max(1, s.n + s.nb); A[i] = s.nb * W[i] - s.il; if (i > 1 && (s.n !== S[i - 1].n || s.nb !== S[i - 1].nb)) hay = true; }
   if (!hay) return false; const R = []; for (let i = 1, a = 1; i <= n; i++) if (i === n || S[i].n !== S[a].n || S[i].nb !== S[a].nb) { R.push([a, i - 1, v.s[i - 1] - v.s[a - 1]]); a = i; }
   let rapida = 0; for (let i = 1; i < n; i++) if (!S[i].urb) rapida = Math.max(rapida, CLASES[v.e[i].c].v); const w = media(v, W, 25), a = media(v, A, rapida >= 90 ? 90 : 40);
@@ -16,4 +16,4 @@ export function cunas(v, CLASES) {
   return true;
 }
 // ancho de cuña en el punto t del tramo i: [izquierda, derecha]. Si después alguien ha estrechado la calzada, la cuña cede antes que los carriles
-export function cunaEn(v, i, t, n, nb) { const c = v.cu; if (!c) return [0, 0]; const il = lerp(v.il[i], v.il[i + 1], t), ir = lerp(v.ir[i], v.ir[i + 1], t); let l = lerp(c[i * 4], c[i * 4 + 1], t), r = lerp(c[i * 4 + 2], c[i * 4 + 3], t); if (l + r <= 0) return [0, 0]; const sobra = Math.max(0, il + ir - (n + nb) * 2.3), k = Math.min(1, sobra / (l + r)); return [l * k, r * k]; }
+export function cunaEn(v, i, t, n, nb) { const c = v.cuna; if (!c) return [0, 0]; const il = lerp(v.il[i], v.il[i + 1], t), ir = lerp(v.ir[i], v.ir[i + 1], t); let l = lerp(c[i * 4], c[i * 4 + 1], t), r = lerp(c[i * 4 + 2], c[i * 4 + 3], t); if (l + r <= 0) return [0, 0]; const sobra = Math.max(0, il + ir - (n + nb) * 2.3), k = Math.min(1, sobra / (l + r)); return [l * k, r * k]; }
