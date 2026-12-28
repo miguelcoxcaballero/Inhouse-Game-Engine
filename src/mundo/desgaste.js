@@ -49,7 +49,7 @@ export function firme(p, r1, r2, T) {
 }
 // Pintura vial: cuanto más vieja, más fina y sucia. Se va primero donde pisan las ruedas y en lo alto del árido; aguanta en los huecos. fantasma: la línea de antes del último repintado, corrida un palmo
 export function pintura(as, marca, { T, rod, r2, r3, fantasma = null }) {
-  const w = T.pintura, g = ruido(positionWorld.xz.div(.47)), n = r3.g.mul(.32).add(r2.r.mul(.20)).add(g.g.mul(.48)), lib = as.grano.clamp(.3, 1.9).sub(1), t = float(1.04).sub(w.mul(.86)).sub(rod.mul(w).mul(.34)).add(n.sub(.5).mul(w.sqrt()).mul(1.7)).sub(lib.mul(w).mul(.6)).sub(as.gri.mul(w.mul(.9).add(.15)));
+  const w = T.pintura, g = ruido(positionWorld.xz.div(.5)), n = r3.g.mul(.32).add(r2.r.mul(.20)).add(g.g.mul(.48)), lib = as.grano.clamp(.3, 1.9).sub(1), t = float(1.04).sub(w.mul(.86)).sub(rod.mul(w).mul(.34)).add(n.sub(.5).mul(w.sqrt()).mul(1.7)).sub(lib.mul(w).mul(.6)).sub(as.gri.mul(w.mul(.9).add(.15)));
   const cub = smoothstep(.28, .52, t).mul(mix(1, .86, w)), suc = w.mul(.80).add(r2.b.sub(.35).max(0).mul(w.mul(.6).add(.15))).add(as.goma.mul(.55)).clamp(0, .8), col = mix(vec3(.77, .77, .75), vec3(.33, .325, .31), suc).mul(as.grano.clamp(.6, 1.35).sub(1).mul(w.mul(.35).add(.08)).add(1));
   let c = as.c, m = marca.mul(cub); if (fantasma) { const g = fantasma.mul(step(.66, T.h2)).mul(smoothstep(.42, .60, n)).mul(.42).mul(float(1).sub(marca)); c = mix(c, vec3(.20, .20, .195), g); }
   return { c: mix(c, col, m), r: mix(as.r, mix(float(.46), .74, w), m), n: as.n.mul(mix(1, mix(.40, .85, w), m)), m };
