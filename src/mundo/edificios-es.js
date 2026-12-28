@@ -237,7 +237,7 @@ function preparar(d, zona, semilla, foco, cache) {
 function epoca(zona, d, area, r) {
   if (zona === 'industrial' || zona === 'urbanizacion') return null;
   const alto = +d.altura || 0, n = +d.plantas || (alto ? (alto - 4) / 3 + 1 : 4), pueblo = zona === 'castilla' || zona === 'andalucia';
-  const vieja = (n > 7.6 ? .1 : n > 6.4 ? .45 : 1) * (area < 140 ? .8 : area < 280 ? .55 : area < 600 ? .28 : .12) * (pueblo && n > 3.6 ? .3 : 1) * (zona === 'costa' ? .7 : 1);
+  const vieja = (n > 7.6 ? .1 : n > 6.4 ? .45 : 1) * (area < 140 ? .8 : area < 280 ? .55 : area < 600 ? .28 : .12) * (pueblo && n > 3.6 ? .3 : 1) * (zona === 'costa' ? .7 : 1) * (zona === 'norte' && n > 4.6 ? .45 : 1); // en el norte, de cinco plantas para arriba casi todo es de los 60-70
   if (n < 3.6 && pueblo && area < 450 || r() < vieja) return null;
   const q = r(), T = n > 6.6 ? [.52, .2, .1] : n > 3.6 ? [.4, .1, .34] : [.22, .1, .4]; return q < T[0] ? TIPO.terrazas : q < T[0] + T[1] ? TIPO.bandas : q < T[0] + T[1] + T[2] ? TIPO.bloque : TIPO.nuevo;
 }
