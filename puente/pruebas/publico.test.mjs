@@ -46,7 +46,9 @@ test('el catálogo contiene solo tamaños y huellas de la base original',()=>{
   assert.equal(i.bloques.length*i.paso,i.largo);
   assert.equal(i.bloques.filter(Boolean).length,976);
   assert.equal(i.bloques.every(h=>h===null || /^[a-f0-9]{64}$/.test(h)),true);
-  assert.deepEqual(Object.keys(i).sort(),['bloques','largo','nucleo','paso','sha']);
+  assert.deepEqual(Object.keys(i).sort(),['bloques','grupos','largo','nucleo','paso','sha']);
+  assert.equal(i.grupos.length,Math.ceil(976/8));
+  assert.equal(i.grupos.every(t=>Number.isInteger(t) && t>0),true);
 });
 
 test('una base incompleta no figura como disponible y se puede reanudar sin subir nada',async t=>{
