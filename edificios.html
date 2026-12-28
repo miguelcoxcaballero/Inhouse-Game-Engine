@@ -49,6 +49,8 @@
     #info h2{margin:0 0 12px;font-size:16px}
     #info label,#info p{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}
     #info output{display:block;color:var(--accent);line-height:1.65;font-variant-numeric:tabular-nums;margin:10px 0}
+    #medir{width:100%;height:34px;background:#ffffff17}
+    #medir:disabled{opacity:.55}
     #info kbd{font-family:inherit;color:#ddd}
     #carga,#error{left:50%;top:48%;transform:translate(-50%,-50%);padding:16px 21px;text-align:center;max-width:90vw}
     [hidden]{display:none!important}
@@ -108,6 +110,8 @@
     <h2>Edificios ES</h2>
     <label>Detalle<select id="calidad"><option value="baja">Bajo</option><option value="media">Medio</option><option value="alta" selected>Alto</option><option value="ultra">Ultra</option><option value="lejos">Solo textura</option></select></label>
     <output id="cifras"></output>
+    <button id="medir">Medir 30 cambios de foco</button>
+    <output id="resultado" aria-live="polite"></output>
     <p>Caminar <kbd>W A S D</kbd></p>
     <p>Mirar <kbd>Arrastrar · Flechas</kbd></p>
     <p>Iniciar o pausar <kbd>Espacio</kbd></p>
@@ -135,7 +139,7 @@
   </footer>
 <script type="module">
 import * as T from './lib/three.webgpu.js';
-import { montarEdificios, contieneEdificio, cargarMaterialesEdificios } from './src/mundo/edificios-es.js';
+import { montarEdificios, contieneEdificio, cargarMaterialesEdificios, transferibles } from './src/mundo/edificios-es.js';
 import { entorno, recorrido, ZONAS } from './recursos/tex/edificios/escena.js';
 
 const $ = id => document.getElementById(id);
@@ -148,6 +152,7 @@ const obrero = new Worker('./recursos/tex/edificios/worker.js', { type: 'module'
 let zona = zonas.includes(q.get('zona')) ? q.get('zona') : zonas[0];
 let noche = q.has('noche'), aerea = q.has('aerea'), andando = false, cargando = false;
 let materiales, paisaje, ruta, muestra, ciudad, posicion, foco, baseMapa, giro, altura;
+let buffers, disponibles, llamadasEscena = 0;
 let progreso = 0, version = 0, peticion = 0, pendiente = false, sucio = true, fps = 0;
 const teclas = new Set(), semilla = Number(q.get('semilla') || 17);
 for (const [clave, [nombre]] of Object.entries(ZONAS)) $('zona').add(new Option(nombre, clave));
@@ -169,20 +174,26 @@ function redimensionar() {
 
 function generar(nueva) {
   foco = posicion.slice(); pendiente = true;
+  // Devolver solo los arrays de la tesela ya retirada de la escena.
   obrero.postMessage({ id: ++peticion, lista: nueva ? muestra.lista : undefined,
-    opciones: { zona, semilla, calidad: $('calidad').value, foco } });
+    opciones: { zona, semilla, calidad: $('calidad').value, foco }, reutilizar: disponibles },
+    disponibles ? transferibles({ lotes: disponibles }) : []);
+  disponibles = undefined;
 }
 obrero.onerror = error;
 obrero.onmessage = ({ data }) => {
   if (data.id !== peticion) return;
   if (data.error) return error(data.error);
-  ciudad?.dispose(); ciudad = montarEdificios(data.datos, materiales);
+  ciudad?.dispose();
+  disponibles = buffers; buffers = data.datos.lotes;
+  ciudad = montarEdificios(data.datos, materiales);
   escena.add(ciudad.grupo); paisaje.sombras();
   pendiente = cargando = false;
   $('pasear').disabled = false; $('carga').hidden = true; sucio = true;
 };
 async function cambiar(clave) {
   const actual = ++version;
+  $('resultado').textContent = '';
   peticion++; cargando = true; zona = clave;
   document.documentElement.dataset.listo = 'no';
   pasear(false); $('pasear').disabled = true;
@@ -245,6 +256,7 @@ function inicio() {
 }
 function pasear(activar) {
   andando = activar;
+  contador = segundos = fps = 0;
   if (andando && progreso >= 1) progreso = 0;
   $('texto').textContent = andando ? 'Pausar' : 'Pasear';
   $('icono').setAttribute('d', andando ? 'M6 4h4v16H6Zm8 0h4v16h-4Z' : 'M6 3l14 9L6 21Z');
@@ -277,17 +289,55 @@ function cifras() {
   const s = ciudad.estadisticas, api = render.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2';
   $('cifras').innerHTML = api + ' · ' + muestra.lado + ' × ' + muestra.lado + ' m<br>' +
     s.edificios + ' edificios · ' + s.ms.toFixed(1) + ' ms en worker<br>' +
-    s.triangulos.toLocaleString('es-ES') + ' triángulos · ' + s.llamadas + ' lotes<br>' +
+    s.triangulos.toLocaleString('es-ES') + ' triángulos · ' + s.llamadas + (s.llamadas === 1 ? ' lote' : ' lotes') + '<br>' +
+    llamadasEscena + ' llamadas en toda la escena<br>' +
     (andando && fps ? Math.round(fps) + ' FPS durante el paseo' : 'Cámara a ' + (aerea ? '49 m' : '1,68 m'));
 }
 
-let ultimo = 0;
+// La medición usa otro worker, sin desplazar la cámara ni modificar la tesela
+// visible. El primer envío incluye la triangulación. Los otros reutilizan el
+// plano, con distinto foco y variando la semilla. Cada resultado viaja al visor.
+async function medir() {
+  if (cargando || !ciudad) return;
+  const actual = version, resultado = $('resultado'), tiempos = [];
+  const prueba = new Worker('./recursos/tex/edificios/worker.js', { type: 'module' });
+  const calidad = $('calidad').value;
+  $('medir').disabled = true;
+  let anterior, libre, frio;
+  try {
+    for (let i = 0; i <= 30; i++) {
+      if (actual !== version) return;
+      resultado.textContent = i ? 'Midiendo ' + i + ' / 30…' : 'Preparando el worker…';
+      const datos = await new Promise((resolve, reject) => {
+        prueba.onmessage = ({ data }) => data.error ? reject(new Error(data.error)) : resolve(data.datos);
+        prueba.onerror = reject;
+        prueba.postMessage({ id: i, lista: i ? undefined : muestra.lista, reutilizar: libre,
+          opciones: { zona, calidad, semilla: semilla + i % 3, foco: ruta.punto((i % 20) / 20) } },
+          libre ? transferibles({ lotes: libre }) : []);
+      });
+      libre = anterior; anterior = datos.lotes;
+      if (i) tiempos.push(datos.estadisticas.ms);
+      else frio = datos.estadisticas.ms;
+    }
+    if (actual !== version) return;
+    tiempos.sort((a, b) => a - b);
+    resultado.textContent = 'Generación en ms · ' + calidad + ' · inicial ' + frio.toFixed(1) +
+      ' · mediana ' + ((tiempos[14] + tiempos[15]) / 2).toFixed(1) + ' · p95 ' + tiempos[28].toFixed(1) +
+      ' · máximo ' + tiempos[29].toFixed(1) + ' · ' + tiempos.filter(t => t < 80).length + '/30 por debajo de 80 ms';
+  } catch (e) { resultado.textContent = 'No se pudo medir. ' + e.message; }
+  finally { prueba.terminate(); $('medir').disabled = false; }
+}
+
+let ultimo = 0, contador = 0, segundos = 0;
 function fotograma(ahora) {
   requestAnimationFrame(fotograma);
   const delta = (ahora - ultimo) / 1000;
   ultimo = ahora;
   if (!ciudad || cargando || (!sucio && !andando && !teclas.size)) return;
-  if (andando && delta > 0) fps = fps ? .92 * fps + .08 / delta : 1 / delta;
+  if (andando && delta > 0) {
+    contador++; segundos += delta;
+    if (segundos >= 1) { fps = contador / segundos; contador = segundos = 0; }
+  }
   caminar(Math.min(delta, .15), ruta.angulo + giro);
   const [x, z] = posicion, a = ruta.angulo + giro, dx = Math.cos(a), dz = Math.sin(a);
   if (aerea) {
@@ -298,6 +348,7 @@ function fotograma(ahora) {
   if (!pendiente && Math.hypot(x - foco[0], z - foco[1]) > 15) generar(false);
   $('progreso').value = Math.round(progreso * 1000); situar(a);
   render.render(escena, camara);
+  llamadasEscena = render.info.render.drawCalls;
   if (!$('info').hidden) cifras();
   document.documentElement.dataset.listo = 'si';
   sucio = false;
@@ -315,6 +366,7 @@ function controles() {
     $('info').hidden = !$('info').hidden;
     $('ayuda').setAttribute('aria-expanded', !$('info').hidden); cifras();
   };
+  $('medir').onclick = medir;
   $('calidad').onchange = () => { if (!cargando) generar(false); };
   $('progreso').oninput = e => {
     if (!ruta) return;

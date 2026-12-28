@@ -43,9 +43,9 @@ function color(c) {
 const BLANCO = 0xfffcf4, HIERRO = 0x323234, MADERA = 0x815439;
 const PASO = 13;
 class Lote {
-  constructor(n) {
-    this.v = new Float32Array(PASO * n);
-    this.i = new Uint32Array(2 * n);
+  constructor(n, anterior) {
+    this.v = new Float32Array(anterior?.vertices.buffer ?? PASO * n);
+    this.i = new Uint32Array(anterior?.indices.buffer ?? 2 * n);
     this.n = this.usados = 0;
   }
   reservar(cuenta, indices) {
@@ -158,10 +158,25 @@ export function contieneEdificio(caja, x, z) {
     dentro(x, z, caja.planta) && !caja.agujeros.some(h => dentro(x, z, h));
 }
 
-function preparar(d, zona, semilla, foco) {
+function formaEdificio(d) {
   const planta = anillo(d.planta, false);
   if (!planta) return null;
   const agujeros = (d.agujeros || []).map(h => anillo(h, true)).filter(Boolean);
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (const [x, z] of planta) {
+    x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z);
+  }
+  const anillos = [planta, ...agujeros].map(a => a.map(([x, z]) => new THREE.Vector2(x, z)));
+  const triangulos = THREE.ShapeUtils.triangulateShape(anillos[0], anillos.slice(1));
+  return { planta, agujeros, x0, z0, x1, z1, anillos, triangulos, puntos: anillos.flat() };
+}
+function preparar(d, zona, semilla, foco, cache) {
+  // El worker conserva las plantas y su triangulación mientras se recorre una
+  // misma tesela. En llamadas directas se vuelve a leer cada lista, aunque mute.
+  const forma = cache?.get(d) ?? formaEdificio(d);
+  if (!forma) return null;
+  if (cache) cache.set(d, forma);
+  const { planta, agujeros, x0, z0, x1, z1 } = forma;
   if (d.uso === 'industrial' || d.uso === 'warehouse' || d.uso === 'nave') zona = 'industrial';
   const [min, max, modulo, bajo, piso, tonos] = ESTILOS[zona];
   const id = d.id ?? planta[0].join(','), llave = marca(id, semilla), r = azar(llave);
@@ -170,25 +185,19 @@ function preparar(d, zona, semilla, foco) {
   const pisos = limitar(1, 150, Math.round(+d.plantas || (alto ? (alto - bajo) / piso + 1 : min + Math.floor(r() * (max - min + 1)))));
   const altura = alto || bajo + piso * (pisos - 1) + r() * (nave ? 3 : .41);
   const pb = pisos === 1 ? altura : Math.min(bajo, altura / pisos * 1.24);
-  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-  for (const [x, z] of planta) {
-    x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z);
-  }
-  const caja = { id, min: [x0, 0, z0], max: [x1, altura, z1], planta, agujeros };
+  const caja = { id, uso: d.uso, plantas: pisos, min: [x0, 0, z0], max: [x1, altura, z1], planta, agujeros };
   const distancia = Math.hypot(Math.max(0, x0 - foco[0], foco[0] - x1), Math.max(0, z0 - foco[1], foco[1] - z1));
   const capa = nave ? C.chapa : zona === 'madrid' || (zona === 'urbanizacion' && r() < .54) ? C.ladrillo :
     zona === 'norte' ? C.piedra : zona === 'castilla' && r() < .76 ? C.mampuesto : C.cal;
   const tono = elegir(tonos, r), moldura = elegir([0xfff3d9, 0xe4ddca, 0xdacdb9, 0xf7efe1], r);
   const contraste = elegir([0x2a5451, 0x345570, 0x894435, 0x4c4946], r);
   const comercio = d.uso === 'retail' || d.uso === 'commercial' || d.uso === 'comercial';
-  return { zona, llave, caja, distancia, modulo, pisos, altura, pb, nave, casa, capa, tono, moldura, contraste, comercio };
+  return { zona, llave, caja, forma, distancia, modulo, pisos, altura, pb, nave, casa, capa, tono, moldura, contraste, comercio };
 }
 
 function cubierta(e, lote, detalle) {
   const { caja, zona, nave } = e;
-  const anillos = [caja.planta, ...caja.agujeros].map(a => a.map(([x, z]) => new THREE.Vector2(x, z)));
-  const triangulos = THREE.ShapeUtils.triangulateShape(anillos[0], anillos.slice(1));
-  const puntos = anillos.flat();
+  const { anillos, triangulos, puntos } = e.forma;
   const teja = zona === 'castilla' || zona === 'urbanizacion' && e.pisos <= 3;
   const inclinada = (nave || teja) && detalle;
   let dx = 1, dz = 0, medio = 0, pendiente = 0;
@@ -311,9 +320,9 @@ function pared(e, f, lejos, patio) {
 }
 
 // Parte transferible. Sin escena, materiales, imágenes ni dependencias del DOM.
-export function datosEdificios(lista, opciones = {}) {
+export function datosEdificios(lista, opciones = {}, cache, reutilizar) {
   const z = String(opciones.zona ?? 'madrid').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const zona = ESTILOS[z] ? z : ALIAS[z] ?? 'madrid';
+  const zona = Object.hasOwn(ESTILOS, z) ? z : Object.hasOwn(ALIAS, z) ? ALIAS[z] : 'madrid';
   const semilla = marca(opciones.semilla ?? 17), foco = opciones.foco ?? [0, 0];
   const calidad = opciones.calidad ?? 'alta';
   const k = typeof calidad === 'number' ? limitar(0, 1.5, calidad) :
@@ -321,14 +330,14 @@ export function datosEdificios(lista, opciones = {}) {
   const bloques = [], cajas = [];
   for (const edificio of lista) {
     if (!edificio) continue;
-    const e = preparar(edificio, zona, semilla, foco);
+    const e = preparar(edificio, zona, semilla, foco, cache);
     if (e) { bloques.push(e); cajas.push(e.caja); }
   }
   const ocupado = medianeras(cajas), cercanas = [];
   const lotes = {
-    lejos: new Lote(Math.max(32, bloques.length * 72)),
-    obra: new Lote(k > 0 ? Math.min(196608, 8192 + bloques.length * 640) : 32),
-    vidrio: new Lote(k > 0 ? Math.min(12288, 512 + bloques.length * 64) : 32)
+    lejos: new Lote(Math.max(32, bloques.length * 114), reutilizar?.lejos),
+    obra: new Lote(k > 0 ? Math.min(196608, 8192 + bloques.length * 640) : 32, reutilizar?.obra),
+    vidrio: new Lote(k > 0 ? Math.min(12288, 512 + bloques.length * 64) : 32, reutilizar?.vidrio)
   };
   for (const e of bloques) {
     const local = e.distancia < 72 * k;
@@ -351,8 +360,10 @@ export function datosEdificios(lista, opciones = {}) {
             ocupado(cx * .72 + foco[0] * .28, cz * .72 + foco[1] * .28, e.caja);
         }
         if (lejos) f.lote = lotes.lejos;
-        const tapada = lejos ? 0 : ocupado(x + dx * ancho * .5 - dz * .32, z + dz * ancho * .5 + dx * .32, e.caja);
+        const tapada = !local ? 0 : ocupado(x + dx * ancho * .5 - dz * .32, z + dz * ancho * .5 + dx * .32, e.caja);
         pared(e, f, lejos, patio);
+        // El portal permanece en el mismo frente al mover la cámara.
+        if (local && !tapada && !patio && ancho > (e.acceso?.ancho ?? 0)) e.acceso = f;
         if (!lejos && tapada + 1.7 < e.altura && ancho > 1.1) {
           cercanas.push({ f, e, patio, distancia, tapada, llave: marca(i, e.llave) });
         }
@@ -472,7 +483,11 @@ function galeria(f, vidrio, u, y, w, h, fondo, marco, r, detalle, norte) {
   const alto = h - borde - .18;
   ventana(f, vidrio, u + .08, y + borde + .055, w - .16, alto - .11, fondo, marco, r, detalle,
     norte ? 4 : 3, norte ? 3 : 2);
-  if (!detalle) return;
+  if (!detalle) {
+    f.lado(u, y + borde, 0, fondo, alto, 0x767f82);
+    f.lado(u + w, y + borde, fondo, -fondo, alto, 0x767f82);
+    return;
+  }
   for (const izq of [true, false]) {
     const { x, z, dx, dz } = f, j = izq ? u : u + w;
     const p = [x + dx * j, z + dz * j], q = [p[0] - dz * fondo, p[1] + dx * fondo];
@@ -626,7 +641,7 @@ function fachada({ f, e, patio, distancia, llave, tapada }, vidrio, k) {
   }
   const marco = rural ? elegir([MADERA, e.contraste, 0x44332a], r) : elegir([moldura, BLANCO, HIERRO, 0x554539], r);
   const persiana = elegir([0xc3b5a3, 0xe9e9df, 0xe3d3bb, 0x977659], r);
-  const entrada = Math.floor(r() * n);
+  const entrada = e.acceso === f || rural ? Math.floor(r() * n) : -1;
   const comercio = !patio && (e.comercio || (!rural && r() < .77));
   const comercios = zona === 'costa' ? [10, 11, 12, 13, 0, 3] : [0, 1, 2, 3, 4, 5, 12, 13, 14, 15];
   const rotacion = Math.floor(r() * comercios.length);
@@ -655,7 +670,7 @@ function fachada({ f, e, patio, distancia, llave, tapada }, vidrio, k) {
       portal(f, vidrio, centro, paso, pb, e, r, media);
       if (rural && media && paso > 2.45) farol(f, centro - paso * .426, pb - .52);
     }
-    else if (comercio && pb > 2.45) local(f, e, vidrio, i, paso, r, comercios[(rotacion + i * 3) % comercios.length], media);
+    else if (comercio && pb > 2.45) local(f, e, vidrio, i, paso, r, comercios[(rotacion + i * (zona === 'costa' ? 5 : 3)) % comercios.length], media);
     else if (zona === 'urbanizacion' && i === 0 && paso > 2.64) {
       f.paño(centro - paso * .415, 0, .064, paso * .83, pb * .78, moldura, C.persiana, 1, .89);
     } else {
