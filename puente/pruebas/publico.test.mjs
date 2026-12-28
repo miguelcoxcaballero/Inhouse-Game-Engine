@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createHash, webcrypto } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
 import { dibujar } from '../directo/cuadros.mjs';
-import { recibirImagen, recibirNucleo, recibirCompacto, disponibilidad } from '../directo/recibir.mjs';
+import { recibirImagen, recibirNucleo, recibirCompacto, disponibilidad, bajarAndroid, grupos } from '../directo/recibir.mjs';
 import { Plano, posicion, segmentos } from '../directo/plano.mjs';
 import { Publico, disponible, puedeAndroid } from '../directo/publico.mjs';
 
@@ -46,7 +46,9 @@ test('el catálogo contiene solo tamaños y huellas de la base original',()=>{
   assert.equal(i.bloques.length*i.paso,i.largo);
   assert.equal(i.bloques.filter(Boolean).length,976);
   assert.equal(i.bloques.every(h=>h===null || /^[a-f0-9]{64}$/.test(h)),true);
-  assert.deepEqual(Object.keys(i).sort(),['bloques','largo','nucleo','paso','sha']);
+  assert.deepEqual(Object.keys(i).sort(),['bloques','grupos','largo','nucleo','paso','sha']);
+  assert.equal(i.grupos.length,Math.ceil(976/8));
+  assert.equal(i.grupos.every(t=>Number.isInteger(t) && t>0),true);
 });
 
 test('una base incompleta no figura como disponible y se puede reanudar sin subir nada',async t=>{
@@ -188,4 +190,60 @@ test('el teléfono vuelve a pedir el núcleo si falla su validación',async()=>{
   const r=await ctx.self.baseAndroid.archivo('assets/unkernel.wasm',{},()=>false);
   assert.equal(r.status,409);
   assert.equal(eliminado,'https://ejemplo.test/puente/directo/sistema/cache/'+'c'.repeat(64));
+});
+
+test('un reloj parado se indica como pausa y un coche detenido sigue marcando cero', t => {
+  const sim = { t:7, coche:{ x:4, z:5 } };
+  simular(t,{sim, devicePixelRatio:1, ResizeObserver:class {observe(){}}});
+  const elementos = {};
+  const raiz = {
+    querySelector:()=>({}),
+    getElementById:id=>elementos[id] ??= {lastElementChild:{style:{}}},
+  };
+  let vel=0;
+  const plano = new Plano(raiz,()=>({ lat:39,lon:-1,rumbo:90,vel,alt:12 }));
+  Object.assign(plano,{w:320,h:720,worker:{postMessage() {}}});
+  plano.actualizar(2000);
+  assert.equal(elementos.vel.textContent,'0');
+  plano.pendiente=false;
+  plano.actualizar(2800);
+  assert.equal(elementos.curso.textContent,'Este · 90°');
+  plano.actualizar(3010);
+  assert.equal(elementos.curso.textContent,'GPS en pausa');
+  assert.equal(elementos.vel.textContent,'—');
+  sim.t+=.016;
+  plano.actualizar(3030);
+  assert.equal(elementos.vel.textContent,'0');
+  assert.equal(elementos.curso.textContent,'Este · 90°');
+  sim.t+=.016;
+  vel=10;
+  plano.actualizar(3300);
+  assert.equal(elementos.vel.textContent,'36');
+});
+
+test('la descarga aparta un trozo que da 503, sigue con los demás y se rinde solo si no entra nada',async()=>{
+  const paso=1024, trozos=Array.from({length:40},(_,n)=>new Uint8Array(paso).fill(n+1)), nucleo=new Uint8Array(500).fill(7);
+  const i={sha:'c'.repeat(64),paso,largo:40*paso,bloques:trozos.map(sha),nucleo:['n',sha(nucleo)]};
+  const {gzipSync}=await import('node:zlib'), archivos={'nucleo.gz':gzipSync(nucleo)};
+  grupos(i).forEach((l,n)=>archivos[String(n).padStart(3,'0')+'.gz']=gzipSync(Buffer.concat(l.map(h=>trozos[i.bloques.indexOf(h)]))));
+  i.grupos=grupos(i).map((_,n)=>archivos[String(n).padStart(3,'0')+'.gz'].length);
+  const antes={caches:Object.getOwnPropertyDescriptor(globalThis,'caches'),navigator:Object.getOwnPropertyDescriptor(globalThis,'navigator'),fetch:Object.getOwnPropertyDescriptor(globalThis,'fetch')};
+  const pon=(k,value)=>Object.defineProperty(globalThis,k,{value,configurable:true,writable:true});
+  const nueva=()=>{ const m=new Map(); pon('caches',{open:async()=>({keys:async()=>[...m.keys()].map(url=>({url})),put:async(k,r)=>void m.set(k,await r.arrayBuffer()),match:async k=>m.has(k)?new Response(m.get(k)):undefined})}); return m; };
+  try {
+    pon('navigator',{onLine:true,storage:{estimate:async()=>({usage:0,quota:1e12})}});
+    let malos=7; const orden=[];
+    pon('fetch',async (u,o)=>{ assert.equal(o.cache,'no-store'); const n=String(u).split('/').pop(); if (n==='001.gz' && malos-->0) return new Response('',{status:503}); orden.push(n); return new Response(archivos[n]); });
+    let m=nueva(), ultimo;
+    await bajarAndroid(i,(h,t)=>ultimo=[h,t],{pausas:[5,20],limite:5000});
+    assert.equal(m.size,42); assert.equal(orden.at(-1),'001.gz'); assert.equal(ultimo[0],ultimo[1]);
+    m=nueva(); let pide=0;
+    pon('fetch',async u=>{ pide++; return String(u).endsWith('nucleo.gz')?new Response(archivos['nucleo.gz']):new Response('',{status:503}); });
+    await assert.rejects(bajarAndroid(i,()=>{},{pausas:[5],limite:150}),/sigue por donde iba/);
+    assert.equal(m.size,1); assert.ok(pide>6);
+    pon('fetch',async u=>new Response(archivos[String(u).split('/').pop()]));
+    await bajarAndroid(i,()=>{},{pausas:[5],limite:5000}); assert.equal(m.size,42);
+    m=nueva(); archivos['002.gz']=gzipSync(Buffer.alloc(8*paso));
+    await assert.rejects(bajarAndroid(i,()=>{},{pausas:[5],limite:5000}),/dañada/);
+  } finally { for (const [k,d] of Object.entries(antes)) if (d) Object.defineProperty(globalThis,k,d); else delete globalThis[k]; }
 });

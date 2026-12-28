@@ -95,3 +95,81 @@ export async function recibirCompacto(f, i, progreso, signal) {
     slice:inicio => parte('base/' + inicio/i.paso, i.paso),
   }, i, progreso, signal);
 }
+
+// Android 16 sin modificar, troceado en una rama de este mismo repositorio.
+// Cada archivo lleva ocho bloques seguidos del catálogo, comprimidos con gzip.
+const origen = 'https://raw.githubusercontent.com/miguelcoxcaballero/Inhouse-Game-Engine/android-base/';
+export const grupos = i => {
+  const l = i.bloques.filter(Boolean);
+  return Array.from({length:Math.ceil(l.length/8)}, (_,n) => l.slice(n*8,n*8+8));
+};
+const espera = ms => new Promise(ok => setTimeout(ok,ms));
+
+const CORTE = 'Se ha cortado la descarga de Android. Pulsa otra vez y sigue por donde iba.';
+const DANO = 'La descarga de Android llegó dañada. Pulsa otra vez.';
+
+// un intento, sin la caché del navegador (guardaba el 503 cinco minutos y lo repetía); si falla, descuenta lo que había sumado
+async function pedir(nombre, llega) {
+  let sumado = 0, reloj;
+  const corte = new AbortController();
+  const vivo = () => { clearTimeout(reloj); reloj = setTimeout(() => corte.abort(),30000); };
+  try {
+    vivo();
+    const r = await fetch(origen + nombre, {cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer', redirect:'error', signal:corte.signal});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const cuenta = new TransformStream({transform(b,c) { vivo(); sumado += b.byteLength; llega(b.byteLength); c.enqueue(b); }});
+    return await new Response(r.body.pipeThrough(cuenta).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  } catch (e) { llega(-sumado); throw e; }
+  finally { clearTimeout(reloj); }
+}
+
+// GitHub contesta 503 a ratos en un trozo suelto: ese se aparta, siguen los demás y se vuelve a él más tarde.
+// Solo se rinde si en `limite` ms no ha entrado ningún trozo.
+export async function bajarAndroid(i, progreso, {pausas = [2000,5000,15000,30000], limite = 150000} = {}) {
+  const cache = await abrir(i);
+  const hay = new Set((await cache.keys()).map(x => x.url));
+  const g = grupos(i), tam = i.grupos;
+  const faltan = g.map((l,n) => n).filter(n => g[n].some(h => !hay.has(llave(h))));
+  const {usage, quota} = await navigator.storage.estimate();
+  if (quota - usage < faltan.length * 8 * i.paso + 384 * 1024 ** 2) {
+    throw new Error('No hay espacio en este navegador. Libera unos 3 GB y pulsa otra vez.');
+  }
+  const total = tam.reduce((a,b) => a + b,0);
+  let hecho = total - faltan.reduce((a,n) => a + tam[n],0), error, ultimo = Date.now();
+  const llega = b => { hecho += b; progreso(Math.min(hecho,total),total); };
+  progreso(hecho,total);
+  const cola = faltan.map(n => ({nombre:String(n).padStart(3,'0') + '.gz', hashes:g[n], cuenta:llega, fallos:0, desde:0}));
+  if (!hay.has(llave(i.nucleo[1]))) cola.unshift({nombre:'nucleo.gz', hashes:null, cuenta:() => {}, fallos:0, desde:0});
+  let quedan = cola.length;
+  async function guardar(p, b) {
+    if (!p.hashes) {
+      if (!await verificarBytes(b,i.nucleo[1])) throw new Error(DANO);
+      return cache.put(llave(i.nucleo[1]),new Response(b));
+    }
+    for (const [k,h] of p.hashes.entries()) {
+      const trozo = b.slice(k*i.paso,(k+1)*i.paso);
+      if (trozo.byteLength !== i.paso || !await verificarBytes(trozo,h)) throw new Error(DANO);
+      await cache.put(llave(h),new Response(trozo));
+    }
+  }
+  async function hilo() {
+    while (quedan && !error) {
+      const t = Date.now(), k = cola.findIndex(p => p.desde <= t);
+      if (k < 0) {
+        if (t - ultimo > limite) { error ??= new Error(CORTE); break; }
+        await espera(Math.min(250,limite)); continue;
+      }
+      const p = cola.splice(k,1)[0];
+      let b;
+      try { b = await pedir(p.nombre,p.cuenta); }
+      catch {
+        if (navigator.onLine === false || Date.now() - ultimo > limite) { error ??= new Error(CORTE); break; }
+        p.desde = Date.now() + pausas[Math.min(p.fallos++,pausas.length - 1)]; cola.push(p); continue;
+      }
+      try { await guardar(p,b); ultimo = Date.now(); quedan--; } catch (e) { error ??= e; }
+    }
+  }
+  await Promise.all([hilo(),hilo(),hilo(),hilo()]);
+  if (error) throw error;
+  await cache.put(marca(i),new Response('1'));
+}
