@@ -17,6 +17,13 @@ La prueba se hizo en Linux x86_64, con Chromium 156 y Python 3.12. El equipo de 
 
 **Pendiente de confirmar en el PC.** El proxy de Cloud permitió conexiones TCP a servicios de Waze. Android encontró errores de confianza TLS. Se conservó la validación de certificados. No se aceptaron las condiciones de Waze ni se inició sesión. La navegación, el mapa, el cálculo de rutas en la app y las indicaciones por voz siguen sin verificar. La prueba web usa AOSP sin Google Play Services. También falta comprobar el acceso a la red local desde el GitHub Pages público en el equipo de destino.
 
+## Sitio público y esperas durante la carga
+
+- Se descargó el ZIP desde el panel de [la web pública](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/?movil=1) y se comprobó su contenido contra la entrega de la rama. En una ruta local con espacios, el arranque en Chromium instaló los cuatro APK y abrió Waze. Con solo el servidor, el panel ofreció abrir la pestaña de Android.
+- Con la página pública en modo por pasos, el móvil mostró Waze, dibujó 189 imágenes y envió 231 muestras de GPS. El puente mostró 36 km/h y 170° al avanzar. En esta instancia limpia se dejó la pantalla de permisos sin confirmar.
+- En la prueba continua bajo carga, la confirmación de imagen podía tardar más que los cinco segundos que se permitían al principio. Esto desconectaba el teléfono en plena carga. Con el plazo ampliado, una sola conexión se mantuvo hasta el final de la prueba de 252 segundos, con 1.519 imágenes recibidas y 636 muestras enviadas al puente. El renderizado por software solo presentó siete imágenes del teléfono y el juego avanzó 1,37 segundos de simulación. Estas cifras prueban la continuidad del transporte durante bloqueos, no la fluidez en una GPU dedicada.
+- La prueba automática de receptor lento interrumpe la lectura de la conexión de vídeo durante más de cinco segundos. Comprueba que el puente pone el GPS a cero, mantiene el cliente y vuelve a transmitir vídeo actual y coordenadas nuevas al retomar la lectura.
+
 ## Emulador oficial
 
 - Con la imagen x86_64 de Android 14 con Google APIs, API 34 revisión 14, se comprobó la traducción ARM64 mediante `libndk_translation.so`, se instaló Waze y se observó su pantalla de inicio. En Cloud se usó emulación por software sin KVM y la instalación por etapas. No se validó el recorrido dentro de Waze en este dispositivo.

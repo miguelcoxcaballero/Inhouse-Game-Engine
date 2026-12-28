@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6f2">
+  <title>Waze · Simulador de conducción</title>
+  <link rel="icon" href="/icono.svg">
+  <link rel="stylesheet" href="/estilo.css">
+  <script type="module" src="/inicio.mjs"></script>
+</head>
+<body>
+  <svg class="simbolos" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="sig" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="archivo" viewBox="0 0 24 24"><path d="M6 3h7l5 5v13H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm7 0v5h5m-6 10v-6m-3 3h6"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="candado" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 1 1 10 0v3m-5 5v2"/></symbol>
+    <symbol id="volver" viewBox="0 0 24 24"><path d="m11 5-7 7 7 7m-7-7h16"/></symbol>
+    <symbol id="altavoz" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="casa" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></symbol>
+    <symbol id="marcador" viewBox="0 0 24 24"><path d="m12 3 8 18-8-4-8 4Z"/></symbol>
+    <symbol id="encendido" viewBox="0 0 24 24"><path d="M12 2v10M6.5 5.6a9 9 0 1 0 11 0"/></symbol>
+  </svg>
+  <div id="pagina">
+    <header>
+      <div class="marca"><img src="/icono.svg" width="35" height="35" alt=""> Simulador de conducción</div>
+      <button id="ayuda" class="enlace">Cómo funciona <span>?</span></button>
+    </header>
+    <main>
+      <section id="configuracion">
+        <p class="etiqueta"><i></i> Android 16 <b>·</b> ARM64</p>
+        <h1>Waze en tu <br>simulador</h1>
+        <p class="bajada" id="resumen">Abre la app de Android en esta pestaña. El GPS sigue al coche mientras conduces.</p>
+        <div id="antes">
+          <div id="guardado" hidden>
+            <svg><use href="#check"/></svg>
+            <div><strong>Waze instalado</strong><small id="version"></small></div>
+            <button id="cambiar" class="enlace">Actualizar</button>
+          </div>
+          <label id="elegir">
+            <input id="paquete" type="file" accept=".apk,.apkm,.xapk" aria-describedby="detalleArchivo">
+            <span class="papel"><svg><use href="#archivo"/></svg></span>
+            <span><strong id="archivoNombre">Elige o arrastra Waze</strong>
+            <small id="detalleArchivo">APK completo, APKM o XAPK</small></span>
+          </label>
+          <button class="enlace" id="cancelar" hidden>Volver a la instalación guardada</button>
+          <button class="principal" id="encender" disabled><span id="accion">Iniciar Waze</span><svg><use href="#sig"/></svg></button>
+          <p class="nota"><svg><use href="#candado"/></svg>El archivo se lee en tu equipo. La instalación se guarda en este perfil del navegador.</p>
+          <details id="ajustes">
+            <summary>Ajustes del móvil</summary>
+            <div class="fila">
+              <label>Gráficos<select id="motor"><option value="auto">Automático</option><option value="gpu">WebGL 2</option><option value="cpu">Procesador</option></select></label>
+              <label>Pantalla<select id="tam"><option value="360">360 × 780</option><option value="432">432 × 936</option><option value="540">540 × 1170</option></select></label>
+            </div>
+            <button id="borrar" class="enlace peligro" hidden>Borrar este Android y sus datos</button>
+          </details>
+        </div>
+        <div id="durante" hidden>
+          <div class="carga"><span class="giro"></span><strong id="fase" role="status">Iniciando</strong><time id="tiempo">0 s</time></div>
+          <progress id="barra" max="100" aria-label="Instalación"></progress>
+          <p id="lectura" class="secundario"></p>
+          <p id="paciencia" class="secundario">Android puede tardar varios minutos en arrancar. Deja esta pestaña abierta.</p>
+          <button id="ver" class="enlace" hidden>Ver Android</button>
+        </div>
+        <div id="listo" hidden>
+          <div class="fila destinos">
+            <label id="elegirJuego">Punto de partida
+              <select id="zona">
+                <option value="circuito">Circuito</option><option value="valencia">Valencia</option>
+                <option value="madrid">Madrid</option><option value="elegir">Elegir en el mapa</option>
+              </select>
+            </label>
+            <button id="conducir" class="principal">Conducir <svg><use href="#sig"/></svg></button>
+          </div>
+          <div class="acciones">
+            <button id="probar" class="ligero">Probar GPS</button>
+            <button id="comprobar" class="ligero">Comprobar GPS</button>
+          </div>
+          <p class="secundario" id="trayecto">La prueba recorre un tramo de Valencia sin abrir el escenario 3D. <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></p>
+          <p id="diagnostico" role="status"></p>
+          <dl id="medidas">
+            <div><dt>Pantalla</dt><dd id="fps">—</dd></div>
+            <div><dt>Velocidad</dt><dd id="vel">—</dd></div>
+            <div><dt>Coche → GPS</dt><dd id="tasa">—</dd></div>
+          </dl>
+          <p class="secundario" id="fuente"></p>
+        </div>
+        <p id="alerta" role="alert" hidden></p>
+        <p id="aviso" role="status" hidden></p>
+        <button id="recargar" hidden class="ligero">Volver a empezar</button>
+        <button id="apagar" class="enlace" hidden><svg><use href="#encendido"/></svg> <span>Apagar Android</span></button>
+      </section>
+      <div id="carretera" hidden></div>
+      <aside id="terminal">
+        <div class="cabina">
+          <div class="cabecera" hidden>
+            <button id="salir" class="enlace"><svg><use href="#volver"/></svg> Volver</button><span id="dato"></span>
+          </div>
+          <div class="movil">
+            <div class="caja">
+              <canvas id="tel" width="360" height="780" aria-label="Pantalla táctil de Android"></canvas>
+              <div id="reposo">
+                <svg class="calle" viewBox="0 0 360 780" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                  <g transform="rotate(-24 180 390)" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M25-50V850M61-50V850M102-50V850M190-50V208Q190 240 220 240H510M260-50V180H510M335-50V240M388 240V500Q388 535 425 535H510M-180 52H540M-180 123H537M-180 185H135M-180 240H135M-180 309H540M-180 409H540M-170 530H140Q226 530 226 607V860M-120 590H165Q179 590 179 610V860M-130 699H540M-130 757H540M-64 489V203M-29 489V240M310 530H490M356 375V690M408 580V860M305 560V860" />
+                    <path stroke-width="7" d="M139-90V376Q139 448 228 464T345 611Q357 678 528 678M-176 367H520M-140 641H120Q263 641 263 786V897"/>
+                    <path stroke-width="4" d="M-210 496H95Q153 496 202 429L268 336Q303 289 303 196V-92M263 448V707"/>
+                  </g>
+                </svg>
+                <div class="centro"><span class="aro"><svg><use href="#marcador"/></svg></span>
+                  <span id="indicacion">GPS del simulador</span><small id="subtitulo">En espera</small>
+                </div>
+              </div>
+            </div>
+          </div>
+          <a class="licencia" href="https://codefather.dev" target="_blank" rel="noopener">Android on WebAssembly by codefather.dev</a>
+          <div id="teclas" hidden>
+            <button id="atras" title="Atrás" aria-label="Atrás"><svg><use href="#volver"/></svg></button>
+            <button id="inicio" title="Inicio" aria-label="Inicio"><svg><use href="#casa"/></svg></button>
+            <button id="abrir">Abrir Waze</button>
+            <button id="sonido" aria-label="Sonido" title="Sonido" aria-pressed="false"><svg><use href="#altavoz"/></svg></button>
+          </div>
+          <form id="escribir" hidden><input id="texto" type="text" maxlength="180" placeholder="Escribir en Android" aria-label="Escribir en Android" autocomplete="off"><button type="submit" aria-label="Enviar texto"><svg><use href="#sig"/></svg></button></form>
+        </div>
+      </aside>
+    </main>
+  </div>
+  <button id="regresar" hidden>Volver al teléfono</button>
+  <dialog id="guia" aria-labelledby="nombreGuia">
+    <form method="dialog"><button class="cerrar" aria-label="Cerrar">×</button></form>
+    <h2 id="nombreGuia">Tu móvil en la web</h2>
+    <p>Usa Chrome o Edge de escritorio actualizado, en una ventana normal. Deja unos 3 GB libres de almacenamiento y memoria suficiente para Android y el juego.</p>
+    <ol>
+      <li><b>La primera vez</b>, selecciona el paquete completo de Waze de una fuente de confianza. Se instala en el Android de este sitio.</li>
+      <li>Concede la ubicación precisa mientras usas Waze si quieres seguir al coche. La web no pide tu ubicación real. Condiciones y cuenta las decides tú.</li>
+      <li>Prepara la ruta y pulsa <b>Conducir</b>. Pulsa M para mostrar u ocultar el teléfono. Para escribir, toca el campo de Android y luego usa la barra inferior.</li>
+      <li>Al terminar, usa <b>Apagar Android</b>. La próxima vez pulsa <b>Continuar</b> en el mismo sitio y perfil. Si borras los datos del sitio o el navegador libera espacio, se pierde el teléfono.</li>
+    </ol>
+    <p>El GPS del simulador puede enviarse a Waze y Google a través del servicio de red del sitio. Usa este dispositivo para pruebas, evita introducir contraseñas y no publiques avisos de tráfico ficticios.</p>
+    <p>Proyecto independiente. <a href="https://github.com/codefather-labs/android-wasm" target="_blank" rel="noopener">Código de Android en WebAssembly</a> · <a href="https://github.com/miguelcoxcaballero/Inhouse-Game-Engine/tree/puente-waze/puente" target="_blank" rel="noopener">Código del simulador y licencias</a></p>
+  </dialog>
+  <dialog id="confirmar">
+    <h2>Borrar el teléfono</h2>
+    <p>Se eliminarán Waze, sus ajustes y los datos de este Android. El archivo original de tu equipo no se modifica.</p>
+    <form method="dialog" class="acciones"><button class="ligero" value="cancelar">Cancelar</button><button class="ligero peligro" value="borrar">Borrar teléfono</button></form>
+  </dialog>
+  <noscript>Activa JavaScript para ejecutar Android.</noscript>
+</body>
+</html>

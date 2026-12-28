@@ -111,7 +111,7 @@ async function seleccionar(archivo) {
     const resultado = await leerPaquete(archivo);
     if (turno !== seleccion) return;
     partes = resultado;
-    $('detalleArchivo').textContent = '4 APK · ARM64 · Español · ' + (archivo.size / 1048576).toFixed(1) + ' MiB';
+    $('detalleArchivo').textContent = partes.length + ' APK · ARM64 · ' + (archivo.size / 1048576).toFixed(1) + ' MiB';
   } catch (e) {
     if (turno !== seleccion) return;
     $('detalleArchivo').textContent = 'Selecciona otro archivo';
