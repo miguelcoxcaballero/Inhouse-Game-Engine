@@ -1,7 +1,7 @@
 // Alturas del terreno. De cerca, el modelo de 2 m del PNOA-LiDAR: lo sirve el IGN por WCS (en texto, con milímetros) y, si tarda o falla, el mismo LiDAR en teselas de Mapterhorn.
 // Las dos fuentes pueden venir de vuelos distintos: el borde de cada tesela sale siempre de Mapterhorn y se funde hacia dentro, así dos vecinas casan aunque cada una tenga la suya.
 // Todo se da en la cuadrícula de la tesela (Mercator); de la reproyección desde UTM 30 o Canarias (EPSG:4083) se encarga el servidor.
-const MH = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp', TER = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png', WCS = 'https://servicios.idee.es/wcs-inspire/mdt', M = 20037508.342789244;
+const MDT5 = 'https://xyz-mdt.idee.es/1.0.0/raster-dem/{z}/{x}/{y}.png', MH = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp', TER = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png', WCS = 'https://servicios.idee.es/wcs-inspire/mdt', M = 20037508.342789244;
 export const N = 512, BORDE = 16; // celdas por lado de tesela z14 (unos 3,6 m) y anchura del fundido (unos 58 m)
 const espera = ms => new Promise(r => setTimeout(r, ms)), url = (p, z, x, y) => p.replace('{z}', z).replace('{x}', x).replace('{y}', y);
 export function leerASC(b, n = N) { // rejilla ASCII dentro de una respuesta multiparte: a mano, 2 MB en unos milisegundos
@@ -13,10 +13,16 @@ export const urlWCS = (x, y, lat, n = N) => { const s = 2 * M / 2 ** 14, x0 = -M
 export function funde(H, W, n = N) { // H = Mapterhorn (se modifica), W = WCS; borde de H, interior de W, y H donde W no tiene dato
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, w = W[k]; if (w !== w || Math.abs(w - H[k]) > 60) continue; /* fuera de España el servidor rellena con ceros */ let d = (Math.min(i, j, n - 1 - i, n - 1 - j) + .5) / BORDE; d = d >= 1 ? 1 : d * d * (3 - 2 * d); H[k] += (w - H[k]) * d; } return H;
 }
+// El modelo de 2 m del IGN trae alguna mancha imposible: mesetas y franjas a decenas de metros sobre el suelo (en el Alto del León, 54 m). El de 5 m, hecho aparte, no las tiene: hace de juez.
+// Solo se corrige lo que se separa mucho de él Y además está cortado a pico; los desmontes y terraplenes nuevos, que el de 5 m no conoce, no tienen cantos verticales y se quedan.
+export function arbitra(H, I, n = N) {
+  const D = new Float32Array(n * n), V = new Uint8Array(n * n), P = []; for (let k = 0; k < n * n; k++) D[k] = Math.abs(H[k] - I[k]); for (let k = 0; k < n * n; k++) { if (D[k] < 12) continue; const x = k % n, y = (k - x) / n; if (x && Math.abs(H[k] - H[k - 1]) > 9 || x < n - 1 && Math.abs(H[k] - H[k + 1]) > 9 || y && Math.abs(H[k] - H[k - n]) > 9 || y < n - 1 && Math.abs(H[k] - H[k + n]) > 9) { V[k] = 1; P.push(k); } }
+  const pon = k => { if (!V[k] && D[k] > 7) { V[k] = 1; P.push(k); } }; for (let q = 0; q < P.length; q++) { const k = P[q], x = k % n; if (x) pon(k - 1); if (x < n - 1) pon(k + 1); if (k >= n) pon(k - n); if (k < n * n - n) pon(k + n); } for (const k of P) { const t = Math.min(1, (D[k] - 7) / 5); H[k] += (I[k] - H[k]) * t; } return P.length;
+}
 export class Alturas {
   constructor(baja, lat) { this.baja = baja; this.lat = lat; this.cola = []; this.vivos = 0; this.malas = 0; this.est = { wcs: 0, cache: 0, mapterhorn: 0, terrarium: 0, fallos: 0, tarde: 0, msWcs: [] }; this.ca = self.caches?.open('lidar-es-1').catch(() => null); }
   async tesela(z, x, y, fuentes = [MH, TER]) { // imagen con la altura en RGB
-    for (const f of fuentes) { const r = await this.baja(url(f, z, x, y)).catch(() => null); if (!r) continue; const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }).catch(() => null); if (!b) continue; const n = b.width, c = new OffscreenCanvas(n, n), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); b.close(); const d = g.getImageData(0, 0, n, n).data, H = new Float32Array(n * n); for (let i = 0; i < n * n; i++) H[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768; return { H, n, f }; } return null;
+    for (const f of fuentes) { const r = await this.baja(url(f, z, x, y)).catch(() => null); if (!r) continue; const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }).catch(() => null); if (!b) continue; const n = b.width, c = new OffscreenCanvas(n, n), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); b.close(); const d = g.getImageData(0, 0, n, n).data, H = new Float32Array(n * n); if (f === MDT5) for (let i = 0; i < n * n; i++) H[i] = d[i * 4 + 3] ? (d[i * 4] * 65536 + d[i * 4 + 1] * 256 + d[i * 4 + 2]) * .1 - 1e4 : NaN; else for (let i = 0; i < n * n; i++) H[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768; return { H, n, f }; } return null;
   }
   async base(x, y) { // Mapterhorn a z15 (1,8 m), promediado a la rejilla; si falta, la tesela z14, y si no, Terrarium
     const q = await Promise.all([[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => this.tesela(15, 2 * x + a, 2 * y + b, [MH]))), H = new Float32Array(N * N); if (q.every(t => t?.n === N)) { this.est.mapterhorn++; const m = N / 2; q.forEach((t, k) => { const ox = k & 1 ? m : 0, oy = k > 1 ? m : 0, h = t.H; for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const a = j * 2 * N + i * 2; H[(oy + j) * N + ox + i] = (h[a] + h[a + 1] + h[a + N] + h[a + N + 1]) / 4; } }); return H; }
@@ -27,7 +33,8 @@ export class Alturas {
     while (this.vivos >= 2) await new Promise((r, f) => this.cola.push([r, f])); this.vivos++; const t0 = performance.now(); try { for (let i = 0; ; i++) { try { const r = await fetch(u, { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw Error('WCS ' + r.status); const H = leerASC(new Uint8Array(await r.arrayBuffer())); this.malas = 0; this.est.msWcs.push(Math.round(performance.now() - t0)); ca?.put(u, new Response(H)).then(() => this.poda(ca)).catch(() => { }); return H; } catch (e) { this.malas++; this.est.fallos++; if (i > 0 || this.malas > 3) throw e; await espera(900); } } } finally { this.vivos--; this.cola.shift()?.[0](); }
   }
   async poda(ca) { const k = await ca.keys(); for (let i = 0; i < k.length - 90; i++) await ca.delete(k[i]); } // unos 90 MB como mucho
-  async dem(x, y, plazo) { // plazo: ms que se espera al IGN antes de seguir con Mapterhorn; lo que llegue tarde queda guardado para la próxima vez
+  async dem(x, y, plazo) { const juez = this.tesela(14, x, y, [MDT5]), r = await this.junta(x, y, plazo), j = r.n === N && await Promise.race([juez, espera(2500)]); if (j?.n === N && j.H[0] === j.H[0]) this.est.manchas = (this.est.manchas || 0) + arbitra(r.H, j.H); return r; }
+  async junta(x, y, plazo) { // plazo: ms que se espera al IGN antes de seguir con Mapterhorn; lo que llegue tarde queda guardado para la próxima vez
     const u = urlWCS(x, y, this.lat), pw = this.pide(u).catch(() => null), H = await this.base(x, y); let W = null; if (plazo > 0) W = await Promise.race([pw, espera(plazo)]); if (W && H) { this.est.wcs++; return { H: funde(H, W), n: N }; } if (!W) this.est.tarde++; if (H) return { H, n: N }; W ||= await pw; if (W) { for (let i = 0; i < W.length; i++) if (W[i] !== W[i]) W[i] = 0; return { H: W, n: N }; } return { H: new Float32Array(4), n: 2 };
   }
 }
