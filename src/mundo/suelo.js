@@ -58,7 +58,7 @@ function matCalzada(s0) {
   const rodada = max(rod(c1), rod(c2).mul(dos)); as.c = as.c.mul(mix(1, T.t([1.10, 1.02, .88, .76, .86, .80, .74]), rodada.mul(.9))); as.r = as.r.sub(rodada.mul(T.t([.16, .06, .09, .13, .09, .07, .10]))); as.n = as.n.mul(mix(1, .6, rodada));
   const goteo = exp(a.sub(c1).pow(2).mul(-5)).add(exp(a.sub(c2).pow(2).mul(-5)).mul(dos)); as.c = as.c.mul(mix(1, .86, goteo.mul(r2.r)));
   as = gasta(as, { p, s, u, e: pave.sub(a), rod: rodada, eje: abs(a.sub(c1)).min(abs(a.sub(c2)).add(float(1).sub(dos).mul(9))), urb, T, parada: smoothstep(16, 3, abs(cebra)).mul(urb), r1, r2, r3, fu, limpio: step(.5, aut) });
-  { const on = r3.r.sub(.5).mul(.10).add(r2.a.sub(.5).mul(.7)); const j = franja(a, div.add(on.mul(.4)).add(.22), .03, fu).mul(smoothstep(.52, .6, r1.b)); as.c = mix(as.c, vec3(.02), j.mul(.8)); as.r = mix(as.r, .5, j); }
+  { const on = r3.r.sub(.5).mul(.10).add(r2.a.sub(.5).mul(.7)); const j = franja(a, div.add(on.mul(.4)).add(.22), .03, fu).mul(smoothstep(.52, .6, r1.b)); as.c = mix(as.c, vec3(.010), j.mul(.8)); as.r = mix(as.r, .5, j); }
   // --- marcas viales
   const trazo = (per, on, desf = 0) => { const f = fract(s.add(desf).div(per)).mul(per); return clamp(min(f, float(on).sub(f)).div(fs).add(.5), 0, 1); };
   const dA = trazo(17, 5), dC = trazo(12.5, 3.5), dV = trazo(7.5, 2); const disc = mix(mix(dC, dA, step(.5, aut)), dV, urb);

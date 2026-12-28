@@ -9,11 +9,11 @@ import { T, capa, altura, ruido } from './base.js';
 const az2 = i => fract(sin(vec2(i.mul(12.9898).add(1.7), i.mul(78.233).add(4.1))).mul(43758.5453));
 export const azar = v => fract(sin(dot(v, vec2(12.9898, 78.233))).mul(43758.545));
 export function tesela(k, p0, { nk = 1, piezas = 0, peso = null, escala = 1 / 16, canal = 'r' } = {}) {
-  const p = vec2(p0).toVar(), gx = dFdx(p).toVar(), gy = dFdy(p).toVar(), v = texture(T.ruido, p.mul(escala))[canal].mul(9).toVar();
+  const p = vec2(p0).toVar(), gx = dFdx(p).toVar(), gy = dFdy(p).toVar();
   const m = Fn(() => {
     const C = vec4(0).toVar(), N = vec2(0).toVar();
     const lee = () => {
-      const i = floor(v), f = fract(v), d = x => { const o = az2(x); return piezas ? floor(o.mul(piezas)).div(piezas) : o; }, da = d(i), db = d(i.add(1)), b = step(.5, f), uno = q => { const e = capa(k, q, 1, gx, gy); return [vec4(e.c, e.r), e.n]; };
+      const v = texture(T.ruido, p.mul(escala)).grad(gx.mul(escala), gy.mul(escala))[canal].mul(9).toVar(), i = floor(v), f = fract(v), d = x => { const o = az2(x); return piezas ? floor(o.mul(piezas)).div(piezas) : o; }, da = d(i), db = d(i.add(1)), b = step(.5, f), uno = q => { const e = capa(k, q, 1, gx, gy); return [vec4(e.c, e.r), e.n]; };
       const [c1, n1] = uno(p.add(mix(da, db, b))); C.assign(c1); N.assign(n1);
       If(abs(f.sub(.5)).lessThan(.22), () => { const [c2, n2] = uno(p.add(mix(db, da, b))), l = vec3(.33), t = smoothstep(-.17, .17, f.sub(.5).mul(b.mul(2).sub(1)).negate().add(dot(c2.rgb.sub(c1.rgb), l).mul(.9))); /* funde por el dibujo: asoma antes lo claro (árido, pieza) que la junta */ C.assign(mix(c1, c2, t)); N.assign(mix(n1, n2, t)); });
     };
