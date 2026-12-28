@@ -4,6 +4,8 @@ import {generales} from './generales.js';
 import {carriles} from './carriles.js';
 import {servicios} from './servicios.js';
 import {paneles} from './paneles.js';
+import {auxiliares} from './emergencia.js';
+import {avisos} from './control.js';
 
 export function indicacion(c,datos={},fondo=B) {
   const m=medidas(c,'convencional',datos);
@@ -14,6 +16,8 @@ export function indicacion(c,datos={},fondo=B) {
   else if(n<100)carriles(g,n,l,datos,fondo);
   else if(n<200)servicios(g,n,l,datos);
   else if(n>=800&&n<900)paneles(g,n,l,datos);
+  else if(n>=900&&n<=990)auxiliares(g,n,l,datos);
+  else if(n>=991)avisos(g,n,l,datos);
   else throw new RangeError('Señal de indicación sin trazar: '+c);
   return g;
 }

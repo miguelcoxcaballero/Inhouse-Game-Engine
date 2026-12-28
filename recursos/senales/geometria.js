@@ -32,6 +32,10 @@ function contornos(m,datos) {
       if(m.codigo==='P-11a')cruces.push([[0,87.6],[3.5,75.6],[50,51.8],[96.5,75.6],[100,87.6],[88,91.6],[50,72.3],[12,91.6]]);
       return cruces.map(lista=>lista.map(([x,y])=>[x/100,y/h]));
     }
+    case 'salida': {
+      const p=poligono([[0,10],[6,0],[69,0],[100,50],[69,100],[6,100],[0,90]]);
+      return [m.codigo==='S-990b'?p.map(([x,y])=>[1-x,y]):p];
+    }
     case 'flecha': {
       const p=poligono([[0,0],[88,0],[100,50],[88,100],[0,100]]);
       return [datos.sentido==='izquierda'?p.map(([x,y])=>[1-x,y]):p];
@@ -135,7 +139,7 @@ export function fundir(entradas) {
   let nv=0,ni=0;
   for(const item of entradas) {
     const {m,datos}=item;
-    const id=[m.forma,m.ancho,m.alto,m.altura,datos.sinPoste,datos.sentido,datos.izquierda,datos.azul].join('/');
+    const id=[m.forma,m.forma==='salida'?m.codigo:'',m.ancho,m.alto,m.altura,datos.sinPoste,datos.sentido,datos.izquierda,datos.azul].join('/');
     if(!cache.has(id))cache.set(id,plantilla(m,datos));
     item.partes=cache.get(id);
     for(const {geo} of item.partes){

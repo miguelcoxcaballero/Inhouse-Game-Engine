@@ -20,7 +20,7 @@ export class Trazo {
     this.path(d,color,grosor,extremo,union);
   }
   caja(x,y,w,h,color=N,r=0) {
-    r = Math.min(r,w/2,h/2);
+    r = Math.max(0,Math.min(r,w/2,h/2));
     this.path(r ? 'M'+(x+r)+' '+y+'h'+(w-2*r)+'q'+r+' 0 '+r+' '+r+
       'v'+(h-2*r)+'q0 '+r+' '+(-r)+' '+r+'h'+(2*r-w)+'q'+(-r)+' 0 '+(-r)+' '+(-r)+
       'v'+(2*r-h)+'q0 '+(-r)+' '+r+' '+(-r)+'Z' : 'M'+x+' '+y+'h'+w+'v'+h+'h'+(-w)+'Z',color);

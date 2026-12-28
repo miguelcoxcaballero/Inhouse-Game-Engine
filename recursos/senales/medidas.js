@@ -73,7 +73,7 @@ function formato(c,n,i,k,datos) {
     if(n===6||c==='R-308e'||n===309||n===504)return [k,k,'rectangulo'];
     return [k,k,'circulo'];
   }
-  if(fijas.has(c))return [...fijas.get(c),n>=574&&n<=575?'hito':'rectangulo'];
+  if(fijas.has(c))return [...fijas.get(c),n===990?'salida':n>=574&&n<=575?'hito':'rectangulo'];
   if(grandes.has(c))return [...grandes.get(c).map(q=>q*(i===0?1:.75)),'rectangulo'];
   if(convencionales.has(c))return [...convencionales.get(c).map(q=>q*k/.9),'rectangulo'];
   if(n>=100&&n<=129)return [k,1.5*k,'rectangulo'];
