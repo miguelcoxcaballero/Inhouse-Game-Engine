@@ -118,13 +118,14 @@ function calles(datos, zona, materiales, ruta, luces) {
   let estado = 513701;
   const r = () => (estado = Math.imul(1664525, estado) + 1013904223 >>> 0) / 4294967296;
   campo.capa = jardin ? 2 : 0;
-  campo.cara(V(-ancho, -.025, ancho), V(ancho * 2, 0, 0), V(0, 0, -ancho * 2),
+  const inicio = costa ? 48 - ancho * .12 : ancho;
+  campo.cara(V(-ancho, -.025, inicio), V(ancho * 2, 0, costa ? ancho * .24 : 0), V(0, 0, -ancho * 2),
     jardin ? 0xaeba8d : 0xf0eae4, ancho * .82, ancho * .82);
   if (costa) {
     // Franja orientativa de playa y agua al sur de la avenida del paseo.
     campo.capa = 3;
-    campo.cara(V(-ancho, -.022, ancho), V(ancho * 2, 0, 0), V(0, 0, -ancho + 34), 0x4296ac);
-    campo.cara(V(-ancho, -.021, 124 - ancho * .12), V(2 * ancho, 0, ancho * .24), V(0, 0, -76), 0xf1d8a5);
+    campo.cara(V(-ancho, -.025, 124 + ancho * .88), V(2 * ancho, 0, ancho * .24), V(0, 0, -ancho), 0x4296ac);
+    campo.cara(V(-ancho, -.025, 124 - ancho * .12), V(2 * ancho, 0, ancho * .24), V(0, 0, -76), 0xf1d8a5);
     campo.cara(V(-ancho, -.02, 126 - ancho * .12), V(2 * ancho, 0, ancho * .24), V(0, 0, -2.6), 0xe9f9ee);
   }
   campo.capa = rural ? 0 : 1;
