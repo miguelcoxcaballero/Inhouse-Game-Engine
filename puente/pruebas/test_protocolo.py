@@ -187,6 +187,31 @@ class Protocolo(unittest.IsolatedAsyncioTestCase):
                 await asyncio.wait_for(ws.wait_closed(), 2)
                 self.assertEqual(ws.close_code, 1008)
 
+    async def test_pausa_de_carga_detiene_gps_sin_perder_el_telefono(self):
+        async with self.abrir() as ws:
+            await self.iniciar(ws)
+            await ws.send(json.dumps(GPS))
+            await hasta(lambda: self.movil.posicion == GPS)
+            ws.transport.pause_reading()
+            try:
+                # El antiguo límite de 5 s hacía que desapareciera el teléfono.
+                await hasta(lambda: self.movil.posicion["vel"] == 0, 3)
+                await asyncio.sleep(4.4)
+                self.assertEqual(len(self.puente.clientes), 1)
+                self.assertIsNotNone(self.puente.conductor)
+                producidas = len(self.movil.imagenes)
+            finally:
+                ws.transport.resume_reading()
+            muestra = dict(GPS, t=GPS["t"] + 6000, vel=11.5)
+            await ws.send(json.dumps(muestra))
+            await hasta(lambda: self.movil.posicion == muestra)
+            # Las imágenes generadas durante el bloqueo no se quedan en cola.
+            async with asyncio.timeout(3):
+                while True:
+                    imagen = await ws.recv()
+                    if self.movil.imagenes[imagen] >= producidas:
+                        break
+
     async def test_descarte_con_receptor_lento(self):
         async with self.abrir() as ws:
             await self.iniciar(ws)
