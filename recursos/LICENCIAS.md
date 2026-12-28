@@ -6,6 +6,7 @@ Hojas de plátano y tilo: ambientCG LeafSet027 y LeafSet004 (https://ambientcg.c
 Cielo: kloofendal_48d_partly_cloudy_puresky. Follaje: pine_tree_01, island_tree_01, shrub_02, shrub_03, shrub_04.
 
 Detector de vehículos: YOLOX-nano (Megvii, https://github.com/Megvii-BaseDetection/YOLOX), licencia Apache 2.0, pesos COCO originales; solo se ha cambiado el tamaño de entrada a 512×288.
+Red de líneas del carril (`recursos/modelos/carril-real.onnx`): propia, entrenada con imágenes del simulador, carretera generada y fotos de salpicadero de colaboradores de KartaView (https://kartaview.org), licencia CC BY-SA 4.0. Las fotos no se distribuyen.
 Ejecución: onnxruntime-web 1.31.1 (Microsoft), licencia MIT. three.js r188, licencia MIT.
 
 Mapa real de España (`?mapa=es`, se descarga al jugar):

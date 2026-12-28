@@ -1,0 +1,129 @@
+:root {
+  color-scheme: light;
+  --tinta: #0c3035;
+  --verde: #006f60;
+  --fondo: #f5f7f5;
+  --linea: #d7e1dc;
+  --gris: #536868;
+  font: 16px/1.5 "Segoe UI Variable", "Segoe UI", "Inter", system-ui, sans-serif;
+  color: var(--tinta);
+  background: var(--fondo);
+}
+* { box-sizing: border-box }
+body, h1, h2, p { margin: 0 }
+[hidden], .simbolos { display: none !important }
+svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; width: 20px; height: 20px; flex-shrink: 0 }
+button, input, a { font: inherit }
+button, a, .logo, .logo span, .linea, .barra, .derecha, .indicador, .etiqueta, .icono, #elegir, .discreto,
+.botonera, .linea strong, .teclas, footer, .compartir { display: flex; align-items: center }
+button, .primario, #elegir { transition: background .16s, color .16s, border-color .16s }
+button, .primario, .icono { justify-content: center; gap: 10px; white-space: nowrap }
+button, .primario { padding: 12px 19px; border: 1px solid var(--linea); border-radius: 12px; font-size: 15px; font-weight: 650; color: var(--tinta); background: white; cursor: pointer }
+a { color: var(--verde); text-decoration: none; gap: 5px; font-weight: 600 }
+button:hover:not(:disabled) { background: #e8eeeb }
+a:hover:not(.primario) { text-decoration: underline }
+a:focus-visible, button:focus-visible, label:focus-within { outline: 3px solid #009c80; outline-offset: 4px }
+button:disabled { cursor: not-allowed }
+header { background: #fff; border-bottom: 1px solid var(--linea) }
+.barra, .linea, footer { justify-content: space-between }
+.barra { margin: auto; width: min(1120px, 90vw); height: 77px }
+.logo { font-size: 21px; font-weight: 740; gap: 12px; letter-spacing: -.8px }
+.logo span { width: 39px; height: 39px; border-radius: 12px; justify-content: center; color: #b6f5dc; background: #0b393c }
+.logo svg { width: 29px; height: 29px; stroke-width: 2.3 }
+.derecha { gap: 24px }
+.simple { background: transparent; padding: 7px 10px; font-size: 14px; gap: 7px; color: var(--tinta); border: none }
+.simple svg { width: 18px }
+.indicador { font-size: 13px; font-weight: 610; gap: 9px; color: var(--gris) }
+.indicador:before { content: ''; width: 8px; height: 8px; flex-shrink:0; border-radius: 50%; background: #92a4a0; box-shadow: 0 0 0 4px #eff3f0 }
+.indicador.bien:before { background: #00a478; box-shadow: 0 0 0 4px #dff7eb }
+main { width: min(1030px, 89vw); margin: 0 auto; display: grid; grid-template-columns: minmax(350px, 1.15fr) minmax(300px, 1fr); align-items: center; gap: 8%; min-height: calc(100svh - 78px); padding: 30px 0 }
+.controles { max-width: 485px; padding: 14px 0 }
+.etiqueta { font-size: 11px; color: var(--verde); font-weight: 740; letter-spacing: 1.5px; gap: 10px; margin-bottom: 16px }
+.etiqueta i { width: 3px; height: 3px; border-radius: 3px; background: #76a79c }
+h1 { font-size: clamp(32px, 3.5vw, 46px); line-height: 1.1; letter-spacing: -.052em; font-weight: 735; text-wrap: balance }
+.intro { font-size: 17px; color: var(--gris); line-height: 1.55; margin: 14px 0 29px; text-wrap: pretty; max-width: 45ch }
+#elegir { background: white; padding: 25px 22px; border: 1.5px dashed #92aba3; border-radius: 15px; cursor: pointer; gap: 17px; position: relative; overflow: hidden }
+#elegir:hover, #elegir.encima { background: #ecf8f2; border-color: var(--verde) }
+#elegir input { position: absolute; width: 1px; height: 1px; opacity: 0 }
+#elegir .texto { min-width: 0 }
+#archivoNombre { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 640; letter-spacing: -.3px }
+small { font-size: 13px; color: var(--gris) }
+.icono { padding: 13px; background: #e5f6ef; border-radius: 13px; color: var(--verde) }
+.icono svg { width: 24px; height: 24px }
+.primario { font-size: 16px; height: 53px; background: var(--verde); color: white; border-color: transparent; font-weight: 660 }
+.primario:hover:not(:disabled) { background: #005348 }
+.primario:disabled { background: #dbe5e1; color: #657f7a }
+#encender { width: 100%; margin-top: 15px }
+.discreto { font-size: 13px; color: var(--gris); gap: 9px; align-items: flex-start; line-height: 1.55; margin-top: 15px }
+.discreto svg { width: 16px; height: 16px; margin-top: 2px }
+footer { margin-top: 29px; padding-top: 20px; border-top: 1px solid var(--linea); color: var(--gris); font-size: 13px; flex-wrap: wrap; gap: 9px }
+footer svg { width: 16px; height: 16px }
+.dispositivo { position: relative; display: flex; align-items: center; flex-direction: column; padding: 0 12px }
+.dispositivo::before { content: ''; position: absolute; inset: 3% -9%; z-index: -1; border-radius: 48%; background: radial-gradient(ellipse at center,#deefe6 0%, transparent 72%) }
+.marco { width: clamp(235px, calc((100svh - 244px) * .46154), 329px); max-width: 100%; background: #0c1518; border: 2px solid #3b4a4b; padding: 7px; border-radius: 37px; box-shadow: 0 20px 46px -18px #133e3c70, 0 3px 8px #18342a17; position: relative }
+.marco:before, .marco:after { content: ''; position: absolute; background: #39494c; width: 3px; border-radius: 3px; top: 20%; height: 12%; left: -4px }
+.marco:after { left: auto; right: -4px; top: 28%; height: 8% }
+.cristal { border-radius: 27px; overflow: hidden; aspect-ratio: 540 / 1170; background: #092d32; position: relative }
+#pantalla { display: block; width: 100%; height: 100%; touch-action: none; cursor: pointer; user-select: none }
+.inicioTelefono { position: absolute; inset: 0; display: grid; place-items: center; color: #cef4e8; background: radial-gradient(ellipse at 70% 20%, #16575a, #082e33 80%); overflow: hidden }
+.calles { color: #86c1b534; position: absolute; width: 100%; height: 100% }
+.brujula { width: 27%; aspect-ratio: 1; background: #97e6c6; box-shadow: 0 0 0 11px #4fc4a63a, 0 0 0 28px #4fc4a619; color: #0a393a; border-radius: 50%; display: grid; place-items: center; z-index: 1; transform:rotate(-14deg) }
+.brujula svg { width: 52%; height: 52%; fill: currentColor; transform: translate(-2%,2%) }
+#mensajeMovil { position: absolute; bottom: 8%; font-size: 13px; font-weight: 600; background: #082e33de; padding: 6px 14px; border-radius: 30px }
+.credito { display: block; margin-top: 15px; color: #45645e; font-weight: 500; font-size: 13px; text-align: center; text-decoration: underline; text-underline-offset: 3px }
+.teclas { gap: 8px; margin-top: 12px }
+.teclas button { border-radius: 24px; padding: 8px 16px }
+.teclas + .credito { margin-top: 12px }
+#carga, .mediciones { padding: 21px; background: white; border: 1px solid var(--linea); border-radius: 17px }
+.linea { gap: 9px }
+.linea strong { gap: 9px; letter-spacing: -.3px; font-weight: 660 }
+.linea strong svg { color: var(--verde) }
+progress { display: block; width: 100%; height: 7px; margin: 18px 0; border: none; border-radius: 8px; overflow: hidden; accent-color: var(--verde) }
+progress::-webkit-progress-bar { background-color: #e0eee9 }
+progress::-webkit-progress-value { background: var(--verde); border-radius: 8px; transition: width .2s }
+#porcentaje { font-variant-numeric: tabular-nums; color: var(--verde); font-weight: 650 }
+.valores { display: flex; gap: 10px; justify-content: space-between; margin: 21px 0; font-variant-numeric: tabular-nums }
+.valores b { font-size: 26px; letter-spacing: -.9px; display: block }
+.valores em { font-size: 13px; font-style: normal; color: var(--gris); letter-spacing: normal }
+.abajo { border-top: 1px solid var(--linea); padding-top: 13px; font-size: 13px; color: var(--gris); font-variant-numeric: tabular-nums; flex-wrap: wrap }
+#comprobar { color: var(--verde); margin: 8px 0 -7px -8px; padding: 6px 8px; font-size: 13px }
+#comprobar svg { width: 16px; height: 16px }
+#lectura { display: block; margin-top: 13px; color: var(--gris); font-size: 13px; white-space: pre-line; font-variant-numeric: tabular-nums }
+.botonera { margin: 18px 0; gap: 11px }
+.botonera > * { flex: 1; height: 50px }
+.compartir { gap: 9px; font-size: 14px; font-weight: 550; cursor: pointer }
+.compartir input { width: 18px; height: 18px; accent-color: var(--verde); margin:0; cursor: pointer }
+.aviso { background: #fff2d6; color: #754416; padding: 13px 15px; font-size: 14px; border-radius: 12px; margin: 16px 0; overflow-wrap: anywhere }
+dialog { width: min(510px,92vw); margin: auto; border: 1px solid var(--linea); border-radius: 20px; color: var(--tinta); padding: 25px; box-shadow: 0 12px 70px #11282230 }
+dialog::backdrop { background: #0e292c70 }
+dialog h2 { font-size: 22px; letter-spacing: -.6px }
+dialog li, dialog p, dialog a { font-size: 14px; margin-top: 12px }
+dialog ol { padding-left: 1.5em }
+dialog p { color: var(--gris) }
+@media (max-width: 815px) {
+  main { grid-template-columns: minmax(0,1fr); width: min(91vw,500px); padding: 26px 0; gap: 28px }
+  .barra { height: 65px; width: 92vw }
+  .derecha { gap: 12px }
+  .controles { margin: auto; width: 100% }
+  .logo { font-size: 18px; gap: 8px }
+  .logo span { width: 32px; height: 32px }
+  .logo svg { width: 23px }
+  #ayudaBtn { font-size: 0; gap:0; padding: 5px }
+  .marco { width: min(72vw,300px) }
+  .dispositivo::before { inset: 2% 0 }
+  .etiqueta, .indicador { font-size: 11px }
+  .intro { font-size: 16px }
+  #elegir, #carga, .mediciones { padding: 17px }
+  .botonera > * { font-size: 14px; gap: 5px; padding: 8px }
+  #elegir { gap: 11px }
+  #elegir small { font-size: 12px }
+  .icono { padding: 9px }
+  .valores small { font-size: 11px }
+  .valores b { font-size: 22px }
+  footer { margin-top: 19px }
+}
+@media (max-width: 355px) {
+  .botonera { flex-direction: column; align-items: stretch }
+  .linea { flex-wrap:wrap }
+  .indicador { max-width: 105px }
+}

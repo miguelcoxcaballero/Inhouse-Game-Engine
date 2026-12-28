@@ -21,3 +21,10 @@ temp/
 .ruff_cache/
 capturas/
 .env
+*.ext4
+*.erofs
+*.kwsnap
+*.kwsnap.gz
+*.kwsparse.gz
+*.parte
+*.wasm
