@@ -4,11 +4,16 @@ import { Plano } from './plano.mjs';
 const carpeta = new URL('./',import.meta.url);
 const recurso = n => new URL(n,carpeta);
 export const enWeb = true;
+// El GPS del simulador solo necesita el lienzo y su worker. Si el navegador
+// no puede iniciar Android, sigue estando disponible en el mismo móvil.
 export function disponible() {
-  return !!(isSecureContext && navigator.serviceWorker && navigator.storage &&
-    navigator.locks && globalThis.indexedDB?.databases && WebAssembly.Suspending &&
-    globalThis.OffscreenCanvas && HTMLCanvasElement.prototype.transferControlToOffscreen &&
-    globalThis.DecompressionStream && globalThis.MessageChannel);
+  return !!(globalThis.Worker && globalThis.ResizeObserver && globalThis.OffscreenCanvas &&
+    globalThis.HTMLCanvasElement?.prototype.transferControlToOffscreen);
+}
+export function puedeAndroid() {
+  return !!(disponible() && globalThis.isSecureContext && navigator.serviceWorker &&
+    navigator.storage && navigator.locks && globalThis.indexedDB?.databases &&
+    globalThis.WebAssembly?.Suspending && globalThis.DecompressionStream && globalThis.MessageChannel);
 }
 
 async function activar() {
@@ -81,13 +86,15 @@ export class Publico {
       b.addEventListener('keydown',e => e.stopPropagation());
     }
     addEventListener('message',e => {
-      if (e.origin !== location.origin || e.source !== this.marco?.contentWindow || !e.data) return;
+      if (!this.marco || e.origin !== location.origin || e.source !== this.marco.contentWindow || !e.data) return;
       const m = e.data;
       if (m.k === 'android.coche' && e.ports.length === 1) {
         this.cerrarPuerto();
         this.puerto = e.ports[0];
         this.puerto.onmessage = () => { this.pendiente = false; };
-        this.reloj = setInterval(() => this.tick(),30);
+        // A 20 ms hay margen para que el receptor tarde en contestar y
+        // para las esperas del simulador. Se limita a una muestra en vuelo.
+        this.reloj = setInterval(() => this.tick(),20);
         this.tick();
       } else if (m.k === 'android.estado' && typeof m.texto === 'string') {
         this.estado = [m.texto, m.color];
@@ -109,6 +116,12 @@ export class Publico {
     this.$('retry').hidden = true;
     const texto = this.$('aviso');
     texto.hidden = false;
+    if (!puedeAndroid()) {
+      this.estado = ['Solo GPS','medio'];
+      this.informar();
+      texto.textContent = 'Para abrir Waze, usa Chrome o Edge de escritorio actualizado con los datos del sitio activados. Puedes usar el GPS del coche aquí mismo.';
+      return;
+    }
     texto.textContent = 'Preparando el móvil…';
     this.cargando = true;
     try {
