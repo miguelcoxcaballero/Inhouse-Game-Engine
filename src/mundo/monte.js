@@ -1,10 +1,10 @@
 // El monte: lo que cubre las laderas a cualquier distancia. De cerca hay plantas de verdad (plantas.js); entre ellas y a lo lejos, copas y matas vistas desde arriba, roca que aflora, pedreras, cárcavas, sendas y parcelas. Común al circuito y al mapa de España.
 import * as THREE from 'three';
-import { texture, vec2, vec3, float, mix, smoothstep, abs, floor, fract, max, min, sin, dot, positionWorld, cameraPosition, normalWorldGeometry, uniform } from 'three/tsl';
-import { T, ruido, capa, mezcla, franja } from './base.js';
+import { vec2, vec3, float, mix, smoothstep, abs, floor, fract, max, min, sin, dot, positionWorld, cameraPosition, normalWorldGeometry, uniform } from 'three/tsl';
+import { ruido, capa, mezcla, franja } from './base.js';
 export const clima = uniform(new THREE.Vector2(.25, 0)); // x: 0 secano, 1 cornisa cantábrica
 export const pon = (lat, lon, alto) => { const h = lat > 42.9 && lon < -1.2 || lat > 41.9 && lon < -7.4 ? 1 : lat > 42.2 && lon > 0 ? .7 : lat > 42.3 ? .55 : lat > 40.8 && lon > 1.2 ? .45 : lat < 38.6 ? .12 : .25; clima.value.set(Math.min(1, h + Math.max(0, alto - 900) / 2500), 0); };
-const gris = (c, k) => mix(vec3(dot(c, vec3(.3, .59, .11))), c, k), con = (k, p, nk) => { const i = T.capa[k], c = texture(T.color, p).depth(i), q = texture(T.normal, p).depth(i); return { c: c.rgb, a: c.a, n: q.xy.mul(2).sub(1).mul(nk), r: q.z, o: q.w }; };
+const gris = (c, k) => mix(vec3(dot(c, vec3(.3, .59, .11))), c, k), con = capa;
 export const distancia = () => positionWorld.sub(cameraPosition).length();
 // Todas las repeticiones dividen a 2048 m: el origen del mapa se mueve en múltiplos de eso
 export function ruidosMonte(p) { const a = ruido(p.div(1024)), b = ruido(p.yx.div(256).add(.37)), c = ruido(p.div(64)), d = ruido(p.yx.div(16).add(.19)); return { a, b, c, d }; }
