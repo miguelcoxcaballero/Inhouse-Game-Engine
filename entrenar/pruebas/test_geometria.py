@@ -60,3 +60,12 @@ class Proyeccion(unittest.TestCase):
         np.testing.assert_array_equal(y[:, :, 2], marcas()[::-1, :, 2])
         x = 639 - marcas()[::-1, :, 0] + 12 + 0.1 * (FILAS - 180)
         np.testing.assert_allclose(y[:, :, 0], x)
+
+    def test_espejo_recorta_posiciones_subpixel_fuera_del_sensor(self):
+        y = marcas()
+        y[3, :, 0] = 639.75
+        rng = Mock()
+        rng.random.side_effect = [0, 1, 1, 1, 1, 1, 1]
+        _, nuevo = variar(np.zeros((180, 320, 3), np.uint8), y, rng)
+        np.testing.assert_array_equal(nuevo[0, :, 1], 0)
+        np.testing.assert_array_equal(nuevo[1:, :, 1], 1)
