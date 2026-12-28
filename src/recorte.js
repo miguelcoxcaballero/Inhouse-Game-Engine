@@ -17,7 +17,7 @@ export class Recorte {
   }
   // el coche propio: sombra con mallas sustitutas y, visto desde fuera, conductor y habitáculo más ligeros (van detrás de los cristales tintados)
   coche(yo) {
-    this.yo = yo; this.sust = []; this.fuera = []; const L = []; yo.grupo.traverse(o => { if (o.isMesh) L.push(o); }); for (const o of L) { const g = o.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3, dentro = o.isSkinnedMesh || g.attributes._aux; if (!(o.castShadow && n > 3000) && !(dentro && n > 12000)) continue; g.computeBoundingSphere(); if (dentro && n > 12000) this.fuera.push([o, g, simplifica(g, .009)]); if (o.castShadow && n > 3000) this.sust.push([o, g, simplifica(g, .012)]); }
+    this.yo = yo; this.sust = []; this.fuera = []; const L = []; yo.grupo.traverse(o => { if (o.isMesh) L.push(o); }); const inv = new THREE.Matrix4(), caja = new THREE.Box3(); this.tapado = []; yo.grupo.updateMatrixWorld(true); inv.copy(yo.grupo.matrixWorld).invert(); for (const o of L) { if (o.isSkinnedMesh) continue; caja.setFromBufferAttribute(o.geometry.attributes.position).applyMatrix4(o.matrixWorld).applyMatrix4(inv); if (caja.max.y < .5 && !o.geometry.attributes._aux || caja.max.y < .86 && (caja.min.z > 1.6 || caja.max.z < -1.75) || o.name === 'lama') this.tapado.push(o); } /* faros, parrilla, bajos: desde el asiento los tapa el propio coche */ for (const o of L) { const g = o.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3, dentro = o.isSkinnedMesh || g.attributes._aux; if (!(o.castShadow && n > 3000) && !(dentro && n > 12000)) continue; g.computeBoundingSphere(); if (dentro && n > 12000) this.fuera.push([o, g, simplifica(g, .009)]); if (o.castShadow && n > 3000) this.sust.push([o, g, simplifica(g, .012)]); }
   }
   // lista de mallas sueltas con su esfera en el mundo: se rehace cada medio segundo o al cambiar el origen del mapa
   lista() {
@@ -37,7 +37,7 @@ export class Recorte {
     }
     const F = this.F, P = F.planes, ve = (x, y, z, r) => { for (let k = 0; k < 6; k++) { const p = P[k], n = p.normal; if (n.x * x + n.y * y + n.z * z + p.constant < -r) return false; } return true; }; F.setFromProjectionMatrix(_m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse), c.coordinateSystem, c.reversedDepth);
     const e = c.matrixWorld.elements, x0 = e[12], y0 = e[13], z0 = e[14], prin = c === S.cam?.c, previa = c === S.img?.cp, alto = prin || previa ? this.r.getDrawingBufferSize(this.tam).y : this.r.getRenderTarget()?.height || 360, px = Math.abs(c.projectionMatrix.elements[5]) * alto / 2 / (prin ? .8 : .5);
-    if (this.yo?.ruedas && S.cam && (prin || previa) && S.cam.modo === 3) for (const w of this.yo.ruedas) pon(w.e, 'visible', false); // desde el asiento no se ven
+    if (this.yo?.ruedas && S.cam && (prin || previa) && S.cam.modo === 3) { for (const w of this.yo.ruedas) pon(w.e, 'visible', false); for (const o of this.tapado) pon(o, 'visible', false); } // desde el asiento no se ven
     for (const b of this.C) if (b.f && b.o.visible && (Math.hypot(b.x - x0, b.y - y0, b.z - z0) - b.r) > b.f * px) pon(b.o, 'visible', false);
     if (this.yo && S.cam && (prin || previa) && S.cam.modo < 2) for (const [o, , s] of this.fuera) pon(o, 'geometry', s);
     for (const b of this.veg) for (const X of b.S) { if (X.esf) { if (X.n) this.corta(X, X.n, ve, pon); } else if (previa) for (const o of X) pon(o, 'visible', false); }

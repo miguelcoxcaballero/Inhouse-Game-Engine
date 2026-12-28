@@ -192,8 +192,8 @@ export class Fleet { // un tipo de coche, con instancias
       const cz = p.wsTop + .17, cy = sh.top(cz) + .012, a = Math.atan2(sh.top(cz + .1) - sh.top(cz - .1), .2);
       G.push(part(box(.155, .022, .078), 0, cy, cz, DARK, -a)); for (const x of [-.045, .045]) G.push(part(new THREE.CylinderGeometry(.013, .013, .02, 16), x, cy + .014, cz + .004, [.5, .985], -a)); G.push(part(egg(.06, .035, .035), 0, p.deckY - .125, -h - .004, DARK));
     }
-    const geo = this.geo = mergeGeometries(G); const plate = this.plate = new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2); plate.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aPlate', plate); const paint = this.paint = new THREE.InstancedBufferAttribute(new Float32Array(max * 3).fill(.5), 3), state = this.state = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4);
-    paint.setUsage(THREE.DynamicDrawUsage); state.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aPaint', paint); geo.setAttribute('aState', state);
+    const geo = this.geo = mergeGeometries(G); const plate = this.plate = new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2); geo.setAttribute('aPlate', plate); const paint = this.paint = new THREE.InstancedBufferAttribute(new Float32Array(max * 3).fill(.5), 3), state = this.state = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4);
+    geo.setAttribute('aPaint', paint); geo.setAttribute('aState', state);
     const m = ego ? new THREE.MeshPhysicalNodeMaterial({ clearcoat: 1, clearcoatRoughness: .04 }) : new THREE.MeshStandardNodeMaterial(); const tx = texture(at.t, uv()), em = texture(at.te, uv()), st = attribute('aState', 'vec4'), pg = positionGeometry;
     const cover0 = smoothstep(.15, .85, tx.a), blink = mix(st.z, st.y, step(0, pg.x)); // x>0 = izquierda del coche
     let col = mix(attribute('aPaint', 'vec3'), tx.rgb, cover0), rough = mix(float(ego ? .34 : .28), smoothstep(.0, .035, tx.b).mul(.5).add(.07), cover0), metal = mix(float(ego ? .45 : .25), float(0), cover0); const luz = tmax(em.r, tmax(em.g, em.b)); rough = mix(rough, float(.1), luz);
@@ -215,7 +215,7 @@ export class Fleet { // un tipo de coche, con instancias
     this.body = new THREE.InstancedMesh(geo, m, max); this.body.castShadow = this.body.receiveShadow = true;
     const axles = p.truck ? [zf, zr - .3, -8.2, -9.5, -10.8] : [zf, zr]; this.axles = axles; const tw = p.cls === 2 && !p.cargo ? .3 : .205; this.wx = hw - tw / 2 - .035;
     const wm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .35 }); this.wheels = new THREE.InstancedMesh(wheelGeo(p.r, tw, hi, p.cls === 2), wm, max * axles.length * 2); this.wheels.castShadow = true;
-    for (const q of [this.body, this.wheels]) { q.frustumCulled = false; q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); } this.count(0);
+    for (const q of [this.body, this.wheels]) { q.frustumCulled = false; } this.count(0);
   }
   count(n) { this.n = n; this.body.count = n; this.wheels.count = n * this.axles.length * 2; this.body.visible = this.wheels.visible = n > 0; }
   addTo(s) { s.add(this.body, this.wheels); return this; }
