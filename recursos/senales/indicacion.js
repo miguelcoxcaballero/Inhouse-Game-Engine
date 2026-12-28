@@ -2,6 +2,7 @@ import {Trazo,B} from './trazo.js';
 import {medidas} from './medidas.js';
 import {generales} from './generales.js';
 import {carriles} from './carriles.js';
+import {servicios} from './servicios.js';
 
 export function indicacion(c,datos={},fondo=B) {
   const m=medidas(c,'convencional',datos);
@@ -10,6 +11,7 @@ export function indicacion(c,datos={},fondo=B) {
   const n=parseInt(c.slice(2)),l=c.slice(2+String(n).length);
   if(n<50)generales(g,n,l,datos);
   else if(n<100)carriles(g,n,l,datos,fondo);
+  else if(n<200)servicios(g,n,l,datos);
   else throw new RangeError('Señal de indicación sin trazar: '+c);
   return g;
 }
