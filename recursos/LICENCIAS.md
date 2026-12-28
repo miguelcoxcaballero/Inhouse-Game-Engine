@@ -15,3 +15,5 @@ Alturas: LiDAR-PNOA, CC BY 4.0 scne.es. Es el modelo digital del terreno de 2 m 
 Letra de los carteles: Overpass (The Overpass Project Authors), licencia SIL Open Font License 1.1, texto en `recursos/fuentes/OFL-overpass.txt`.
 
 Edificios regionales: ver [tex/edificios/LICENCIAS-edificios-es.md](tex/edificios/LICENCIAS-edificios-es.md).
+
+Muros de los edificios (`tex/edificios/muros_c.webp`, `muros_n.webp`): Poly Haven, CC0: painted_plaster_wall, sandstone_blocks_05, stone_wall_04, white_stucco, concrete_wall_008, clay_roof_tiles_02, white_plaster_02 y medieval_blocks_03. El ladrillo visto, el azulejo, la rasilla y la chapa grecada están dibujados por `herramientas/fachadas/muros.py`, que monta las dos imágenes.

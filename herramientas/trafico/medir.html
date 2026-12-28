@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prueba del detector · Flota</title>
+  <link rel="icon" href="data:,">
+  <script type="importmap">{"imports":{"three":"../../lib/three.webgpu.js","three/webgpu":"../../lib/three.webgpu.js","three/tsl":"../../lib/three.tsl.js","three/addons/":"../../lib/addons/"}}</script>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; color: #152432; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; background: #f5f7f9 }
+    main, nav { max-width: 1370px; margin: auto; padding: 0 24px }
+    header { background: white; border-bottom: 1px solid #dce3e9 }
+    nav, .linea, figcaption, .controles, aside { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+    nav { height: 58px }
+    a { color: #145bcc; text-decoration: none; font-weight: 630 }
+    a:hover { text-decoration: underline }
+    .linea { flex-wrap: wrap }
+    #motor { background: #e9f4f0; padding: 4px 10px; font-size: 13px; font-weight: 630; color: #155d4c; border-radius: 6px }
+    .cabecera { margin: 24px 0 }
+    h1 { margin: 0; font-size: clamp(26px, 3.2vw, 42px); letter-spacing: -.05em }
+    .subtitulo, #estado, p, aside { color: #485e72 }
+    .controles { gap: 8px; flex-wrap: wrap }
+    button { font: inherit; background: #145bcc; color: white; border: 0; border-radius: 7px; padding: .62rem 1rem; cursor: pointer; font-weight: 580 }
+    #descargar { background: #17364b }
+    button:disabled { opacity: .46; cursor: default }
+    progress { width: 100%; height: 8px; margin: 7px 0 15px; accent-color: #145bcc }
+    section { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,430px),1fr)); gap: 18px }
+    figure { margin: 0; background: white; border-radius: 8px; overflow: hidden }
+    canvas { width: 100%; height: auto; background: #dce3e9; display: block }
+    figcaption { padding: .65rem 1rem; font-weight: 620 }
+    small { font-size: 12px; color: #485e72; font-weight: 480 }
+    .datos { display: grid; gap: 30px; grid-template-columns: 1.5fr 1fr; margin: 24px 0 }
+    .scroll { overflow-x: auto }
+    table { border-collapse: collapse; font-variant-numeric: tabular-nums; background: white; border-radius: 8px; width: 100% }
+    th, td { text-align: right; border-bottom: 1px solid #dce3e9; padding: 9px 16px; white-space: nowrap }
+    th { color: #41576a; background: #ebeff3 }
+    th:first-child, td:first-child { text-align: left; text-transform: capitalize }
+    p { margin: 8px 0 16px; max-width: 62ch }
+    h2 { margin: 0; font-size: 19px; letter-spacing: -.03em }
+    aside { justify-content: flex-start; font-size: 13px; gap: 6px; flex-wrap: wrap }
+    i { width: 14px; height: 10px; border: 2px solid #2370ff; display: inline-block }
+    i + i { margin-left: 14px; border-color: #12ae65 }
+    @media(max-width: 930px) { .datos { grid-template-columns: minmax(0, 1fr) } }
+    @media(max-width: 630px) { main, nav { padding-inline: 12px } .cabecera { margin: 16px 0 } button { font-size: 13px; padding: .5rem .76rem } }
+  </style>
+</head>
+<body>
+  <header><nav><a href="../../flota.html">← Volver a la flota</a><span id="motor">YOLOX-nano</span></nav></header>
+  <main>
+    <div class="linea cabecera">
+      <div>
+        <h1>Prueba del detector</h1>
+        <div class="subtitulo">Cámara delantera · 640 × 360 px · <span id="escenarios">8 escenarios por vehículo</span></div>
+      </div>
+      <div class="controles">
+        <button id="iniciar">Iniciar comparación</button>
+        <button id="descargar" disabled>Descargar resultados</button>
+      </div>
+    </div>
+    <div class="linea">
+      <div id="estado" role="status">Usa la misma escena para comparar cada par de vehículos.</div>
+      <strong id="porcentaje">0 %</strong>
+    </div>
+    <progress id="barra" value="0" max="1" aria-label="Pares medidos"></progress>
+    <section>
+      <figure><canvas id="antes" width="640" height="360"></canvas><figcaption>Flota original <small>cars.js</small></figcaption></figure>
+      <figure><canvas id="despues" width="640" height="360"></canvas><figcaption>Flota nueva <small>flota.js</small></figcaption></figure>
+    </section>
+    <div class="datos">
+      <div class="scroll"><table>
+        <thead><tr><th>Vista</th><th>Distancia</th><th>Original</th><th>Nueva</th><th>Cambio</th></tr></thead>
+        <tbody id="resumen"></tbody>
+      </table></div>
+      <div>
+        <h2>Cómo se mide</h2>
+        <p>La cámara del simulador observa el frontal o la trasera del vehículo. La distancia va desde la cámara hasta su cara más cercana, siguiendo el eje del trazado.</p>
+        <aside><i></i> Volumen proyectado <i></i> Detección del piloto</aside>
+        <p>El piloto debe detectar un coche, autobús o camión con al menos un 50 % de solapamiento entre las dos cajas (IoU). Las marcas se dibujan tras la inferencia.</p>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="./medir.js"></script>
+</body>
+</html>

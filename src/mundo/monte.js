@@ -35,7 +35,7 @@ export function monte(q, { p, bos, mat, cul = float(0), roc = float(0), libre = 
 export function rocaMonte(q, { pr, R, pend, B, roc = float(0), k = 1, far = null }) {
   const { a, b, c, d } = R, y = positionWorld.y, r1 = con('roca', pr.div(8 * k), 1.5), r2 = con('roca', pr.yx.div(32 * k).add(.27), 1.5), est = sin(y.mul(.55).add(b.g.mul(14)).add(c.r.mul(5))).mul(.5).add(.5), caliza = smoothstep(.40, .60, a.r), tono = mix(vec3(1.10, .92, .74), vec3(1.42, 1.38, 1.26), caliza);
   const rr = { c: gris(mix(r1.c, r2.c, .45), .5).mul(tono).mul(mix(.62, 1.14, smoothstep(.1, .75, est).mul(.6).add(c.a.mul(.4)))).mul(mix(.75, 1.15, r2.o)), n: r1.n.mul(.8).add(r2.n), r: mix(r1.r, r2.r, .5), o: r1.o.mul(r2.o) }; rr.c = mix(rr.c, vec3(.075, .080, .045), smoothstep(.55, .72, d.g.mul(.5).add(c.b.mul(.5))).mul(.55)); // liquen y hierba en las grietas
-  const f = smoothstep(.13, .24, pend.add(d.b.sub(.5).mul(.10)).add(c.a.sub(.5).mul(.12)).add(b.a.sub(.5).mul(.08))).max(smoothstep(.60, .66, c.b.mul(.5).add(d.a.mul(.3)).add(b.r.mul(.2)).add(pend.mul(.9)).add(roc.mul(.3))).mul(smoothstep(.01, .05, pend.add(roc.mul(.1))))).mul(float(1).sub(B.mul(.55))); return { q: mezcla(q, rr, f), f };
+  const f = smoothstep(.13, .24, pend.add(d.b.sub(.5).mul(.10)).add(c.a.sub(.5).mul(.12)).add(b.a.sub(.5).mul(.08))).max(smoothstep(.62, .70, c.b.mul(.5).add(d.a.mul(.3)).add(b.r.mul(.2)).add(pend.mul(.9)).add(roc.mul(.3))).mul(smoothstep(.045, .11, pend.add(roc.mul(.1)))).mul(.85)).mul(float(1).sub(B.mul(.55))); return { q: mezcla(q, rr, f), f };
 }
 // parcelas de labor en lo llano: cada una con su tono (barbecho, rastrojo, cereal verde, olivar) y sus surcos
 export function parcelas(q, { p, R, cul, dist }) {

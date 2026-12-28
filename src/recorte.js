@@ -32,7 +32,7 @@ export class Recorte {
       if (this.yo) if (i) pon(this.yo.grupo, 'visible', false); else for (const [o, , s] of this.sust) pon(o, 'geometry', s); // la sombra del coche propio cae siempre en la primera
       for (const b of this.C) if (b.s && b.o.visible && !toca(b.x, b.y, b.z, b.r)) pon(b.o, 'visible', false);
       for (const b of this.veg) for (const X of b.S) if (X.n && X[0].castShadow) this.corta(X, X.n, toca, pon);
-      for (const q of this.flo) this.flota(q, (x, y, z, r) => toca(x, y, z, r) && (Math.abs(x - f.x) + r + 4 > den || Math.abs(z - f.z) + r + 4 > den), pon);
+      for (const q of this.flo) this.flota(q, (x, y, z, r) => toca(x, y, z, r) && (Math.abs(x - f.x) + r + 4 > den || Math.abs(z - f.z) + r + 4 > den), pon, true);
       return h;
     }
     const F = this.F, P = F.planes, ve = (x, y, z, r) => { for (let k = 0; k < 6; k++) { const p = P[k], n = p.normal; if (n.x * x + n.y * y + n.z * z + p.constant < -r) return false; } return true; }; F.setFromProjectionMatrix(_m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse), c.coordinateSystem, c.reversedDepth);
@@ -41,10 +41,10 @@ export class Recorte {
     for (const b of this.C) if (b.f && b.o.visible && (Math.hypot(b.x - x0, b.y - y0, b.z - z0) - b.r) > b.f * px) pon(b.o, 'visible', false);
     if (this.yo && S.cam && (prin || previa) && S.cam.modo < 2) for (const [o, , s] of this.fuera) pon(o, 'geometry', s);
     for (const b of this.veg) for (const X of b.S) { if (X.esf) { if (X.n) this.corta(X, X.n, ve, pon); } else if (previa) for (const o of X) pon(o, 'visible', false); }
-    for (const q of this.flo) this.flota(q, ve, pon);
+    const espejo = !prin && !previa && c !== S.sens?.del.cam && c !== S.sens?.tras.cam; for (const q of this.flo) this.flota(q, ve, pon, espejo);
     return h;
   }
   corta(X, n, ve, pon) { const E = X.esf; while (n && !ve(E[n * 4 - 4], E[n * 4 - 3], E[n * 4 - 2], E[n * 4 - 1])) n--; for (const o of X) { pon(o, 'count', n); pon(o, 'visible', n > 0); } }
-  flota(f, ve, pon) { let n = f.n; const A = f.body.instanceMatrix.array, r = f.p.truck ? 14 : (f.p.L || 12) / 2 + .8; while (n && !ve(A[n * 16 - 4], A[n * 16 - 3] + 1, A[n * 16 - 2], r)) n--; if (n < f.n) { pon(f.body, 'count', n); pon(f.wheels, 'count', n * f.axles.length * 2); if (!n) { pon(f.body, 'visible', false); pon(f.wheels, 'visible', false); } } }
+  flota(f, ve, pon, ligera) { const r = f.p.truck ? 14 : (f.p.L || 12) / 2 + .8; for (const l of f.lotes) { let n = l.m; if (!n) continue; const A = l.body.instanceMatrix.array; while (n && !ve(A[n * 16 - 4], A[n * 16 - 3] + 1, A[n * 16 - 2], r)) n--; if (n < l.m) for (const o of l.partes) { pon(o, 'count', o === l.wheels ? n * f.axles.length * 2 : n); if (!n) pon(o, 'visible', false); } if (n && ligera && l.ligeras) for (const [o, g] of l.ligeras) pon(o, 'geometry', g); } }
 }
 const _m = new THREE.Matrix4();
