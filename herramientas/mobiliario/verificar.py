@@ -40,6 +40,12 @@ def revisar(ficha, mapas):
     assert ficha['archivo'] == ruta.name and ruta.stat().st_size == ficha['bytes']
     assert ficha['lugar'] in LUGARES and (ficha['choque'] is None or
             (len(ficha['choque']) == 3 and min(ficha['choque']) > 0))
+    if nombre == 'semaforo':
+        focos = ficha['luces']
+        assert [x['color'] for x in focos] == ['rojo', 'ambar', 'verde']
+        assert all(0 < x['radio'] < .11 and x['centro'][2] > .25 for x in focos)
+        assert all(a['centro'][1] > b['centro'][1] + a['radio'] + b['radio']
+                   for a, b in zip(focos, focos[1:]))
     doc, attr = leer(ruta)
     assert len(doc['nodes']) == len(doc['meshes']) == 3 and len(doc['materials']) == 1
     assert [t['uri'] for t in doc['images']] == mapas

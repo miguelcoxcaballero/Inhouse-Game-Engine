@@ -6,6 +6,8 @@ from atlas import BASE, compilar
 from exportar import MAPAS, exportar
 from recogida import recipiente, iglu
 from acera import banco, papelera, horquilla, bolardo
+from servicios import armario, buzon, marquesina, quiosco, parquimetro
+from alumbrado import LUCES, farola, farola_clasica, semaforo
 
 # Identificador, título, constructor, zona de colocación y volumen de choque en m.
 ACERA = [
@@ -19,7 +21,17 @@ ACERA = [
     ('bolardo', 'Bolardo de fundición', bolardo, 'bordillo', [.13, .88, .13]),
     ('horquilla', 'Aparcabicis de acero', horquilla, 'acera', [.82, .83, .067]),
 ]
-LOTES = {'acera': ACERA}
+CIUDAD = [
+    ('farola', 'Báculo de alumbrado', farola, 'bordillo', [.23, 7.65, .23]),
+    ('farola_clasica', 'Farola de fundición', farola_clasica, 'acera', [.21, 3.17, .21]),
+    ('semaforo', 'Semáforo con pantalla de contraste', semaforo, 'bordillo', [.165, 3.17, .165]),
+    ('armario', 'Armario eléctrico', armario, 'fachada', [1.09, 1.44, .44]),
+    ('buzon', 'Buzón de cartas', buzon, 'acera', [.55, 1.36, .55]),
+    ('marquesina', 'Marquesina de autobús', marquesina, 'acera', [3.15, 2.55, 1.22]),
+    ('quiosco', 'Quiosco de prensa', quiosco, 'acera', [2.78, 2.66, 1.92]),
+    ('parquimetro', 'Parquímetro de zona azul', parquimetro, 'acera', [.41, 1.91, .35]),
+]
+LOTES = {'acera': ACERA, 'ciudad': CIUDAD}
 
 
 def guardar(datos):
@@ -44,6 +56,8 @@ def generar(elegidos, mapas=True):
                 continue
             info = exportar(nombre, fn)
             info.update(titulo=titulo, grupo=lote, lugar=lugar, choque=choque)
+            if nombre in LUCES:
+                info['luces'] = LUCES[nombre]
             familias.append(info)
     guardar({'version': 1, 'unidad': 'm', 'arriba': '+Y', 'frente': '+Z',
              'mapas': dict(zip(['color', 'normal', 'rugosidad'], MAPAS)), 'familias': familias})

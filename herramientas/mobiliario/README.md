@@ -30,3 +30,9 @@ Para regenerar una familia sin recalcular el atlas se puede ejecutar `python gen
 ## Procedencia
 
 Geometría, mapas, desgaste, carteles y pictogramas originales, definidos en estos scripts. Sin marcas comerciales, fotografías ni mallas de terceros. Los rótulos rasterizados emplean [DejaVu Sans Bold](https://dejavu-fonts.github.io/License.html), derivada de Bitstream Vera. No se distribuye el archivo de la fuente. NumPy, Pillow y Embreex se usan solo durante la construcción o la verificación.
+
+## Alumbrado y semáforo
+
+Las fichas de farola y semáforo incluyen una lista `luces`. Cada elemento especifica `centro` y `radio` en metros locales y un identificador de color. En el semáforo, el eje óptico de los discos es +Z y los centros ya incluyen el pequeño desplazamiento necesario para colocar una luz delante de la lente. La placa de contraste es negra con cerco blanco. La malla lleva las ópticas apagadas. Para iluminar una de ellas, coloca un disco con la matriz de la instancia multiplicada por la traslación de su centro. Se han probado los tres colores con este procedimiento. El simulador decide el estado.
+
+El centro de la farola de báculo se refiere a la proyección vertical del poste. Su brazo se extiende hacia +Z. Los paños de la marquesina son abiertos, con perfiles opacos y bandas de seguridad para evitar materiales transparentes que haya que ordenar por cámara. Las rutas de bus, los impresos de prensa y las tarifas de aparcamiento son decorativos y ficticios.
