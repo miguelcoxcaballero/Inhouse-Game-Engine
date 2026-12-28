@@ -6,7 +6,7 @@ Ejecución: onnxruntime-web 1.31.1 (Microsoft), licencia MIT. three.js r188, lic
 
 Mapa real de España (`?mapa=es`, se descarga al jugar):
 Carreteras, edificios y usos del suelo: © colaboradores de OpenStreetMap (https://www.openstreetmap.org/copyright), licencia ODbL 1.0. Esquema de teselas: © OpenMapTiles (https://openmaptiles.org), CC BY 4.0. Servidas por OpenFreeMap (https://openfreemap.org).
-Altitud: Mapterhorn (https://mapterhorn.com/attribution); en España procede del MDT del IGN/CNIG, CC BY 4.0 scne.es. Si falla, Terrain Tiles de Tilezen en AWS (https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
+Alturas: LiDAR-PNOA, CC BY 4.0 scne.es. Es el modelo digital del terreno de 2 m del Instituto Geográfico Nacional, por su servicio WCS (https://servicios.idee.es/wcs-inspire/mdt) y, de respaldo, en las teselas de Mapterhorn (https://mapterhorn.com/attribution). El relieve de fondo sale de Mapterhorn. Se modifica: se quitan tableros de puente, huecos de edificio y picos. Si falla, Terrain Tiles de Tilezen en AWS (https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 `pruebas/zonas/*` son extractos de esas mismas fuentes y conservan sus licencias (los datos de OpenStreetMap, ODbL).
 Letra de los carteles: Overpass (The Overpass Project Authors), licencia SIL Open Font License 1.1, texto en `recursos/fuentes/OFL-overpass.txt`.
 
