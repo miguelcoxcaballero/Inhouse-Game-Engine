@@ -130,4 +130,4 @@ Los FPS en una tarjeta gráfica real están sin medir.
 
 ## Licencias
 
-Mapa de España: © OpenStreetMap (ODbL), OpenMapTiles, OpenFreeMap y altitud CC BY 4.0 scne.es vía Mapterhorn. Texturas y modelos CC0 de Poly Haven, YOLOX-nano (Apache 2.0), onnxruntime-web y three.js (MIT). Detalle en `recursos/LICENCIAS.md`.
+Mapa de España: © OpenStreetMap (ODbL), OpenMapTiles, OpenFreeMap y alturas LiDAR-PNOA, CC BY 4.0 scne.es (IGN y Mapterhorn). Texturas y modelos CC0 de Poly Haven, YOLOX-nano (Apache 2.0), onnxruntime-web y three.js (MIT). Detalle en `recursos/LICENCIAS.md`.
