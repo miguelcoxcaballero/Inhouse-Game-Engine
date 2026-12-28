@@ -422,7 +422,7 @@ export function datosEdificios(lista, opciones = {}, cache, reutilizar) {
     const local = e.distancia < CERCA * k;
     lotes.lejos.suelo = lotes.obra.suelo = e.suelo;
     cubierta(e, lotes.lejos, local ? lotes.obra : null);
-    if (e.distancia < 62 * k) azotea(e, lotes.obra);
+    atico(e, lotes.lejos); if (e.distancia < 62 * k) azotea(e, lotes.obra); else if (e.pisos > 3 && !e.nave) azotea(e, lotes.lejos, true); // el casetón se ve en el perfil de toda la calle
     for (const a of [e.caja.planta, ...e.caja.agujeros]) {
       for (let i = 0; i < a.length; i++) {
        const patio = a !== e.caja.planta;
@@ -801,7 +801,15 @@ function aleroDeTeja(e, f, cerca) {
   }
 }
 
-function azotea(e, lote) {
+// Ático retranqueado de los bloques nuevos: solo en plantas de cuatro lados, donde meterse 2,6 m hacia dentro es exacto
+function atico(e, lote) {
+  const P = e.caja.planta; if (e.caballete || !e.moderno || e.pisos < 5 || P.length !== 4 || e.caja.agujeros.length || e.llave % 7 > 2) return; const Q = [], n = 4, D = 2.6, h = 2.8, y = e.altura;
+  for (let i = 0; i < n; i++) { const a = P[(i + 3) % 4], b = P[i], c = P[(i + 1) % 4], l0 = Math.hypot(b[0] - a[0], b[1] - a[1]), l1 = Math.hypot(c[0] - b[0], c[1] - b[1]); if (l0 < 9 || l1 < 9) return; const u = [(b[0] - a[0]) / l0, (b[1] - a[1]) / l0], v = [(c[0] - b[0]) / l1, (c[1] - b[1]) / l1], s = u[0] * v[1] - u[1] * v[0]; if (Math.abs(s) < .6) return; Q.push([b[0] + (v[0] - u[0]) * D / Math.abs(s), b[1] + (v[1] - u[1]) * D / Math.abs(s)]); }
+  for (const q of Q) if (!contieneEdificio(e.caja, q[0], q[1])) return; e.atico = h;
+  for (let i = 0; i < n; i++) { const f = new Fachada(lote, Q[i], Q[(i + 1) % n]), m = Math.max(1, Math.round(f.ancho / e.modulo)); f.muro(f.ancho, y, y + h, m, 0, 1, e.llave & 32 ? e.moldura : e.tono, ficha({ muro: e.llave & 32 ? MURO.revoco : e.muro, tipo: TIPO.bloque, semilla: e.semilla, modo: 0, paso: f.ancho / m, h, bajo: 0, pisos: 2, cerca: false }), .85, 1); }
+  const t = color(0x9f978c); lote.reservar(4, 6); lote.indices(); for (const p of Q) lote.vertice(p[0], y + h, p[1], 0, 1, 0, p[0], p[1], t, MURO.hormigon, 0, .96);
+}
+function azotea(e, lote, simple) {
   const { caja, caballete, nave, altura } = e;
   const r = azar(e.llave ^ 0x918123);
   const x = caja.min[0], z = caja.min[2], w = caja.max[0] - x, d = caja.max[2] - z;
@@ -814,9 +822,9 @@ function azotea(e, lote) {
     if (!contieneEdificio(caja, x + u, z + p) || !contieneEdificio(caja, x + u + a, z + p + b)
         || !contieneEdificio(caja, x + u, z + p + b) || !contieneEdificio(caja, x + u + a, z + p)) continue;
     const h = ascensor ? 2.73 : nave ? 1.07 : 1.31;
-    const y = caballete ? caja.max[1] - Math.abs((z + p) * caballete.dx - (x + u) * caballete.dz - caballete.medio) * caballete.pendiente : altura;
+    const y = caballete ? caja.max[1] - Math.abs((z + p) * caballete.dx - (x + u) * caballete.dz - caballete.medio) * caballete.pendiente : altura + (e.atico || 0);
     const base = y - (caballete ? .37 : .04);
-    f.caja(u, base, p, a, h + y - base, b, ascensor ? e.moldura : nave ? 0x999ba1 : 0xb16d53, C.lisa, true);
+    f.caja(u, base, p, a, h + y - base, b, ascensor ? e.moldura : nave ? 0x999ba1 : 0xb16d53, C.lisa, true); if (simple) return;
     f.caja(u - .093, y + h, p - .093, a + .186, .14, b + .186, 0x777977, C.lisa, true);
     if (ascensor || nave) f.paño(u + .28, y + h * .53, p + b + .018, a * .54, h * .28, 0x697176, C.rejilla);
     if (!nave && r() < .72) {
