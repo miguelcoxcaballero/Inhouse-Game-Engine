@@ -1,0 +1,2 @@
+# Los lanzadores se conservan con CRLF también en los ZIP que sirve GitHub.
+*.cmd -text whitespace=cr-at-eol
