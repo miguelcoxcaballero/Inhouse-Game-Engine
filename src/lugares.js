@@ -61,12 +61,12 @@ export function lugares(vista) {
   const q = new URLSearchParams(location.search), b = document.createElement('button'), d = document.createElement('dialog'); b.id = 'lugar'; b.type = 'button'; b.tabIndex = -1; b.textContent = q.get('mapa') === 'es' ? 'Cambiar de lugar' : 'Conducir por España'; d.id = 'lugares';
   d.innerHTML = '<form method="dialog"><h2>¿Dónde empiezas?</h2><input id="lbus" type="text" autocomplete="off" spellcheck="false" placeholder="Ciudad o coordenadas: 40.4168, -3.7038" aria-label="Ciudad o coordenadas"><ul id="llis"></ul><p>Mapa real, para conducir a mano. El piloto y el tráfico solo están en el circuito.</p><menu><button type="button" id="lcir">Ir al circuito</button><button type="submit">Cerrar</button></menu></form>';
   vista.append(b); document.body.append(d); const bus = d.querySelector('#lbus'), lis = d.querySelector('#llis'); let V = [];
-  const ir = p => { const n = new URLSearchParams(location.search); for (const k of ['s', 'v', 'carril', 'mapa', 'lat', 'lon']) n.delete(k); if (p) { n.set('mapa', 'es'); n.set('lat', p.la); n.set('lon', p.lo); } location.search = n; };
+  const ir = p => { const n = new URLSearchParams(location.search); for (const k of ['s', 'v', 'carril', 'mapa', 'lat', 'lon', 'circuito']) n.delete(k); if (p) { n.set('mapa', 'es'); n.set('lat', p.la); n.set('lon', p.lo); } else n.set('circuito', ''); location.search = n; };
   const pinta = () => {
     const t = llano(bus.value.trim()), c = t.match(/^(-?\d+(?:[.]\d+)?)[\s,;]+(-?\d+(?:[.]\d+)?)$/); V = c ? [{ n: 'Ir a ' + c[1] + ', ' + c[2], la: +c[1], lo: +c[2] }] : L.filter(p => llano(p.n).includes(t));
     if (c && !(V[0].la > 27 && V[0].la < 44 && V[0].lo > -18.5 && V[0].lo < 4.6)) V = []; lis.replaceChildren(...V.map(p => { const li = document.createElement('li'), a = document.createElement('button'); a.type = 'button'; a.textContent = p.n; a.onclick = () => ir(p); li.append(a); return li; })); if (!V.length) { const li = document.createElement('li'); li.textContent = c ? 'Esas coordenadas quedan fuera de España' : 'Sin resultados. Prueba con coordenadas.'; lis.append(li); }
   };
   const abre = () => { if (d.open) return; document.exitPointerLock?.(); bus.value = ''; pinta(); d.showModal(); bus.focus(); };
   bus.oninput = pinta; for (const e of ['keydown', 'keyup']) d.addEventListener(e, x => x.stopPropagation()); bus.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (V.length) ir(V[0]); } });
-  d.querySelector('#lcir').onclick = () => ir(null); b.onclick = abre; return { abre, abierto: () => d.open };
+  d.querySelector('#lcir').onclick = () => ir(null); b.onclick = abre; { const q = new URLSearchParams(location.search); if (!['mapa', 'circuito', 's', 'paso', 'semilla'].some(k => q.has(k))) abre(); } /* sin nada elegido, lo primero es preguntar dónde */ return { abre, abierto: () => d.open };
 }

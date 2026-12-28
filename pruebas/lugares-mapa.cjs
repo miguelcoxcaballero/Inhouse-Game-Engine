@@ -1,0 +1,8 @@
+// Pide al worker del mapa la primera zona de cada lugar de la lista y comprueba que llegan carreteras. Necesita red. Uso: PORT=8123 node pruebas/lugares-mapa.cjs [parte partes]
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), P = process.env.PORT || 8123, [a = 0, b = 1] = process.argv.slice(2).map(Number);
+const L = fs.readFileSync(path.join(__dirname, '../src/lugares.js'), 'utf8').split('`')[1].split('\n').map(l => l.split('|')).filter((_, i) => i % b === a);
+(async () => {
+  const n = await chromium.launch(), p = await n.newPage(); let mal = 0; await p.goto(`http://localhost:${P}/estilo.css`);
+  for (const [nom, la, lo] of L) { const r = await p.evaluate(([lat, lon]) => new Promise(ok => { let vias = 0; const t0 = performance.now(), W = new Worker('/src/mapa/obrero.js', { type: 'module' }), c = new MessageChannel(), fin = o => { W.terminate(); ok({ ...o, ms: performance.now() - t0 }); }; W.onerror = e => fin({ e: e.message }); setTimeout(() => fin({ e: 'sin respuesta en 40 s' }), 40000); W.onmessage = ({ data: m }) => { if (m.k === 'estado') return; if (m.k === 'error') return fin({ e: m.t }); if (m.k === 'datos') vias = m.vias.length; else if (m.k === 'tesela') fin({ vias, tr: m.trozos.length }); }; W.postMessage({ k: 'ini', lat, lon, puerto: c.port2 }, [c.port2]); }), [+la, +lo]); const ok = !r.e && r.vias > 0 && r.tr > 0; if (!ok) mal++; console.log(ok ? 'OK   ' : 'MAL  ', nom, r.e || `${r.vias} vías, ${r.tr} trozos`, (r.ms / 1000).toFixed(1) + ' s'); }
+  await n.close(); console.log(`${L.length - mal} de ${L.length}`); process.exit(mal ? 1 : 0);
+})();
