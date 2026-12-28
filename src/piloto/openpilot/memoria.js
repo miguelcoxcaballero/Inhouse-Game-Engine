@@ -11,3 +11,7 @@ export class Memoria {
   recuerdos(t, q) { q.fill(0); let n = 0; for (let k = 1; k <= N; k++) { const r = this.cerca(this.rec, t - k * PASO); if (!r || Math.abs(r.t - (t - k * PASO)) > .11) continue; q.set(r.f, (N - k) * 4 * F); n++; } return n; }
   recuerda(t, f) { this.rec.push({ t, f: Float32Array.from(f) }); while (this.rec[0].t < t - PASO * N - .15) this.rec.shift(); }
 }
+// Imagen dibujada (cielo, asfalto y dos líneas) para comprobar al arrancar que el motor calcula bien: lo que tiene que salir está en modelo.js
+export function patron(tam, planos) {
+  const o = new Uint8Array(tam).fill(128); for (const [k, f, cy] of [[0, 910, 47.6], [1, 455, 151.8]]) for (let y = 0; y < 256; y++) for (let x = 0; x < 512; x++) { const b = (y + .5 - cy) / f, X = 1.22 / b, Y = (x + .5 - 256) / f * X, l = b > .008 ? Math.abs(Math.abs(Y) - 1.75) < .1 ? 200 : 80 : 170; o[k * planos + ((y & 1) + 2 * (x & 1)) * 32768 + (y >> 1) * 256 + (x >> 1)] = l; } return o;
+}

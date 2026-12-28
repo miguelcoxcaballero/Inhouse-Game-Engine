@@ -2,7 +2,10 @@
 // Con WebGPU (fp16) va a 10 Hz; sin ella, en WASM con un hilo, a 5 Hz: ver memoria.js. Si no llega ni a eso, se apaga solo y el piloto sigue como siempre.
 import { Marco, PLANOS } from './marco.js';
 import { leer, TRAMOS } from './salidas.js';
-import { Memoria } from './memoria.js';
+import { Memoria, patron } from './memoria.js';
+// Uno de cada 43 números que salen, en WASM, con la imagen dibujada de memoria.js: si WebGPU no da lo mismo (un controlador que calcula mal en fp16), no se usa
+const REF = [-4.758, 1.043, -1.572, 1.128, 1.395, 1.22, 3.303, -2.232, -2.307, -1.158, -1.707, -2.922, -.099, 1.19, 4.539, 1.082, -.358, -.75, -.49, -8.031, -4.098, -5.367, 0, .001, .002, .004, .061, .029, -.161, 79.938, .001, 0, 0, -4.27, -3.527, -2.078, -3.617, -6.336, -6.094, -6.063, -3.156, -2.031, -3.293, -1.255, 1.882, 108.063, .044, .683, -6.766];
+const bien = o => { const e = REF.map((r, i) => Math.abs(o[i * 43] - r) / (1 + .05 * Math.abs(r))).sort((a, b) => a - b); return e[24] < .05 && e[43] < .4; };
 const LIB = new URL('../../../lib/ort/', import.meta.url).href, LENTO = 185; let ort = null, ses = null, motor = '', M = null, mem = null, base = null, q = null, iq = null, med = [], prueba = false;
 async function conGPU(datos, prueba) { // «prueba» acepta también un adaptador por programa, para comprobar que da lo mismo
   const a = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' }); if (!a || !prueba && (!a.features.has('shader-f16') || a.info?.isFallbackAdapter || a.isFallbackAdapter)) return null;
@@ -16,9 +19,10 @@ async function pasa(im, ant, rec) {
 }
 async function ini(m) {
   const r = await fetch(m.url); if (!r.ok) throw new Error(`${r.status} al pedir el modelo`); const datos = new Uint8Array(await r.arrayBuffer()); let x = null; prueba = !!m.sinc; if (m.modo !== 'wasm') try { x = await conGPU(datos, m.modo === 'gpu'); } catch (e) { x = null; motor = 'sin WebGPU: ' + String(e.message || e).slice(0, 160); }
-  const aviso = motor; if (x) motor = 'webgpu'; else { if (m.modo === 'gpu') throw new Error(aviso || 'no hay WebGPU con shader-f16'); x = await conWASM(datos); motor = 'wasm'; } [ort, ses] = x;
-  M = new Marco(m.cam); mem = new Memoria(2 * PLANOS); q = new Float32Array(128 * 512); iq = new Uint8Array(10 * PLANOS); base = { desire: T('float32', new Float32Array(8), [8]), state_desire_q: T('float32', new Float32Array(132 * 8), [132, 1, 8]), traffic_convention: T('float32', Float32Array.of(1, 0), [1, 2]) /* se circula por la derecha */, action_t: T('float32', Float32Array.of(.275, .875), [1, 2]) }; // retardos neutros: 0,2 s de dirección y 0,8 s de motor, más 0,075 del propio modelo
-  const v = new Uint8Array(2 * PLANOS); await pasa(v, v, q); return { motor, aviso, periodo: motor === 'webgpu' ? .1 : .2 };
+  mem = new Memoria(2 * PLANOS); q = new Float32Array(128 * 512); iq = new Uint8Array(10 * PLANOS); const v = patron(2 * PLANOS, PLANOS), pon = async y => { [ort, ses] = y; base = { desire: T('float32', new Float32Array(8), [8]), state_desire_q: T('float32', new Float32Array(132 * 8), [132, 1, 8]), traffic_convention: T('float32', Float32Array.of(1, 0), [1, 2]) /* se circula por la derecha */, action_t: T('float32', Float32Array.of(.275, .875), [1, 2]) }; /* retardos neutros: 0,2 s de dirección y 0,8 s de motor, más 0,075 del propio modelo */ return bien(await pasa(v, v, q)); };
+  let aviso = motor; if (x) { let ok = false; try { ok = await pon(x); } catch (e) { aviso = 'WebGPU: ' + String(e.message || e).slice(0, 160); } if (ok) motor = 'webgpu'; else { aviso ||= 'WebGPU no calcula bien aquí'; x[1].release?.().catch?.(() => {}); x = null; } }
+  if (!x) { if (m.modo === 'gpu') throw new Error(aviso || 'no hay WebGPU con shader-f16'); motor = 'wasm'; if (!await pon(await conWASM(datos))) throw new Error('el modelo no da lo que debe'); }
+  M = new Marco(m.cam); return { motor, aviso, periodo: motor === 'webgpu' ? .1 : .2 };
 }
 onmessage = async ({ data: m }) => {
   try {
