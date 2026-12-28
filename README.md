@@ -75,7 +75,7 @@ Las piezas se modelan en `herramientas/megane/mandos.py` (Python con `bpy`), que
 
 La pantalla derecha enseña un emulador de Android con la app real de Waze. No dibuja ningún mapa propio: sin puente solo dice qué falta.
 
-- **Puente:** programa aparte que corre en el mismo ordenador y escucha en `ws://127.0.0.1:8765`. Está en `puente/`, con sus instrucciones; el encargo y el protocolo, en `PROMPT-WAZE.md`. Pasa sus pruebas, pero aquí no se ha podido probar con Waze real.
+- **Puente:** programa aparte que corre en el mismo ordenador y escucha en `ws://127.0.0.1:8765`. Está en `puente/`, con sus instrucciones; el encargo y el protocolo, en `PROMPT-WAZE.md`. El panel ofrece un ZIP con esa carpeta (`descargas/puente-waze.zip`, se rehace con `python herramientas/zip-puente.py`). `navegador.cmd` abre Waze sin modificar dentro de Android en otra pestaña. El archivo de Waze lo pone cada uno: aquí no se distribuye. La carga del mapa y la navegación de Waze en Windows están sin comprobar.
 - **Qué manda el simulador:** posición, velocidad y rumbo a 10 Hz, toques, Atrás, Inicio y texto (se envía con Intro).
 - **Conexión:** solo se intenta con el móvil a la vista. Reintenta a los 1, 2, 4, 8, 15 y 30 s; «Reintentar» lo hace al momento. El navegador anota un error por cada intento fallido y puede pedir permiso para la red local.
 - **Dónde está el coche:** `src/geo.js` coloca el mundo del simulador en Valencia (39.4699, -0.3763), con x al este y z al sur. En el circuito la carretera es inventada y no coincide con las calles de Waze. En el mapa de España la posición es la real.

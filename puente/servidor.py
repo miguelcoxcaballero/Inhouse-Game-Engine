@@ -160,6 +160,7 @@ class Puente:
             await asyncio.sleep(1 / HZ_GPS)
 
     async def video(self):
+        periodo = 1 / getattr(self.movil, "fps", FPS)
         while True:
             inicio = monotonic()
             if self.clientes:
@@ -167,7 +168,7 @@ class Puente:
                 if imagen:
                     for cliente in self.clientes:
                         cliente.imagen(imagen)
-            await asyncio.sleep(max(0, 1 / FPS - (monotonic() - inicio)))
+            await asyncio.sleep(max(0, periodo - (monotonic() - inicio)))
 
     def servidor(self, puerto=PUERTO):
         return serve(
