@@ -11,6 +11,7 @@ N = 256
 # 16-23 suciedad vertical, madera de testa, óxido, piedra, vidrio, rejilla y papel
 # 24-37 alumbrado, servicios, terraza y obras. 38-43 arcenes y señalización rural.
 # 44-47 mampostería, paja longitudinal, testa de la paca y cubierta de teja.
+# 48-49 caliza y musgo. 50-55 denim, tejido, cuero, piel, pelo y punto.
 Y, X = np.mgrid[0:N, 0:N].astype(float) / N
 CARTEL = [
     ('RESTO', 'NO RECICLABLE', '#545e67'),
@@ -127,6 +128,37 @@ def material(j):
         if j == 49:
             musgo = np.clip((matriz(rng, 6, 9)-.98)*2.1+.37*medio+.32*poro, 0, 1)
             gris = np.stack((gris*(1-.45*musgo), gris*(1-.34*musgo), gris*(1-.55*musgo)), axis=2)
+    elif 50 <= j <= 55:
+        urdimbre = np.sin(2*math.pi*(X*73+Y*43)) * np.cos(2*math.pi*(X*31-Y*26))
+        pliegue = matriz(rng, 25, 4)
+        if j==50:
+            roto = np.maximum(0, .56*polvo+.29*pliegue)
+            gris = 214+19*roto+13*urdimbre+6*medio+9*poro
+            relieve = .08*poro+.24*urdimbre+.26*polvo
+            rough = .82+.042*poro
+        if j==51:
+            gris = 232+7*urdimbre+3*pliegue+3*medio+6*poro
+            relieve = .09*urdimbre+.16*pliegue+.043*poro
+            rough = .78+.04*poro
+        if j==52:
+            surco = np.maximum(0, .85-np.abs(medio)*2.5)
+            gris = 229+6*polvo-13*surco+6*poro
+            relieve = .12*medio-.17*surco+.06*poro
+            rough = .45+.06*polvo+.09*surco
+        if j==53:
+            gris = 247+1.4*polvo+1.3*medio+2.7*poro
+            relieve = .017*poro
+            rough = .62+.017*medio
+        if j==54:
+            mechon = matriz(rng, 127, 6)
+            gris = 217+12*mechon+12*pliegue+6*poro
+            relieve = .18*mechon+.32*pliegue+.043*poro
+            rough = .54+.054*pliegue
+        if j==55:
+            punto = np.sin(X*366 + 2.4*np.sin(Y*310))
+            gris = 224+13*punto+5*pliegue+8*poro
+            relieve = .13*punto+.08*poro+.07*polvo
+            rough = .86+.04*poro
     else:
         gris = 246 + .85*poro
     return gris, relieve, rough
@@ -215,7 +247,7 @@ def compilar():
     color, normal, rugo = [Image.new('RGB', (8*N, 8*N), p)
                            for p in ['white', (128, 128, 255), (255, 156, 0)]]
     from rotulos import ciudad
-    for j in range(50):
+    for j in range(56):
         gris, altura, rug = material(j)
         if 8 <= j <= 14:
             gris = etiqueta(j) * (gris/250)[..., None]

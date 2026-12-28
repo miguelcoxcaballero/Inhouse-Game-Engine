@@ -13,6 +13,8 @@ from obras import valla_obra, cono, new_jersey, contenedor_obra
 from arcen import hito, bionda, sos, panel_curva, valla_cinegetica
 from tendido import poste, torre, CABLES
 from campo import muro, caseta, paca, coto
+from personas import PERSONAS, viandante
+from caminar import Ciclo
 
 # Identificador, título, constructor, zona de colocación y volumen de choque en m.
 ACERA = [
@@ -60,8 +62,9 @@ CARRETERA = [
     ('paca', 'Paca de paja', paca, 'campo', [1.25, 1.43, 1.44]),
     ('coto', 'Señal de coto privado', coto, 'campo', None),
 ]
+PEATONES = [(p.id, p.nombre, partial(viandante, p=p), 'acera', None) for p in PERSONAS]
 LOTES = {'acera': ACERA, 'ciudad': CIUDAD, 'terraza': TERRAZA, 'obras': OBRAS,
-         'carretera': CARRETERA}
+         'carretera': CARRETERA, 'peatones': PEATONES}
 PASOS = {'bionda': 4, 'valla_cinegetica': 3, 'muro': 3}
 
 
@@ -85,8 +88,11 @@ def generar(elegidos, mapas=True):
                     raise RuntimeError(f'Falta {nombre}. Ejecuta generar.py sin filtros.')
                 familias.append(anterior[nombre])
                 continue
-            info = exportar(nombre, fn)
+            andar = Ciclo(fn.keywords['p']) if lote == 'peatones' else None
+            info = exportar(nombre, fn, animar=andar)
             info.update(titulo=titulo, grupo=lote, lugar=lugar, choque=choque)
+            if andar:
+                info['andar'] = andar.guardar(BASE)
             if nombre in LUCES:
                 info['luces'] = LUCES[nombre]
             if nombre in PASOS:

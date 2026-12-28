@@ -34,6 +34,39 @@ def leer(ruta):
     return doc, atributo
 
 
+def animacion(ficha):
+    a = ficha['andar']
+    ruta = BASE / a['archivo']
+    assert a['archivo'] == ficha['id']+'.bin'
+    assert a['ancho']*a['alto']*4 == a['bytes'] == ruta.stat().st_size
+    frames, n = a['fotogramas'], a['vertices']
+    assert n == sum(ficha['vertices']) and frames == a['quieto'] == 24
+    assert a['rango'] > 0 and 1 < a['zancada'] < 1.6
+    b = np.fromfile(ruta, np.uint8)
+    limite = (frames+1)*n*8
+    assert 0 <= b.size - limite < 4*a['ancho'] and not np.any(b[limite:])
+    return b[:limite].reshape(frames+1, n, 8)
+
+
+def lectura_marcha(ficha, nivel, textura, pos, clave):
+    desde = sum(ficha['vertices'][:nivel])
+    assert clave.shape == (len(pos), 2)
+    assert np.array_equal(clave[:, 0], np.arange(desde, desde+len(pos)))
+    assert set(clave[:, 1]) == {0., 1.}
+    b = textura[:, desde:desde+len(pos)].astype(np.float32)
+    desplazamiento = (b[:, :, :3]*256+b[:, :, 4:7])/32767.5-1
+    puntos = pos[None, :, :] + desplazamiento*ficha['andar']['rango']
+    # Las coordenadas de la ficha se calculan antes de cuantizar a 16 bits.
+    limites = np.stack([puntos.min((0,1)), puntos.max((0,1))])
+    assert np.allclose(limites, ficha['andar']['limites'][nivel], atol=.000025, rtol=0)
+    assert abs(puntos[:, :, 1].min(axis=1)).max() < .000025
+    # Incluye el enlace del último fotograma de marcha con el primero.
+    avance = np.roll(puntos[:-1], -1, 0) - puntos[:-1]
+    d = np.linalg.norm(avance, axis=2)
+    assert .04 < d.max() < .25 and d[-1].max() < .16
+    assert np.linalg.norm(puntos[0]-puntos[-1], axis=1).max() > .2
+
+
 def revisar(ficha, mapas):
     nombre = ficha['id']
     ruta = BASE / (nombre+'.glb')
@@ -55,6 +88,7 @@ def revisar(ficha, mapas):
         assert min(np.linalg.norm(a-b) for i, a in enumerate(cables)
                    for b in cables[i+1:]) > 1
     doc, attr = leer(ruta)
+    andar = animacion(ficha) if ficha['grupo']=='peatones' else None
     assert len(doc['nodes']) == len(doc['meshes']) == 3 and len(doc['materials']) == 1
     assert [t['uri'] for t in doc['images']] == mapas
     for j, nodo in enumerate(doc['nodes']):
@@ -65,6 +99,8 @@ def revisar(ficha, mapas):
         prim = mesh['primitives'][0]
         a = {k: attr(v) for k, v in prim['attributes'].items()}
         p, n, t, uv, rgb = [a[k] for k in ('POSITION', 'NORMAL', 'TANGENT', 'TEXCOORD_0', 'COLOR_0')]
+        if andar is not None:
+            lectura_marcha(ficha, j, andar, p, a['_ANDAR'])
         assert all(np.isfinite(v).all() and len(v) == len(p) for v in a.values())
         assert len(p) == ficha['vertices'][j]
         assert np.min(p[:, 1]) >= -1e-5 and abs(p[:, 1].min()) < 1e-5, titulo
@@ -101,6 +137,7 @@ def comprobar():
     objetos = datos['familias']
     assert len({x['id'] for x in objetos}) == len(objetos)
     assert {x['archivo'] for x in objetos} == {x.name for x in BASE.glob('*.glb')}
+    assert {x['andar']['archivo'] for x in objetos if 'andar' in x} == {x.name for x in BASE.glob('*.bin')}
     for ficha in objetos:
         revisar(ficha, mapas)
     total = sum(p.stat().st_size for p in BASE.rglob('*') if p.is_file())

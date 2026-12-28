@@ -52,3 +52,36 @@ El panel de curva indica derecha visto desde +Z. Para la izquierda se puede refl
 `poste` y `torre` contienen tres puntos de anclaje en `cables`, coordenadas locales en metros al borde superior de los aisladores. El recorrido del tendido sigue Z. Transforma los puntos por la matriz de cada apoyo antes de trazar los cables entre ellos. Los GLB no fijan una distancia entre postes.
 
 El muro se monta con piedras irregulares en los dos niveles cercanos. La caseta tiene la entrada en +Z. La paca de paja se apoya en una franja aplanada y su eje va en X.
+
+## Peatones
+
+Las familias con `andar` necesitan su GLB y la textura binaria del mismo nombre. Importa `Peatones` en la página del simulador con los mismos alias de three.js y TSL. El módulo vive aparte del gestor de objetos estáticos.
+
+```js
+import { Peatones } from './herramientas/mobiliario/peatones.js';
+const primera = await Peatones.cargar(familias.find(f => f.id === 'peaton_01'));
+const segunda = await Peatones.cargar(familias.find(f => f.id === 'peaton_02'),
+  { capacidad: 64, atlas: primera.atlas });
+escena.add(primera.grupo, segunda.grupo);
+const matriz = new THREE.Matrix4();
+
+function colocar(t) {                 // segundos desde el inicio
+  primera.iniciar();
+  primera.agregar(matriz.makeTranslation(0, 0, 1.3*t), 0.21, 1.3, 0xffffff, 0);
+  primera.agregar(matriz.makeTranslation(1, 0, 2), 0, 0, 0xb5eaff, 1);
+  primera.confirmar(t);
+
+  segunda.iniciar();
+  segunda.agregar(matriz.makeTranslation(-1, 0, t), 0.57, 1, 0xffecc9, 0);
+  segunda.confirmar(t);
+}
+```
+
+- Pasa una matriz afín en coordenadas del grupo con rotación y escala uniforme positiva. La traslación del personaje a lo largo de +Z la hace el juego. La velocidad se expresa en metros locales por segundo y determina la cadencia. Cero elige la postura de reposo.
+- La fase es un desplazamiento en ciclos. Con velocidad constante se suma a `t*velocidad/zancada`. Si la velocidad cambia, acumula la distancia recorrida y usa `distancia/zancada` como fase con `confirmar(0)`. Para una pausa de toda la escena conserva el tiempo anterior.
+- El tono multiplica solo la prenda exterior en RGB lineal. Se admite un número hexadecimal o un `THREE.Color`. Cada nivel (0, 1 o 2) admite hasta `capacidad` instancias, 64 por defecto. `agregar` devuelve `false` al llenarse. El motor decide la visibilidad y el nivel. Llama a `iniciar` y `confirmar` incluso si desaparecen todos.
+- Hay un lote por familia y nivel ocupado, por pasada. Si solo avanza el ciclo y las matrices se mantienen, basta con `tiempo(t)`. Al retirar una familia llama a `liberar()`. Cuando no queden usuarios del atlas compartido, su dueño debe liberar `map`, `normalMap` y `roughnessMap`.
+
+Cada textura contiene 24 poses de marcha y una quieta, con los tres niveles concatenados por pose. El atributo GLB `_ANDAR` indica el índice global de vértice y la máscara de tinte. Cada muestra emplea dos texeles RGBA8 consecutivos con los bytes altos y bajos del desplazamiento XYZ y las dos componentes de la normal octaédrica en los canales alfa. El material interpola las poses en el sombreador de vértices. No hace falta un esqueleto por instancia en tiempo de ejecución.
+
+`python pruebas_movimiento.py` compara las 750 combinaciones de persona, nivel y pose con la cinemática de origen. Verifica los apoyos durante la fase plana, al descontar la marcha del cuerpo. En los diez archivos distribuidos el error máximo por eje al reconstruir la posición fue de 0,01341 mm, la variación máxima de apoyo por eje de 0,02570 mm y el error angular máximo de 0,942°. Estas cifras describen la codificación de las mallas. No miden la precisión de las rutas ni las colisiones del motor.
