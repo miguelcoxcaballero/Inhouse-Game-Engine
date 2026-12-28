@@ -5,6 +5,7 @@ import { aGeo } from '../geo.js';
 import { Mapa } from './nucleo.js';
 import { Red, CocheMapa } from './coche.js';
 import { Carriles } from './carriles.js';
+import { TraficoMapa } from './trafico.js';
 import { lectorDibujo } from './superficie.js';
 import * as MAT from './materiales.js';
 import { VegetacionMapa } from './vegetacion.js';
@@ -12,7 +13,6 @@ import { Casas } from './casas.js';
 import { rotular, senalar, soltar } from './rotulos.js';
 export const ATRIBUCION = '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> · <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> · Altitud: MDT, CC BY 4.0 scne.es, vía <a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">Mapterhorn</a>';
 const SALTO = 2048; // el origen se mueve en múltiplos de esto
-const traficoNulo = { v: [], ap: [], paso() { }, dibujar() { }, hueco() { return null; } };
 export async function crear(q, carga, errores) {
   const tIni = performance.now();
   const lat = clamp(+(q.get('lat') || 39.4699), 27, 44), lon = clamp(+(q.get('lon') || -.3763), -18.5, 4.6), base = new Mapa(lat, lon, null), red = new Red(base.terreno), W = new Worker(new URL('./obrero.js', import.meta.url), { type: 'module' }), grupo = new THREE.Group(), cola = [], zonas = new Map(), D = { listas: 0 }; red.carriles = new Carriles(red); red.sup.dibujo = lectorDibujo(base.P, k => zonas.get(k)?.dib); let mats = null, avisa, falla, M = null; const primera = new Promise((r, f) => { avisa = r; falla = f; });
@@ -25,7 +25,7 @@ export async function crear(q, carga, errores) {
   const pie = document.createElement('div'); pie.id = 'atrib'; pie.innerHTML = '<span id="mapaest"></span>' + ATRIBUCION; document.getElementById('vista').append(pie);
   const malla = (g, k, x, z) => { const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.BufferAttribute(g.p, 3)); if (g.n) b.setAttribute('normal', new THREE.BufferAttribute(g.n, 3, true)); for (const a in g.a) b.setAttribute(a, new THREE.BufferAttribute(g.a[a][1], g.a[a][0])); b.setIndex(new THREE.BufferAttribute(g.i, 1)); if (!g.n) b.computeVertexNormals(); const o = new THREE.Mesh(b, mats[k]); o.name = k; o.castShadow = k === 'hormigon' || k === 'metal' || k === 'tunel'; o.receiveShadow = true; o.userData = { x, z }; o.position.set(x - red.ox, 0, z - red.oz); o.updateMatrixWorld(); grupo.add(o); return o; };
   M = { red, D, geo(c) { const [la, lo] = base.P.aLL(c.x + red.ox, c.z + red.oz); return { ...aGeo(c), lat: la, lon: lo, alt: c.y }; }, // posición real, para el móvil
-    Coche: CocheMapa, trafico: traficoNulo, base, zonas, W, grupo, casas, mundo(escena) { mats = { calzada: MAT.calzada(), acera: MAT.acera(), hormigon: MAT.hormigon(), metal: MAT.metal(), tunel: MAT.tunel(), terreno: MAT.terreno(), lejos: MAT.lejos() }; escena.add(grupo); M.volcar(1e9); casas.volcar(1e9); },
+    Coche: CocheMapa, trafico: null, base, zonas, W, grupo, casas, mundo(escena) { mats = { calzada: MAT.calzada(), acera: MAT.acera(), hormigon: MAT.hormigon(), metal: MAT.metal(), tunel: MAT.tunel(), terreno: MAT.terreno(), lejos: MAT.lejos() }; escena.add(grupo); M.trafico = new TraficoMapa(red, escena, { n: q.has('trafico') ? +q.get('trafico') : 60, aparcados: !(q.get('sin') || '').includes('aparcados'), semilla: +(q.get('semilla') || 7) }); M.volcar(1e9); casas.volcar(1e9); },
     vegetacion(escena, cal) { const v = M.veg = new VegetacionMapa(red, base, escena, cal); for (const [id, z] of zonas) if (z.puesto && !z.falta) v.zona(id, z.plantas, z.uso); return v; },
     volcar(n) { // sube a la gráfica unos pocos trozos por fotograma para que no haya tirones
       for (const [id, z] of zonas) if (!z.puesto && !z.lejana) { z.puesto = true; z.falta = 0; z.ver = (z.ver || 0) + 1; const R = []; for (const t of z.trozos) for (const k in t.M) { if (k === 'terreno') { z.falta++; cola.push({ z, k, t, id, ver: z.ver }); } else R.push({ z, k, t, ver: z.ver }); } cola.push(...R); }
