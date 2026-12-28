@@ -3,6 +3,8 @@
 // Estado: [y0, psi, c, c1, w, cab, g, g1] — centro del carril en la cámara (m, + derecha), rumbo, curvatura, su variación, ancho, cabeceo, curvatura vertical y su variación (badenes y cambios de rasante bruscos).
 import { clamp, inversa } from './mat.js';
 const N = 8, SIG0 = [.35, .05, .006, .0002, .25, .02, .0012, .00006], KS = [-1.5, -.5, .5, 1.5];
+// ¿Son el mismo asfalto? a y b: [luz media, y partes de rojo, verde y azul]. Con poca luz el ruido y los reflejos del parabrisas pesan más en el tono, y se tolera más diferencia.
+const mismo = (a, b, c0, m, M) => { const l = b[0] / a[0]; return l > m && l < M && Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) + Math.abs(a[3] - b[3]) < c0 + 2 / Math.max(8, Math.min(a[0], b[0])); };
 export class Carril {
   constructor(cam) { // cam: { w, h, f, alt } — calibración propia
     this.cam = cam; this.x = null; this.P = null; this.odo = 0; this.conf = 0; this.perdido = 9; this.R = new Float32Array(cam.w * cam.h); this.filas = []; const y0 = cam.h / 2; for (let v = y0 + 5; v < cam.h - 2; v += v < y0 + 45 ? 1 : v < y0 + 90 ? 2 : 3) this.filas.push(v);
@@ -19,7 +21,14 @@ export class Carril {
       const a = Math.max(1, .15 * f / X), me = a / 2, m0 = Math.max(1, Math.round(me)), b0 = Math.round(me + Math.max(1, a * .35)), b1 = Math.round(me + Math.max(3, a * 1.5)), ap = 2 * m0 - 1, bl = b1 - b0;
       r.fill(0); const cj = cajas ? cajas.filter(c => v >= c[1] && v <= c[3]) : []; for (let u = b1 + 1; u < w - b1 - 1; u++) { const c = (S[u + m0] - S[u - m0 + 1]) / ap, i = (S[u - b0 + 1] - S[u - b1 + 1]) / bl, d = (S[u + b1] - S[u + b0]) / bl; r[u] = c - Math.max(i, d); }
       const med = S[w] / w; const um = Math.max(7, med * .075); for (let u = 2; u < w - 2; u++) if (r[u] > um && r[u] >= r[u - 1] && r[u] > r[u + 1]) { if (cj.some(c => u > c[0] - 3 && u < c[2] + 3)) continue; const d = r[u - 1] - 2 * r[u] + r[u + 1], s = d < -1e-6 ? clamp(.5 * (r[u - 1] - r[u + 1]) / d, -.5, .5) : 0; L.u.push(u + s); L.r.push(r[u]); }
+      if (L.u.length && X > 3.5) this.sobreFirme(px, L, cj);
     }
+  }
+  // Quita de una fila las crestas que no están pintadas sobre el firme: vallas, postes, bordillos, hierba. Entre la marca y el coche tiene que haber asfalto como el que lleva delante; si la referencia no es fiable (un coche, muy oscuro), no se quita nada.
+  sobreFirme(px, L, cj) {
+    const { w, f } = this.cam, k = f / L.X, base = L.v * w, c0 = w / 2 + (this.x && this.perdido < .5 && Math.abs(this.x[0]) < 1.9 ? k * this.Y(this.x, 0, L.X) : 0), med = (a, b) => { const u0 = Math.max(0, Math.round(a)), u1 = Math.min(w - 1, Math.round(b)); if (u1 < u0) return null; let R = 0, G = 0, B = 0; for (let u = u0, o = (base + u0) * 4; u <= u1; u++, o += 4) { R += px[o]; G += px[o + 1]; B += px[o + 2]; } const q = R + G + B + 1; return [q / (u1 - u0 + 1) / 3, R / q, G / q, B / q]; };
+    const cerca = (this.x && this.perdido < .05 ? 2.05 /* las dos líneas del carril que ya sigue no se discuten */ : 1) * k, a = med(c0 - .8 * k, c0 + .8 * k); if (!a || a[0] < 22 || cj.some(c => c0 + .8 * k > c[0] && c0 - .8 * k < c[2])) return; let n = 0;
+    for (let i = 0; i < L.u.length; i++) { const u = L.u[i], s = u < c0 ? -1 : 1; let ok = true; if (Math.abs(u - c0) > cerca) { const b = s > 0 ? med(u - .7 * k, u - .25 * k - 1) : med(u + .25 * k + 1, u + .7 * k); ok = !b || mismo(a, b, .035, .5, 1.8); } if (ok) { L.u[n] = u; L.r[n++] = L.r[i]; } } L.u.length = L.r.length = n;
   }
   adquirir(cab) { // barrido de rumbo y curvatura: el histograma lateral más afilado con dos líneas a distancia de carril
     const { w, f } = this.cam, pts = []; for (const L of this.pk) { const D = cab === undefined ? L.X : this.X(L.v, cab, 0); if (D > 4 && D < 32) L.u.forEach((u, i) => { const Y = (u - w / 2) / f * D; if (Math.abs(Y) < 7) pts.push([D, Y, Math.min(L.r[i] / 25, 1.6) * Math.min(1.5, Math.sqrt(D / 8))]); }); } if (pts.length < 25) return null;
@@ -58,7 +67,7 @@ export class Carril {
     this.apoyo = Math.max(0, this.apoyo - dt); if (this.sug && !this.veto && (!s && (!this.x || this.perdido > .12) || s && this.apoyo > 0 && !this.valido(s))) { const q = this.deRed(); if (q && s) { if (Math.abs(q.x[0] - s.x[0]) < .35) this.apoyo = .5; } else if (q && !this.brusco(q, v) && !(this.x && this.perdido < 1.2 && (this.salta(q.x, this.x) || Math.abs(q.x[0] - this.x[0]) > .15 /* recién perdido, lo que se recuerda vale más que un salto propuesto */))) { s = q; this.apoyo = .5; this.tutela = 3; this.falta = [0, 0]; for (const o of this.oc) { o.h.fill(0); o.n.fill(0); } } } if (s && this.valido(s)) this.apoyo = 0; this.sug = null;
     if (s) s = this.seAcaba(s, v * dt); s = this.vigilar(s, v * dt); this.pide = !this.veto && (!s || this.apoyo > 0);
     if (s && Math.min(s.n[0], s.n[1]) > 12) { const k = Math.min(1, dt / 1.2); this.cabM = (this.cabM || 0) * (1 - k) + s.x[5] * k; this.anM = (this.anM || 3.5) * (1 - k) + s.x[4] * k; }
-    if (s) { this.x = s.x; this.P = s.P; this.perdido = 0; this.inf = s; const c = Math.min(this.unaM > 0 ? .5 : this.apoyo > 0 ? .55 : 1, (s.n[0] + s.n[1]) / 28); this.conf += (c - this.conf) * Math.min(1, dt * 5); this.ocupar(); this.pintura(px, dt); } else this.conf *= Math.exp(-dt / .5); if (this.perdido > 1.6) { this.x = null; this.tutela = 0; this.conf = 0; this.pt = null; } return this.salida();
+    if (s) { this.x = s.x; this.P = s.P; this.perdido = 0; this.inf = s; const c = Math.min(this.unaM > 0 ? .5 : this.apoyo > 0 ? .55 : 1, (s.n[0] + s.n[1]) / 28); this.conf += (c - this.conf) * Math.min(1, dt * 5); this.ocupar(px, cajas); this.pintura(px, dt); } else this.conf *= Math.exp(-dt / .5); if (this.perdido > 1.6) { this.x = null; this.tutela = 0; this.conf = 0; this.pt = null; } return this.salida();
   }
   // Segunda opinión: la red recibe solo la imagen de la cámara y propone dos líneas. No se siguen tal cual: sirven para saber dónde buscar, y hay que encontrar pintura en las dos, paralelas y a distancia de carril. Si no, se calla.
   sugerir(l) { this.sug = l; }
@@ -106,9 +115,14 @@ export class Carril {
   }
   // Venía viendo las dos líneas y ahora solo queda una (se acaban los bordes al entrar en un pueblo): vale para guiarse mientras se avisa y se frena, no para seguir conduciendo
   sola(s) { const l = s.n[0] > s.n[1] ? 0 : 1, x = s.x; return this.pt?.[l] > .5 && (this.unaM || 0) < 160 && s.n[l] >= 9 && s.n[l] / Math.max(8, s.e[l]) > .11 && Math.abs(x[0]) < 1.6 && x[4] > 2.95 && x[4] < 3.86 && Math.abs(x[5]) < .05 && Math.abs(x[0] - this.x[0]) < .5; }
-  ocupar() { // ¿hay marca en cada medio metro recorrido? Distingue continua de discontinua y mide su periodo
+  // ¿Llega el firme hasta la línea vecina? Un quitamiedos, sus postes, un bordillo o la hierba también dan una raya clara y paralela, pero entre ella y la calzada hay tierra, sombra o acero. Compara el último medio metro antes de la línea con el centro del carril propio: 1 sí, 0 no, -1 no se sabe (lo tapa un coche).
+  firme(px, L, X, k, cajas) {
+    const { w, f } = this.cam, x = this.x, s = Math.sign(k), y = this.Y(x, k, X), m = this.Y(x, 0, X), zona = (a, b) => { const u0 = Math.round(w / 2 + f * Math.min(a, b) / X), u1 = Math.round(w / 2 + f * Math.max(a, b) / X); if (u0 < 1 || u1 > w - 2) return null; if (cajas?.some(c => u1 > c[0] && u0 < c[2] && L.v >= c[1] && L.v <= c[3])) return null; let R = 0, G = 0, B = 0; for (let u = u0, o = (L.v * w + u0) * 4; u <= u1; u++, o += 4) { R += px[o]; G += px[o + 1]; B += px[o + 2]; } const n = u1 - u0 + 1, q = R + G + B + 1; return [q / n / 3, R / q, G / q, B / q]; };
+    const a = zona(m - .8, m + .8), b = zona(y - s * .9, y - s * .35); return a && b ? +mismo(a, b, .025, .75, 1.5) : -1;
+  }
+  ocupar(px, cajas) { // ¿hay marca en cada medio metro recorrido? Distingue continua de discontinua y mide su periodo
     const { w, f } = this.cam, x = this.x, n = 400, base = Math.floor((this.odo + 34) / .5); for (let c = this.ultCelda + 1; c <= base; c++) for (const o of this.oc) o.h[(c % n + n) % n] = o.n[(c % n + n) % n] = 0; this.ultCelda = Math.max(this.ultCelda, base);
-    for (const L of this.pk) { const X = this.X(L.v, x[5], x[6], x[7]); if (X < 4.5 || X > 30) continue; const c = Math.floor((this.odo + X) / .5) % n; KS.forEach((k, q) => { const u = w / 2 + f * this.Y(x, k, X) / X; if (u < 6 || u > w - 6) return; const win = Math.max(2.5, (Math.abs(k) > 1 ? .32 : .22) * f / X); const s = L.u.some(a => Math.abs(a - u) < win) ? 1 : 0, p = 6 / X; this.oc[q].h[c] += s * p; this.oc[q].n[c] += p; }); }
+    for (const L of this.pk) { const X = this.X(L.v, x[5], x[6], x[7]); if (X < 4.5 || X > 30) continue; const c = Math.floor((this.odo + X) / .5) % n; KS.forEach((k, q) => { const u = w / 2 + f * this.Y(x, k, X) / X; if (u < 6 || u > w - 6) return; const win = Math.max(2.5, (Math.abs(k) > 1 ? .32 : .22) * f / X); let s = L.u.some(a => Math.abs(a - u) < win) ? 1 : 0; const p = 6 / X; if (s && Math.abs(k) > 1) { const z = this.firme(px, L, X, k, cajas); if (z < 0) return; s = z; } this.oc[q].h[c] += s * p; this.oc[q].n[c] += p; }); }
     const fin = Math.floor((this.odo + 24) / .5); KS.forEach((k, q) => { const o = this.oc[q], a = []; for (let i = 0; i < 130; i++) { const c = ((fin - i) % n + n) % n; a.push(o.n[c] > .12 ? o.h[c] / o.n[c] * 2 - 1 : 0); } const N_ = a.reduce((s, v) => s + (v !== 0), 0), T = this.tipo[q]; if (N_ < 24) return; const media = a.reduce((s, v) => s + v, 0) / N_; let m = { p: media, clase: 'continua', per: 0 }; if (-media > m.p) m = { p: -media, clase: 'nada', per: 0 };
       for (const [per, on] of [[17, 5], [12.5, 3.5], [7.5, 2]]) for (let d = 0; d < per; d += .5) { let s = 0; for (let i = 0; i < 130; i++) if (a[i]) s += (((i * .5 + d) % per) < on ? 1 : -1) * a[i]; s /= N_; if (s > m.p + (m.clase === 'nada' ? .04 : 0)) m = { p: s, clase: 'discontinua', per }; }
       // las continuas cercanas mandan: si los últimos 12 m están llenos, ya no se puede cruzar
