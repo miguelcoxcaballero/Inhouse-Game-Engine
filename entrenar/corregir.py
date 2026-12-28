@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import re
 from threading import Lock
 from comun import DATOS, AQUI, leer, guardar
-from evaluar import ESCENAS
+from comun import ESCENAS
 from video import prueba
 
 

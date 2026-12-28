@@ -24,7 +24,7 @@ from comun import (
 from geometria import proyectar, a_filas, dibujar
 from lote import imagen, lluvia, sombra
 
-ESCENAS = ("tunel", "sombra", "lluvia", "trafico", "obras", "salida")
+from comun import ESCENAS
 
 
 def cargar_sim(semillas=PRUEBA):
@@ -32,8 +32,8 @@ def cargar_sim(semillas=PRUEBA):
         d = DATOS / "sim" / "prueba" / str(sem)
         for f in sorted(d.glob("*.json")):
             m = leer(f)
-            if m["semilla"] != sem:
-                raise ValueError("Semilla de prueba incorrecta")
+            if m["semilla"] != sem or m["indice"] != int(f.stem):
+                raise ValueError("Semilla o índice de prueba incorrecto")
             y, control = proyectar(m)
             etiquetas = [m["via"]]
             if m["trafico"]:
@@ -50,20 +50,35 @@ def cargar_sim(semillas=PRUEBA):
                 control=control,
                 etiquetas=etiquetas,
                 f=m["f"],
-                cam=(468.916, 1.262),
+                cam=(m["f"], m["altura"]),
                 efecto=n % 7,
                 semilla=sem * 10000 + n,
             )
 
 
-def cargar_video():
-    cam = leer(DATOS / "camara.json")
+def anotaciones():
+    from corregir import validar
+    from video import prueba
+
     info = leer(DATOS / "video.json")
+    if info["prueba"] != prueba(info["total"]):
+        raise ValueError("El índice de la reserva de vídeo es incorrecto")
     for n in info["prueba"]:
         f = DATOS / "reserva" / f"{n:08}.json"
         if not f.exists():
             continue
-        muestra = leer(f)
+        try:
+            muestra = validar(leer(f))
+        except (ValueError, TypeError) as e:
+            raise ValueError(f"Anotación inválida en {f}") from e
+        if not f.with_suffix(".jpg").is_file():
+            raise ValueError(f"Falta la imagen de {f}")
+        yield n, f, muestra
+
+
+def cargar_video():
+    cam = leer(DATOS / "camara.json")
+    for n, f, muestra in anotaciones():
         lineas = muestra["lineas"]
         y = np.stack([a_filas(l) for l in lineas])
         control = np.full((4, 4, 2), np.nan)

@@ -97,12 +97,12 @@ def editor():
 
 
 def contar():
+    from evaluar import anotaciones
+
     i = DATOS / "video.json"
     if not i.is_file():
         return 0
-    return sum(
-        (DATOS / "reserva" / f"{n:08}.json").is_file() for n in leer(i)["prueba"]
-    )
+    return sum(1 for _ in anotaciones())
 
 
 def comprobar(a):
