@@ -36,12 +36,13 @@ const OBRA_MOD = {
   madrid: [[MURO.ladrillo, .74], [MURO.revoco, .12], [MURO.azulejo, .06], [MURO.hormigon, .08]],
   barcelona: [[MURO.ladrillo, .42], [MURO.revoco, .34], [MURO.azulejo, .14], [MURO.granito, .1]],
   valencia: [[MURO.ladrillo, .52], [MURO.revoco, .28], [MURO.azulejo, .2]],
-  norte: [[MURO.ladrillo, .52], [MURO.revoco, .24], [MURO.azulejo, .14], [MURO.granito, .1]],
+  norte: [[MURO.ladrillo, .6], [MURO.revoco, .16], [MURO.azulejo, .14], [MURO.granito, .1]],
   andalucia: [[MURO.revoco, .56], [MURO.ladrillo, .36], [MURO.azulejo, .08]],
   castilla: [[MURO.ladrillo, .76], [MURO.revoco, .24]],
   costa: [[MURO.revoco, .8], [MURO.ladrillo, .1], [MURO.azulejo, .1]]
 };
 const PINTURAS = [0xe9e5da, 0xddd2ba, 0xcfccc4, 0xd9b56c, 0xcf9377, 0xc6b799, 0xe8dfcf, 0xb3aea4, 0xdcbf95, 0xb97c68], PINTURAS_SUR = [0xf6f3ea, 0xf3eede, 0xe9dcbc, 0xe5c98e, 0xf0e9da, 0xdcab88, 0xf7f5ef], FORRO = [0xe4e1d8, 0xb9bdb9, 0x8a8f90, 0xc9b48b, 0xa58a6c, 0xd9d4c6];
+const LADRILLOS_NORTE = [0x7a4030, 0x6f3a2d, 0x8a4a38, 0x93503a, 0x7f4438, 0x9a5943]; // en el Cantábrico manda el ladrillo cara vista rojo oscuro
 const LADRILLOS = [0x9c5340, 0xa8613f, 0x8b4a39, 0xb3714b, 0x7d4636, 0xa85a3b, 0xc9ab82, 0x96533f, 0xb26a45, 0x87503f], PIEDRAS = [0xc4b79e, 0xb3aca0, 0xd0c09c, 0xa8a297], AZULEJOS = [0xe6e6e0, 0xa9b3a6, 0xc9b48b, 0xd6cdb8, 0xb98f6a, 0xd9d2c0];
 const DE_ATLAS = { [MURO.ladrillo]: C.ladrillo, [MURO.silleria]: C.piedra, [MURO.granito]: C.piedra, [MURO.mampuesto]: C.mampuesto, [MURO.hormigon]: C.granito, [MURO.chapa]: C.chapa };
 const ALIAS = {
@@ -241,7 +242,7 @@ function epoca(zona, d, area, r) {
 function vestir(zona, nueva, r) { // material, color y molduras
   const obra = nueva === null ? OBRA[zona] : OBRA_MOD[zona] || OBRA_MOD.madrid, sur = zona === 'andalucia' || zona === 'costa'; let suerte = r(), muro = 0; for (const [m, p] of obra) { muro = m; if ((suerte -= p) < 0) break; }
   if (nueva === TIPO.nuevo && muro === MURO.ladrillo && r() < .45) muro = MURO.revoco;
-  const capa = DE_ATLAS[muro] ?? C.cal, tono = elegir(muro === MURO.ladrillo ? LADRILLOS : nueva !== null && muro === MURO.revoco ? sur ? PINTURAS_SUR : PINTURAS : muro === MURO.azulejo ? nueva === null ? AZULEJOS : FORRO : capa === C.piedra || muro === MURO.mampuesto ? PIEDRAS : ESTILOS[zona][5], r);
+  const capa = DE_ATLAS[muro] ?? C.cal, tono = elegir(muro === MURO.ladrillo ? zona === 'norte' && nueva !== null && r() < .75 ? LADRILLOS_NORTE : LADRILLOS : nueva !== null && muro === MURO.revoco ? sur ? PINTURAS_SUR : PINTURAS : muro === MURO.azulejo ? nueva === null ? AZULEJOS : FORRO : capa === C.piedra || muro === MURO.mampuesto ? PIEDRAS : ESTILOS[zona][5], r);
   return { muro, capa, tono, moldura: elegir(nueva === null ? [0xe9e2d2, 0xd8d0c0, 0xf0ebdf, 0xcfc6b4] : [0xe6e2d8, 0xd2cec4, 0xf0eee6, 0xbfbab0, 0xddd3bd], r), contraste: elegir([0x2a5451, 0x345570, 0x894435, 0x4c4946], r) };
 }
 // Color o material que alguien ha apuntado en OSM. OpenMapTiles traduce building:material a estos colores fijos
@@ -733,6 +734,7 @@ function fachada({ f, e, patio, distancia, llave, tapada }, vidrio, k, letrero, 
     const q = hueco(e.tipo, e.semilla, false), claro = azarN(e.semilla, 21) >= .5, c = claro ? moldura : e.tono, capa = claro ? C.cal : e.capa, m = 1 / (METROS[claro ? 0 : e.muro] || 2);
     for (let j = 0; j < pisos; j++) { const y0 = pb + (j - 1) * h + (j ? (q.y + q.alto) * h : h - .12), y1 = j === pisos - 1 ? altura : pb + j * h + q.y * h, d = y1 - y0; if (d < .1 || y0 < tapada - .1) continue; f.paño(0, y0, .16, w, d, c, capa, w * m, d * m, 0, .95, 1); f.alero(0, y1, .16, w, .16, 0, c); f.alero(0, y0, 0, w, -.16, 0, c); f.lado(0, y0, 0, .16, d, c); f.lado(w, y0, .16, -.16, d, c); }
   }
+  if (comercio && e.moderno && !tapada && pb > 2.9 && azarN(e.semilla, 29) < (zona === 'norte' ? .5 : zona === 'madrid' || zona === 'castilla' ? .2 : .1)) f.caja(0, pb - .3, 0, w, .24, .95, azarN(e.semilla, 30) < .5 ? 0xa9a59c : moldura); // marquesina corrida sobre los comercios
   if (ensanche && media) {
     for (let j = 1; j < pisos; j++) f.caja(0, pb + (j - 1) * h - .18, .021, w, .12, .089, moldura);
     for (const extremo of [0, w - .25]) f.caja(extremo, .02, 0, .25, altura - .25, .102, moldura);
