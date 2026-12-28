@@ -37,6 +37,7 @@ summary{font-size:.92em;color:#43556a}
 details label{display:flex;align-items:center;justify-content:space-between;margin:9px 0}
 progress{display:block;width:100%;accent-color:var(--azul)}
 #durante{position:absolute;inset:0;display:grid;place-items:center;container-type:size}
+#durante:has(#velo:not([hidden])){border-radius:25px;overflow:hidden}
 #tel{display:block;background:#10171e;touch-action:none;width:min(100cqw,46.15385cqh);aspect-ratio:6/13;height:auto;max-height:100cqh;cursor:pointer;border-radius:9px;outline:4px solid #182531}
 #velo{position:absolute;inset:0;background:#fff;border-radius:25px;padding:20px;align-items:center;display:flex;flex-direction:column;justify-content:center;text-align:center}
 #velo strong{font-size:1.25em;letter-spacing:-.02em}
