@@ -14,6 +14,9 @@ def argumentos():
     ap = argparse.ArgumentParser(description=__doc__)
     fase = ap.add_mutually_exclusive_group()
     fase.add_argument(
+        "--visor", action="store_true", help="Ver las líneas sobre fotos o vídeos locales"
+    )
+    fase.add_argument(
         "--corregir", action="store_true", help="Abrir el editor en el navegador"
     )
     fase.add_argument(
@@ -176,6 +179,10 @@ def medir(a, con_video):
 
 
 def ejecutar(a):
+    if a.visor:
+        from visor import abrir
+
+        return abrir(a.destino, a.dist)
     if a.corregir:
         return editor()
     if a.preparar_video:

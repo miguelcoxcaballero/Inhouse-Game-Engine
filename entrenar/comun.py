@@ -1,22 +1,13 @@
 """Coordenadas y archivos compartidos. Toda la geometría se refiere a 640 × 360."""
 
-from pathlib import Path
 import json
-import os
 import numpy as np
+from rutas import AQUI, RAIZ, DATOS, SALIDAS, MODELO, ENTRENO, DESARROLLO, PRUEBA
 
-AQUI = Path(__file__).resolve().parent
-RAIZ = AQUI.parent
-DATOS = Path(os.environ.get("CARRIL_DATOS", AQUI / "datos")).resolve()
-SALIDAS = Path(os.environ.get("CARRIL_SALIDAS", AQUI / "salidas")).resolve()
-MODELO = RAIZ / "recursos/modelos/carril.onnx"
 FILAS = np.arange(170, 346, 5, dtype=np.float32)
 TIPOS = ("continua", "discontinua", "doble", "borde")
 DISTANCIAS = (10, 15, 20, 40)
-ENTRENO = (7, 11, 23, 41, 53, 67, 83, 91)
 ESCENAS = ("tunel", "sombra", "lluvia", "trafico", "obras", "salida")
-DESARROLLO = (109,)
-PRUEBA = (127, 151, 173)
 
 
 def guardar(ruta, objeto):

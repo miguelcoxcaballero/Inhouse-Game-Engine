@@ -20,6 +20,7 @@ if not exist "%BASEPY%" goto falta
 "%BASEPY%" -m venv .venv || exit /b 1
 :entorno
 "%PY%" -c "import sys; sys.exit(0 if sys.maxsize>2**32 and sys.version_info[:2]==(3,12) else 1)" || goto falta
+if /I "%~1"=="--visor" goto visor
 if /I "%~1"=="--corregir" if exist ".venv\listo-v2" goto ejecutar
 node -e "const [v,m]=process.versions.node.split('.').map(Number);process.exit(v>22||v===22&&m>=12?0:1)" >nul 2>&1
 if not errorlevel 1 goto npm
@@ -41,6 +42,9 @@ if exist ".venv\listo-v2" goto ejecutar
 echo instalado>".venv\listo-v2"
 :ejecutar
 "%PY%" entrenar.py %*
+exit /b %errorlevel%
+:visor
+"%PY%" visor.py %*
 exit /b %errorlevel%
 :falta
 echo Instala Python 3.12 x64 con py.exe y Node.js LTS 22.12 o superior. Abre otra consola y repite.
