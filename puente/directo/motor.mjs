@@ -162,6 +162,13 @@ export async function arrancar({ canvas, gpu, ancho, disco, internet, integrado 
     eventos.fase('Arrancando Android');
     await encendida();
     eventos.fase('Preparando el teléfono');
+    // El receptor virtual no necesita la radio Bluetooth. Algunos inicios
+    // de esta imagen intentan activar un perfil no implementado por el
+    // controlador virtual y muestran un diálogo de error sobre Waze.
+    if (integrado) {
+      await shell('if [ "$(settings get global bluetooth_on)" != 0 ]; then cmd bluetooth_manager disable; fi', 30000)
+        .catch(() => eventos.aviso('Si Android muestra un error de Bluetooth, pulsa Atrás.'));
+    }
     await teclado.despertar();
     despertar = setInterval(() => teclado.despertar(), 20000);
     // Ajustes de este Android virtual. No se cambian permisos de aplicaciones.
