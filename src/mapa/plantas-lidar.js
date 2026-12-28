@@ -3,9 +3,9 @@
 // dejando fuera la ciudad que se mide: error mediano de 0,9 a 1,2 plantas (unos 3 m) a este tamaño de tesela, y una planta o menos en dos de cada tres.
 const WMTS = 'https://wmts-mapa-lidar.idee.es/lidar?service=WMTS&request=GetTile&version=1.0.0&layer=EL.GridCoverageDSM&style=default&format=image/png&tilematrixset=GoogleMapsCompatible&tilematrix=15', N = 512;
 export const plantasDeRojo = r => Math.max(1, Math.min(24, 10.077 + 2.615 * r / 100 - 3.44 * r * r / 1e4));
-export async function lamina(baja, x, y) { // tesela z14 -> rojo de cada píxel que es edificio, 0 donde no lo es
+export async function lamina(baja, x, y) { // tesela z14 -> rojo de cada píxel que es edificio, 0 donde no lo es; en `.arb`, qué parte de cada celda de la cuadrícula de usos (256 x 256) es copa de árbol, de 0 a 4
   const o = new OffscreenCanvas(N, N), g = o.getContext('2d', { willReadFrequently: true }); let n = 0; await Promise.all([0, 1, 2, 3].map(async k => { const i = k & 1, j = k >> 1, r = await baja(`${WMTS}&tilerow=${y * 2 + j}&tilecol=${x * 2 + i}`); if (!r) return; n++; const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }); g.drawImage(b, i * 256, j * 256); b.close(); }));
-  if (!n) return null; const d = g.getImageData(0, 0, N, N).data, R = new Uint8Array(N * N); for (let i = 0; i < R.length; i++) { const a = d[i * 4]; if (a - d[i * 4 + 1] > 35 && d[i * 4 + 3]) R[i] = a; } return R;
+  if (!n) return null; const d = g.getImageData(0, 0, N, N).data, R = new Uint8Array(N * N), V = R.arb = new Uint8Array(N * N / 4); for (let i = 0; i < R.length; i++) { const a = d[i * 4], b = d[i * 4 + 1], c = d[i * 4 + 2]; if (!d[i * 4 + 3]) continue; if (a - b > 35) R[i] = a; else if (a - b < 6 && c - a < 25 && a + b + c < 510) V[(i >> 10) * 256 + ((i & 511) >> 1)]++; } return R; // las copas salen grises o verdosas y moteadas; el suelo, rosado y claro; el agua, azul
 }
 const dentro = (P, x, y) => { let s = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if (P[i][1] > y !== P[j][1] > y && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) s = !s; return s; };
 export function medir(R, planta, L) { // plantas del edificio (planta en metros desde la esquina de la tesela, de lado L), o 0 si no hay píxeles bastantes
