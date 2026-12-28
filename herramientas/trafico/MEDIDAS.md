@@ -32,6 +32,43 @@ Se probaron tanto la rama basada en `5a0be41` con `probar.py` como una copia loc
 - En la integración, con una media de 44,79 vehículos, se midieron 1.000 actualizaciones de tráfico aisladas en CPU después de 80 pasos de calentamiento. En las dos ejecuciones la mediana fue de 0,10 ms y el percentil 95 de 0,20 ms. Los tiempos se redondean a 0,10 ms. Son medidas de la actualización de matrices y luces, independientes del coste de dibujar el mundo.
 - Se comprobó el selector del estudio en ambos motores, incluido el regreso al mismo modelo y nivel tras recargar, con anchos de 320 a 1.360 píxeles. La versión de carretera por defecto es Juego.
 
+## Prueba de la flota de juego con el detector en `5a0be41`
+
+El vehículo objetivo se muestra a 15, 30 y 60 m por delante y por detrás, siempre a 640 × 360. Mismo detector, umbrales, postura, iluminación y color efectivo para cada pareja. El acierto exige una intersección sobre unión de 0,50 entre una detección de vehículo y la caja de referencia. Se midieron [384 pares con WebGL2](juego-webgl2.csv) y [384 con WebGPU](juego-webgpu.csv). Las 384 configuraciones coinciden en los dos motores, incluidas las dimensiones proyectadas. No se cambiaron los pesos ni el código del detector.
+
+| Vista | Distancia | Original GL | Juego GL | Original GPU | Juego GPU |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Frontal | 15 m | 98,4 % (63/64) | 100 % (64/64) | 98,4 % (63/64) | 100 % (64/64) |
+| Frontal | 30 m | 98,4 % (63/64) | 100 % (64/64) | 98,4 % (63/64) | 100 % (64/64) |
+| Frontal | 60 m | 42,2 % (27/64) | 42,2 % (27/64) | 40,6 % (26/64) | 40,6 % (26/64) |
+| Trasera | 15 m | 98,4 % (63/64) | 98,4 % (63/64) | 98,4 % (63/64) | 98,4 % (63/64) |
+| Trasera | 30 m | 95,3 % (61/64) | 100 % (64/64) | 95,3 % (61/64) | 98,4 % (63/64) |
+| Trasera | 60 m | 34,4 % (22/64) | 37,5 % (24/64) | 35,9 % (23/64) | 39,1 % (25/64) |
+| Ambas | Todas | 77,9 % (299/384) | 79,7 % (306/384) | 77,9 % (299/384) | 79,4 % (305/384) |
+
+En WebGL2 se recuperaron 17 aciertos y se perdieron 10. En WebGPU se recuperaron 15 y se perdieron 9. El perfil de juego falló a menos de 60 m en la trasera del autobús a 15 m en el escenario 4 en ambos motores y también a 30 m en el escenario 1 en WebGPU.
+
+**La detección a 60 m sigue siendo débil.** En ambos motores pasó del 38,3 % al 39,8 % (49 a 51 de 128). A esa distancia las cajas miden entre 13,55 y 26,78 píxeles de ancho. La mejora se concentra en los pesados. Los cinco turismos y la furgoneta bajaron de 30 a 23 aciertos sobre 96 en WebGL2 y de 28 a 23 en WebGPU. Los dos pesados subieron de 19 a 28 de 32 en WebGL2 y de 21 a 28 en WebGPU. Son ocho situaciones de luz diurna por orientación y vehículo, con resultados que cambian mucho entre fondos. La medida cubre presencia, sin garantizar clasificación, frenada o distancia de seguridad.
+
+| Tipo a 60 m | Original GL | Juego GL | Original GPU | Juego GPU |
+| --- | ---: | ---: | ---: | ---: |
+| Utilitario | 5/16 | 4/16 | 4/16 | 3/16 |
+| Compacto | 4/16 | 4/16 | 4/16 | 3/16 |
+| Berlina | 5/16 | 4/16 | 4/16 | 4/16 |
+| Familiar | 5/16 | 4/16 | 4/16 | 4/16 |
+| SUV | 6/16 | 4/16 | 6/16 | 5/16 |
+| Furgoneta | 5/16 | 3/16 | 6/16 | 4/16 |
+| Autobús | 10/16 | 15/16 | 11/16 | 15/16 |
+| Camión | 9/16 | 13/16 | 10/16 | 13/16 |
+
+La [comparación de detalle completo](estudio-webgl2.csv), anterior a la unificación de lotes, usó las mismas posiciones en WebGL2. También dio 306 de 384 y 51 de 128 a 60 m. Frente a ese ensayo, Juego perdió un acierto de furgoneta y recuperó uno del camión. Los recuentos de la primera versión en `d0000e2` corresponden a otra escena del simulador y se conservan al final como referencia histórica. El porcentaje de la propia flota original varía al cambiar de revisión.
+
+### Conducción con la integración local
+
+- En una copia de `af6f326` con los recursos de Juego se ejecutó el piloto original durante 7 segundos en autovía, semilla 7, posición inicial 0,02, 75 km/h iniciales y tráfico 46. Error lateral medio de 0,032 m y máximo de 0,11 m, cero salidas y cero golpes. La distancia mínima indicada fue de 95 m. La prueba apenas exigió interacción con otros vehículos. El único 404 del arranque registrado al repetir fue el icono de pestaña.
+- Al comparar recorte activado y desactivado, las diferencias medias en los sensores delanteros fueron de 0,004 y 0,001 sobre 255 con las cámaras 0 y 3. En los traseros fueron 0,004 y 0,159. Tras tres segundos de marcha, forzar una nueva subida de los búferes de instancias dio 0,000 de diferencia media en los cuatro sensores.
+- Una prueba de la lógica del mapa en el centro de Valencia simuló 60 s con 59 vehículos de media y 73 aparcados. Ningún solape entre coches ni golpe contra el coche propio. Hubo 12 vehículos fuera de la calzada en el 0,20 % de las muestras y una frenada máxima de 9,0 m/s². Las reglas de circulación y de trazado pertenecen al simulador y quedan fuera de esta rama.
+
 ## Cámara del piloto en la primera versión (`d0000e2`)
 
 Se comparan la flota original y la nueva sobre el mismo recorrido generado con semilla 2026. La cámara delantera de 640 × 360 mira el frontal o la trasera de un único objetivo. Cada pareja comparte la posición, la pintura efectiva, la iluminación y el ruido del sensor. La distancia se mide sobre el trazado hasta la cara más próxima. El detector YOLOX del piloto conserva su preprocesado, sus pesos y sus umbrales.
