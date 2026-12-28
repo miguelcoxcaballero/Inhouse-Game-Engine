@@ -22,6 +22,8 @@ El instalador usa Python 3.12 x64 y Java (recomendado JDK 21). Si faltan, ofrece
 
 Lee la [licencia del SDK](https://developer.android.com/studio/terms) antes de responder. El instalador pregunta antes de descargar Android. Si `sdkmanager` vuelve a mostrar condiciones, responde tú en la consola. No se envían respuestas automáticas a sus licencias. Crea un entorno Python en `.venv` y guarda el SDK y los AVD en `%LOCALAPPDATA%\PuenteWaze`. No necesitas Android Studio. Puedes cambiar la carpeta con `$env:PUENTE_HOME` antes de instalar y de arrancar.
 
+La selección inicial es Android 14 x86_64 con Google APIs. El instalador comprueba la traducción ARM64 cuando la imagen publica esa información. El puente vuelve a comprobarla al arrancar.
+
 ## Abrir Waze
 
 Si conservas el nombre original en Descargas, usa este comando en la misma carpeta.
@@ -34,7 +36,7 @@ También vale `.\arrancar.cmd --waze "C:\ruta\al\archivo.apkm"`. Las comillas pe
 
 - **Primera vez.** Con `--ventana`, completa tú en Android los permisos, las condiciones y, si quieres, el inicio de sesión. Para navegar, selecciona ubicación precisa mientras usas la aplicación. No escribas contraseñas en la página de prueba ni en esta consola. Android puede conservar tu sesión en el dispositivo virtual.
 - **Siguientes veces.** Cierra el puente con Ctrl+C y ejecuta `.\arrancar.cmd` para usar la instalación existente sin ventana. Si ya hay otro AVD en el puerto reservado, ciérralo antes. El puente intenta apagar al salir el emulador que él mismo ha iniciado.
-- **Google Play.** Con una imagen que incluya Play Store, ejecuta `.\arrancar.cmd --play --ventana` y completa a mano la instalación de Waze. La tienda puede ofrecer otra versión. Si Waze ya está instalado se abre directamente.
+- **Google Play.** Para usar la tienda, cierra el puente y el emulador, ejecuta `.\instalar.cmd --play` y después `.\arrancar.cmd --play --ventana`. Completa a mano la instalación de Waze. La tienda puede ofrecer otra versión. Si Waze ya está instalado se abre directamente. Para volver al dispositivo anterior, repite `.\instalar.cmd` sin opciones.
 - **Comprobación.** Abre [la prueba local](http://127.0.0.1:8765/prueba.html) en Chrome o Edge en ese PC. Espera al vídeo, toca el mapa y pulsa **Iniciar ruta**. Debes ver que el teléfono responde y que la ubicación de Waze acompaña al recorrido por Valencia. Un indicador verde solo informa de que el proceso se está ejecutando. Comprueba visualmente la posición. Puedes pausar y volver a empezar. Al ocultar la pestaña se pausa la ruta.
 
 En la página de prueba, el dibujo de la izquierda es un esquema del recorrido. A la derecha se ve la pantalla enviada por el puente. Para enviar una dirección, toca el campo de búsqueda de Android y luego usa **Enviar texto**. La app puede bloquear capturas de pantallas sensibles.
@@ -110,7 +112,7 @@ Usa esta función después del saludo. El conversor ancla la primera muestra a V
 | Error de gRPC | Comprueba que 8554 está disponible. Deja que el puente inicie el AVD con autenticación. No compartas archivos `pid_*.ini`. |
 | Puerto 8765 ocupado | Detén la otra instancia con Ctrl+C. El cliente y el puente deben ejecutarse en el mismo PC. |
 | Falta un split o hay error de firma | Usa un paquete completo de una sola versión. No mezcles APK de distintos orígenes. Ante `INSTALL_FAILED_VERSION_DOWNGRADE`, usa la versión ya instalada o un AVD nuevo. |
-| No aparece ARM64 o Waze se cierra | Con el puente detenido, prueba `.\instalar.cmd --sin-play` (Google APIs) o `.\instalar.cmd --api 33` (Android 13 con Play). La opción `--api 35` selecciona Android 15. Cada combinación crea o reutiliza un AVD independiente. Vuelve a lanzar con tu APKM. |
+| No aparece ARM64 o Waze se cierra | Con el puente detenido, prueba `.\instalar.cmd --api 34` (Google APIs) o `.\instalar.cmd --api 34 --play`. La opción `--api 35` selecciona Android 15. Cada combinación crea o reutiliza un AVD independiente. Vuelve a lanzar con tu APKM. |
 | Waze no sigue el coche | Revisa la ubicación precisa y la conexión a Internet dentro del AVD. Inicia la ruta de prueba con la pestaña visible. Desactiva otras fuentes de GPS y comprueba que la app no sigue en la bienvenida. |
 
 ## Pruebas reproducibles

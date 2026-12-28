@@ -71,7 +71,7 @@ function matCalzada(s0) {
   // --- marcas viales
   const trazo = (per, on, desf = 0) => { const f = fract(s.add(desf).div(per)).mul(per); return clamp(min(f, float(on).sub(f)).div(fs).add(.5), 0, 1); };
   const dA = trazo(17, 5), dC = trazo(12.5, 3.5), dV = trazo(7.5, 2); const urb = step(.5, city), disc = mix(mix(dC, dA, step(.5, aut)), dV, urb);
-  const wB = mix(.15, .20, aut), wD = mix(.12, .15, aut); const sep = franja(a, div, wD, fu).mul(dos).mul(disc);
+  const wB = mix(.15, .20, aut), wD = mix(.12, .15, aut); const sep = franja(a, div, wD, fu).mul(smoothstep(3.05, 3.2, div.sub(inner))).mul(disc);
   const eje = mix(franja(u, 0, .12, fu).mul(disc), franja(a, .12, .10, fu), solida).mul(centro); const izq = franja(a, inner, wB, fu).mul(float(1).sub(centro)), der = franja(a, edge, wB, fu);
   const enCalz = step(a, edge), cb = step(abs(cebra), 2).mul(enCalz).mul(step(med, a)); const ceb = cb.mul(clamp(float(.25).sub(abs(fract(u).sub(.5))).div(fu).add(.5), 0, 1)); const det = franja(abs(cebra), 3.2, .4, fs).mul(enCalz).mul(step(med.add(.2), a)).mul(step(0, sign(u).mul(cebra).negate()));
   const junto = step(abs(cebra), 3.4); let marca = max(max(sep, eje), max(izq, der)).mul(float(1).sub(junto)); marca = max(marca, max(ceb, det));

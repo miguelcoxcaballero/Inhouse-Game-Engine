@@ -13,6 +13,7 @@ from PIL import Image
 
 import android
 import apkm
+import instalar
 import control
 import mensajes_pb2 as pb
 
@@ -22,6 +23,50 @@ NOMBRES = [
     "split_config.xxhdpi.apk",
     "split_config.es.apk",
 ]
+
+
+class Imagen(unittest.TestCase):
+    def test_api_34_y_seleccion_de_tienda(self):
+        for opcion, tienda in [
+            ([], False),
+            (["--sin-play"], False),
+            (["--play"], True),
+        ]:
+            with (
+                self.subTest(opcion=opcion),
+                tempfile.TemporaryDirectory() as d,
+                patch("sys.argv", ["instalar", *opcion]),
+                patch.object(instalar, "BASE", Path(d)),
+                patch.object(instalar, "java", return_value={}),
+                patch.object(instalar, "sdk"),
+                patch.object(instalar, "confirmar", return_value=True),
+                patch.object(instalar, "comprobar_imagen") as validar,
+                patch.object(instalar, "crear_avd") as crear,
+                patch("subprocess.run", return_value=SimpleNamespace(returncode=0)),
+                patch("builtins.print"),
+            ):
+                instalar.main()
+                crear.assert_called_once_with(34, tienda, {})
+                nombre = "google_apis_playstore" if tienda else "google_apis"
+                self.assertEqual(validar.call_args.args[0].parent.name, nombre)
+
+    def test_detecta_imagen_sin_traduccion(self):
+        with tempfile.TemporaryDirectory() as d:
+            carpeta = Path(d)
+            with self.assertRaisesRegex(SystemExit, "No se instaló"):
+                instalar.comprobar_imagen(carpeta)
+            (carpeta / "system.img").touch()
+            instalar.comprobar_imagen(carpeta)
+            prop = carpeta / "build.prop"
+            prop.write_text(
+                "ro.system.product.cpu.abilist=x86_64\nro.dalvik.vm.native.bridge=0\n"
+            )
+            with self.assertRaisesRegex(SystemExit, "ARM64"):
+                instalar.comprobar_imagen(carpeta)
+            prop.write_text(
+                "#ro.dalvik.vm.native.bridge=0\nro.system.product.cpu.abilist=x86_64,arm64-v8a\nro.dalvik.vm.native.bridge=libndk_translation.so\n"
+            )
+            instalar.comprobar_imagen(carpeta)
 
 
 class Paquete(unittest.IsolatedAsyncioTestCase):
@@ -143,9 +188,12 @@ class Adaptador(unittest.IsolatedAsyncioTestCase):
         metodo, gps = self.control.llamar.call_args.args
         self.assertEqual(metodo, "setGps")
         self.assertEqual(
-            (gps.latitude, gps.longitude, gps.altitude, gps.speed, gps.bearing),
-            (39.47, -0.376, 15, 27.8, 184.5),
+            (gps.latitude, gps.longitude, gps.altitude, gps.bearing),
+            (39.47, -0.376, 15, 184.5),
         )
+        self.assertAlmostEqual(gps.speed * 1852 / 3600, 27.8)
+        await self.control.gps(dict(lat=39.47, lon=-0.376, alt=15, vel=0, rumbo=184.5))
+        self.assertEqual(self.control.llamar.call_args.args[1].speed, 0)
 
 
 class Supervision(unittest.IsolatedAsyncioTestCase):
