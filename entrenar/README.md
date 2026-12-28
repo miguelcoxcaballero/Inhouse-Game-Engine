@@ -74,6 +74,28 @@ La cámara se estima en coordenadas 640 × 360 a partir de rectas, un ancho de c
 - A 10, 15, 20 y 40 m se informa de mediana y percentil 95 del error absoluto en píxeles y en metros. El error en metros se estima multiplicando el error horizontal por la profundidad y dividiendo por la focal. Las ausencias se cuentan por separado. El éxito a 15 m exige detectar ambas líneas propias a menos de 20 cm cada una. Se excluyen del denominador las imágenes que no tienen referencia para ambas.
 - El algoritmo clásico de `src/piloto/carril.js` recibe la misma imagen. La tabla `por_fila` incluye errores sobre los puntos comunes a ambos métodos. Los grupos de túnel, sombra, lluvia, tráfico, obras y salida pueden solaparse. Un grupo sin ejemplos no proporciona una tasa de acierto.
 
+### Pintura deteriorada y cambios de firme
+
+En las capturas del simulador, antes de la variación de encuadre, el entrenamiento solicita desgaste de pintura con probabilidad del 31 % y variaciones del asfalto con probabilidad del 35 %. Ambas pueden coincidir. Se elige un efecto de cada grupo al azar con una secuencia reproducible por época y muestra. El módulo firme.py trabaja sobre una copia de la imagen a 320 × 180. Si no encuentra suficiente calzada de referencia, devuelve la copia intacta. Mantiene las etiquetas y deja fuera el vídeo, el visor, el piloto y las semillas finales de prueba.
+
+En [la comparación de desarrollo](desarrollo-firme.json), dos entrenamientos nuevos de 24 épocas y lote 32 usaron las mismas 800 capturas y las mismas etiquetas revisadas. Control conserva los aumentos anteriores. Firme añade los diez efectos nuevos. Las tasas son el porcentaje de imágenes con las dos líneas propias a menos de 20 cm a 15 m.
+
+| Variante | Control | Firme | Carril clásico |
+| --- | ---: | ---: | ---: |
+| Normal | 93,0 % | 92,0 % | 84,5 % |
+| Rodada | 87,0 % | 89,0 % | 85,5 % |
+| Agrietada | 87,0 % | 90,0 % | 84,5 % |
+| Borrada | 77,0 % | 87,0 % | 81,5 % |
+| Sucia | 82,5 % | 87,5 % | 85,5 % |
+| Repintada | 92,5 % | 91,5 % | 83,5 % |
+| Claro | 87,5 % | 87,5 % | 86,0 % |
+| Oscuro | 89,0 % | 92,0 % | 85,5 % |
+| Parche | 90,5 % | 92,5 % | 84,0 % |
+| Sellado | 91,0 % | 92,5 % | 84,0 % |
+| Junta | 84,5 % | 87,5 % | 78,0 % |
+
+Se partió de 200 vistas de la semilla 109 por fila. A las imágenes de cada variante se les aplicó la misma diferencia de intensidad interpolada desde la copia de media resolución, con idénticos píxeles para ambos modelos y el clásico. Al reunir las diez variantes alteradas, el control falló en 263 de 2.000 comparaciones y Firme en 206. Son variaciones correlacionadas de 200 escenas. El resultado representa tolerancia a alteraciones sintéticas de desarrollo. Las señales de mejora más claras aparecen en pintura medio borrada y sucia. En las imágenes originales y repintadas Firme perdió un punto porcentual.
+
 ## Consumo desde JavaScript
 
 ```js
