@@ -3480,6 +3480,1346 @@
           ]
         ]
       }
+    },
+    {
+      "id": "clima",
+      "archivo": "clima.glb",
+      "triangulos": [
+        564,
+        150,
+        28
+      ],
+      "vertices": [
+        744,
+        237,
+        57
+      ],
+      "metros": [
+        0.8827,
+        0.674,
+        0.386
+      ],
+      "limites": [
+        [
+          [
+            -0.3935,
+            0.0,
+            0.004
+          ],
+          [
+            0.48918,
+            0.674,
+            0.39
+          ]
+        ],
+        [
+          [
+            -0.3915,
+            0.0,
+            0.004
+          ],
+          [
+            0.49137,
+            0.674,
+            0.39
+          ]
+        ],
+        [
+          [
+            -0.3915,
+            0.0,
+            0.004
+          ],
+          [
+            0.3915,
+            0.674,
+            0.37
+          ]
+        ]
+      ],
+      "bytes": 62488,
+      "titulo": "Unidad exterior de aire acondicionado",
+      "grupo": "fachadas",
+      "lugar": "fachada",
+      "choque": null,
+      "anclaje": "muro"
+    },
+    {
+      "id": "clima_grande",
+      "archivo": "clima_grande.glb",
+      "triangulos": [
+        564,
+        150,
+        28
+      ],
+      "vertices": [
+        744,
+        237,
+        57
+      ],
+      "metros": [
+        1.1087,
+        0.94,
+        0.468
+      ],
+      "limites": [
+        [
+          [
+            -0.507,
+            0.0,
+            0.004
+          ],
+          [
+            0.60174,
+            0.94,
+            0.472
+          ]
+        ],
+        [
+          [
+            -0.505,
+            0.0,
+            0.004
+          ],
+          [
+            0.60396,
+            0.94,
+            0.472
+          ]
+        ],
+        [
+          [
+            -0.505,
+            0.0,
+            0.004
+          ],
+          [
+            0.505,
+            0.94,
+            0.452
+          ]
+        ]
+      ],
+      "bytes": 62524,
+      "titulo": "Aire acondicionado grande",
+      "grupo": "fachadas",
+      "lugar": "fachada",
+      "choque": null,
+      "anclaje": "muro"
+    },
+    {
+      "id": "forja_aros",
+      "archivo": "forja_aros.glb",
+      "triangulos": [
+        800,
+        176,
+        24
+      ],
+      "vertices": [
+        800,
+        208,
+        48
+      ],
+      "metros": [
+        0.5,
+        1.076,
+        0.075
+      ],
+      "limites": [
+        [
+          [
+            -0.25,
+            0.0,
+            0.004
+          ],
+          [
+            0.25,
+            1.076,
+            0.079
+          ]
+        ],
+        [
+          [
+            -0.25,
+            0.0,
+            0.004
+          ],
+          [
+            0.25,
+            1.076,
+            0.076
+          ]
+        ],
+        [
+          [
+            -0.25,
+            0.0,
+            0.004
+          ],
+          [
+            0.25,
+            1.076,
+            0.062
+          ]
+        ]
+      ],
+      "bytes": 64916,
+      "titulo": "Barandilla de óvalos",
+      "grupo": "fachadas",
+      "lugar": "fachada",
+      "choque": null,
+      "pasoX": 0.5,
+      "anclaje": "muro"
+    },
+    {
+      "id": "forja_ondas",
+      "archivo": "forja_ondas.glb",
+      "triangulos": [
+        776,
+        160,
+        24
+      ],
+      "vertices": [
+        752,
+        198,
+        48
+      ],
+      "metros": [
+        0.5,
+        1.076,
+        0.079
+      ],
+      "limites": [
+        [
+          [
+            -0.25,
+            0.0,
+            0.004
+          ],
+          [
+            0.25,
+            1.076,
+            0.083
+          ]
+        ],
+        [
+          [
+            -0.25,
+            0.0,
+            0.004
+          ],
+          [
+            0.25,
+            1.076,
+            0.076
+          ]
+        ],
+        [
+          [
+            -0.25,
+            0.0,
+            0.004
+          ],
+          [
+            0.25,
+            1.076,
+            0.062
+          ]
+        ]
+      ],
+      "bytes": 61664,
+      "titulo": "Barandilla de ondas",
+      "grupo": "fachadas",
+      "lugar": "fachada",
+      "choque": null,
+      "pasoX": 0.5,
+      "anclaje": "muro"
+    },
+    {
+      "id": "antepecho",
+      "archivo": "antepecho.glb",
+      "triangulos": [
+        188,
+        64,
+        28
+      ],
+      "vertices": [
+        290,
+        128,
+        56
+      ],
+      "metros": [
+        0.5,
+        1.076,
+        0.072
+      ],
+      "limites": [
+        [
+          [
+            -0.25,
+            0.0,
+            0.004
+          ],
+          [
+            0.25,
+            1.076,
+            0.076
+          ]
+        ],
+        [
+          [
+            -0.25,
+            0.0,
+            0.004
+          ],
+          [
+            0.25,
+            1.076,
+            0.076
+          ]
+        ],
+        [
+          [
+            -0.25,
+            0.0,
+            0.004
+          ],
+          [
+            0.25,
+            1.076,
+            0.062
+          ]
+        ]
+      ],
+      "bytes": 30320,
+      "titulo": "Barandilla de aluminio y vidrio",
+      "grupo": "fachadas",
+      "lugar": "fachada",
+      "choque": null,
+      "pasoX": 0.5,
+      "anclaje": "muro"
+    },
+    {
+      "id": "galeria",
+      "archivo": "galeria.glb",
+      "triangulos": [
+        708,
+        112,
+        20
+      ],
+      "vertices": [
+        1164,
+        224,
+        40
+      ],
+      "metros": [
+        1.0,
+        2.7,
+        0.747
+      ],
+      "limites": [
+        [
+          [
+            -0.5,
+            0.0,
+            0.004
+          ],
+          [
+            0.5,
+            2.7,
+            0.751
+          ]
+        ],
+        [
+          [
+            -0.5,
+            0.0,
+            0.004
+          ],
+          [
+            0.5,
+            2.7,
+            0.713
+          ]
+        ],
+        [
+          [
+            -0.5,
+            0.0,
+            0.004
+          ],
+          [
+            0.5,
+            2.7,
+            0.708
+          ]
+        ]
+      ],
+      "bytes": 83276,
+      "titulo": "Mirador acristalado del norte",
+      "grupo": "fachadas",
+      "lugar": "fachada",
+      "choque": null,
+      "pasoX": 1.0,
+      "pasoY": 2.7,
+      "anclaje": "muro"
+    },
+    {
+      "id": "toldo_verde",
+      "archivo": "toldo_verde.glb",
+      "triangulos": [
+        780,
+        156,
+        30
+      ],
+      "vertices": [
+        1292,
+        292,
+        60
+      ],
+      "metros": [
+        2.629,
+        0.854,
+        1.511
+      ],
+      "limites": [
+        [
+          [
+            -1.3145,
+            0.0,
+            0.004
+          ],
+          [
+            1.3145,
+            0.854,
+            1.515
+          ]
+        ],
+        [
+          [
+            -1.3145,
+            0.0,
+            0.004
+          ],
+          [
+            1.3145,
+            0.84,
+            1.515
+          ]
+        ],
+        [
+          [
+            -1.27,
+            0.0,
+            0.004
+          ],
+          [
+            1.27,
+            0.827,
+            1.45
+          ]
+        ]
+      ],
+      "bytes": 95384,
+      "titulo": "Toldo verde extendido",
+      "grupo": "fachadas",
+      "lugar": "fachada",
+      "choque": null,
+      "anclaje": "muro"
+    },
+    {
+      "id": "toldo_verde_recogido",
+      "archivo": "toldo_verde_recogido.glb",
+      "triangulos": [
+        876,
+        132,
+        30
+      ],
+      "vertices": [
+        1248,
+        264,
+        60
+      ],
+      "metros": [
+        2.629,
+        0.292,
+        0.216
+      ],
+      "limites": [
+        [
+          [
+            -1.3145,
+            0.0,
+            0.004
+          ],
+          [
+            1.3145,
+            0.292,
+            0.22
+          ]
+        ],
+        [
+          [
+            -1.3145,
+            0.0,
+            0.004
+          ],
+          [
+            1.3145,
+            0.276,
+            0.22
+          ]
+        ],
+        [
+          [
+            -1.27,
+            0.0,
+            0.004
+          ],
+          [
+            1.27,
+            0.276,
+            0.207
+          ]
+        ]
+      ],
+      "bytes": 92124,
+      "titulo": "Toldo verde recogido",
+      "grupo": "fachadas",
+      "lugar": "fachada",
+      "choque": null,
+      "anclaje": "muro"
+    },
+    {
+      "id": "toldo_rayas",
+      "archivo": "toldo_rayas.glb",
+      "triangulos": [
+        780,
+        156,
+        30
+      ],
+      "vertices": [
+        1292,
+        292,
+        60
+      ],
+      "metros": [
+        2.629,
+        0.854,
+        1.511
+      ],
+      "limites": [
+        [
+          [
+            -1.3145,
+            0.0,
+            0.004
+          ],
+          [
+            1.3145,
+            0.854,
+            1.515
+          ]
+        ],
+        [
+          [
+            -1.3145,
+            0.0,
+            0.004
+          ],
+          [
+            1.3145,
+            0.84,
+            1.515
+          ]
+        ],
+        [
+          [
+            -1.27,
+            0.0,
+            0.004
+          ],
+          [
+            1.27,
+            0.827,
+            1.45
+          ]
+        ]
+      ],
+      "bytes": 95384,
+      "titulo": "Toldo listado extendido",
+      "grupo": "fachadas",
+      "lugar": "fachada",
+      "choque": null,
+      "anclaje": "muro"
+    },
+    {
+      "id": "toldo_rayas_recogido",
+      "archivo": "toldo_rayas_recogido.glb",
+      "triangulos": [
+        876,
+        132,
+        30
+      ],
+      "vertices": [
+        1248,
+        264,
+        60
+      ],
+      "metros": [
+        2.629,
+        0.292,
+        0.216
+      ],
+      "limites": [
+        [
+          [
+            -1.3145,
+            0.0,
+            0.004
+          ],
+          [
+            1.3145,
+            0.292,
+            0.22
+          ]
+        ],
+        [
+          [
+            -1.3145,
+            0.0,
+            0.004
+          ],
+          [
+            1.3145,
+            0.276,
+            0.22
+          ]
+        ],
+        [
+          [
+            -1.27,
+            0.0,
+            0.004
+          ],
+          [
+            1.27,
+            0.276,
+            0.207
+          ]
+        ]
+      ],
+      "bytes": 92124,
+      "titulo": "Toldo listado recogido",
+      "grupo": "fachadas",
+      "lugar": "fachada",
+      "choque": null,
+      "anclaje": "muro"
+    },
+    {
+      "id": "tendedero",
+      "archivo": "tendedero.glb",
+      "triangulos": [
+        828,
+        140,
+        22
+      ],
+      "vertices": [
+        916,
+        186,
+        44
+      ],
+      "metros": [
+        1.869,
+        0.8264,
+        0.4868
+      ],
+      "limites": [
+        [
+          [
+            -0.9345,
+            0.0,
+            0.004
+          ],
+          [
+            0.9345,
+            0.82642,
+            0.4908
+          ]
+        ],
+        [
+          [
+            -0.916,
+            0.0,
+            0.004
+          ],
+          [
+            0.916,
+            0.78846,
+            0.48799
+          ]
+        ],
+        [
+          [
+            -0.9,
+            0.0,
+            0.004
+          ],
+          [
+            0.9,
+            0.78031,
+            0.48799
+          ]
+        ]
+      ],
+      "bytes": 69612,
+      "titulo": "Tendedero de ventana",
+      "grupo": "fachadas",
+      "lugar": "fachada",
+      "choque": null,
+      "anclaje": "muro"
+    },
+    {
+      "id": "antena",
+      "archivo": "antena.glb",
+      "triangulos": [
+        494,
+        168,
+        30
+      ],
+      "vertices": [
+        642,
+        266,
+        60
+      ],
+      "metros": [
+        1.7374,
+        2.3746,
+        0.609
+      ],
+      "limites": [
+        [
+          [
+            -0.87743,
+            0.0,
+            0.004
+          ],
+          [
+            0.86,
+            2.37456,
+            0.613
+          ]
+        ],
+        [
+          [
+            -0.87743,
+            0.0,
+            0.004
+          ],
+          [
+            0.86,
+            2.3755,
+            0.613
+          ]
+        ],
+        [
+          [
+            -0.86,
+            0.0,
+            0.004
+          ],
+          [
+            0.86,
+            2.378,
+            0.359
+          ]
+        ]
+      ],
+      "bytes": 58548,
+      "titulo": "Antena de televisión",
+      "grupo": "fachadas",
+      "lugar": "fachada",
+      "choque": null,
+      "anclaje": "muro"
+    },
+    {
+      "id": "parabolica",
+      "archivo": "parabolica.glb",
+      "triangulos": [
+        638,
+        60,
+        30
+      ],
+      "vertices": [
+        530,
+        92,
+        48
+      ],
+      "metros": [
+        0.728,
+        0.6969,
+        0.7261
+      ],
+      "limites": [
+        [
+          [
+            -0.364,
+            0.0,
+            0.004
+          ],
+          [
+            0.364,
+            0.69694,
+            0.73005
+          ]
+        ],
+        [
+          [
+            -0.36,
+            0.0,
+            0.004
+          ],
+          [
+            0.36,
+            0.65426,
+            0.73005
+          ]
+        ],
+        [
+          [
+            -0.32435,
+            0.0,
+            0.004
+          ],
+          [
+            0.36,
+            0.67061,
+            0.71372
+          ]
+        ]
+      ],
+      "bytes": 43288,
+      "titulo": "Antena parabólica",
+      "grupo": "fachadas",
+      "lugar": "fachada",
+      "choque": null,
+      "anclaje": "muro"
+    },
+    {
+      "id": "chimenea",
+      "archivo": "chimenea.glb",
+      "triangulos": [
+        516,
+        120,
+        24
+      ],
+      "vertices": [
+        682,
+        240,
+        48
+      ],
+      "metros": [
+        0.527,
+        1.1285,
+        0.514
+      ],
+      "limites": [
+        [
+          [
+            -0.2635,
+            0.0,
+            0.004
+          ],
+          [
+            0.2635,
+            1.1285,
+            0.518
+          ]
+        ],
+        [
+          [
+            -0.2635,
+            0.0,
+            0.004
+          ],
+          [
+            0.2635,
+            1.1195,
+            0.518
+          ]
+        ],
+        [
+          [
+            -0.2585,
+            0.0,
+            0.004
+          ],
+          [
+            0.2585,
+            1.1205,
+            0.508
+          ]
+        ]
+      ],
+      "bytes": 58476,
+      "titulo": "Chimenea de ventilación",
+      "grupo": "fachadas",
+      "lugar": "fachada",
+      "choque": null,
+      "anclaje": "muro"
+    },
+    {
+      "id": "persiana",
+      "archivo": "persiana.glb",
+      "triangulos": [
+        582,
+        92,
+        28
+      ],
+      "vertices": [
+        1070,
+        184,
+        56
+      ],
+      "metros": [
+        1.226,
+        1.566,
+        0.152
+      ],
+      "limites": [
+        [
+          [
+            -0.613,
+            0.0,
+            0.004
+          ],
+          [
+            0.613,
+            1.566,
+            0.156
+          ]
+        ],
+        [
+          [
+            -0.613,
+            0.0,
+            0.004
+          ],
+          [
+            0.613,
+            1.566,
+            0.148
+          ]
+        ],
+        [
+          [
+            -0.613,
+            0.0,
+            0.004
+          ],
+          [
+            0.613,
+            1.566,
+            0.148
+          ]
+        ]
+      ],
+      "bytes": 76412,
+      "titulo": "Persiana a media altura",
+      "grupo": "fachadas",
+      "lugar": "fachada",
+      "choque": null,
+      "anclaje": "muro"
+    },
+    {
+      "id": "mallorquina",
+      "archivo": "mallorquina.glb",
+      "triangulos": [
+        682,
+        108,
+        16
+      ],
+      "vertices": [
+        1152,
+        216,
+        32
+      ],
+      "metros": [
+        0.597,
+        1.492,
+        0.1246
+      ],
+      "limites": [
+        [
+          [
+            -0.31,
+            0.0,
+            0.004
+          ],
+          [
+            0.287,
+            1.492,
+            0.12859
+          ]
+        ],
+        [
+          [
+            -0.287,
+            0.0,
+            0.004
+          ],
+          [
+            0.287,
+            1.492,
+            0.074
+          ]
+        ],
+        [
+          [
+            -0.287,
+            0.0,
+            0.004
+          ],
+          [
+            0.287,
+            1.492,
+            0.063
+          ]
+        ]
+      ],
+      "bytes": 81740,
+      "titulo": "Contraventana mallorquina",
+      "grupo": "fachadas",
+      "lugar": "fachada",
+      "choque": null,
+      "anclaje": "muro"
+    },
+    {
+      "id": "portal",
+      "archivo": "portal.glb",
+      "triangulos": [
+        698,
+        140,
+        22
+      ],
+      "vertices": [
+        1046,
+        260,
+        44
+      ],
+      "metros": [
+        1.82,
+        2.64,
+        0.221
+      ],
+      "limites": [
+        [
+          [
+            -0.91,
+            0.0,
+            0.004
+          ],
+          [
+            0.91,
+            2.64,
+            0.225
+          ]
+        ],
+        [
+          [
+            -0.91,
+            0.0,
+            0.004
+          ],
+          [
+            0.91,
+            2.64,
+            0.225
+          ]
+        ],
+        [
+          [
+            -0.91,
+            0.0,
+            0.004
+          ],
+          [
+            0.91,
+            2.64,
+            0.083
+          ]
+        ]
+      ],
+      "bytes": 79428,
+      "titulo": "Portal con interfono",
+      "grupo": "fachadas",
+      "lugar": "fachada",
+      "choque": null,
+      "anclaje": "muro"
+    },
+    {
+      "id": "garaje",
+      "archivo": "garaje.glb",
+      "triangulos": [
+        814,
+        126,
+        20
+      ],
+      "vertices": [
+        1214,
+        252,
+        40
+      ],
+      "metros": [
+        3.136,
+        2.387,
+        0.185
+      ],
+      "limites": [
+        [
+          [
+            -1.568,
+            0.0,
+            0.004
+          ],
+          [
+            1.568,
+            2.387,
+            0.189
+          ]
+        ],
+        [
+          [
+            -1.568,
+            0.0,
+            0.004
+          ],
+          [
+            1.568,
+            2.387,
+            0.189
+          ]
+        ],
+        [
+          [
+            -1.551,
+            0.0,
+            0.004
+          ],
+          [
+            1.551,
+            2.38,
+            0.099
+          ]
+        ]
+      ],
+      "bytes": 88136,
+      "titulo": "Portón de garaje",
+      "grupo": "fachadas",
+      "lugar": "fachada",
+      "choque": null,
+      "anclaje": "muro"
+    },
+    {
+      "id": "contadores",
+      "archivo": "contadores.glb",
+      "triangulos": [
+        404,
+        72,
+        14
+      ],
+      "vertices": [
+        648,
+        144,
+        28
+      ],
+      "metros": [
+        0.67,
+        0.752,
+        0.179
+      ],
+      "limites": [
+        [
+          [
+            -0.335,
+            0.0,
+            0.004
+          ],
+          [
+            0.335,
+            0.752,
+            0.183
+          ]
+        ],
+        [
+          [
+            -0.3215,
+            0.0,
+            0.004
+          ],
+          [
+            0.3215,
+            0.75,
+            0.176
+          ]
+        ],
+        [
+          [
+            -0.3215,
+            0.0,
+            0.004
+          ],
+          [
+            0.3215,
+            0.75,
+            0.149
+          ]
+        ]
+      ],
+      "bytes": 49640,
+      "titulo": "Caja de contadores",
+      "grupo": "fachadas",
+      "lugar": "fachada",
+      "choque": null,
+      "anclaje": "muro"
+    },
+    {
+      "id": "bajante",
+      "archivo": "bajante.glb",
+      "triangulos": [
+        520,
+        144,
+        20
+      ],
+      "vertices": [
+        614,
+        170,
+        34
+      ],
+      "metros": [
+        0.164,
+        3.0,
+        0.162
+      ],
+      "limites": [
+        [
+          [
+            -0.082,
+            0.0,
+            0.004
+          ],
+          [
+            0.082,
+            3.0,
+            0.166
+          ]
+        ],
+        [
+          [
+            -0.068,
+            0.0,
+            0.004
+          ],
+          [
+            0.068,
+            3.0,
+            0.163
+          ]
+        ],
+        [
+          [
+            -0.055,
+            0.0,
+            0.004
+          ],
+          [
+            0.055,
+            3.0,
+            0.15
+          ]
+        ]
+      ],
+      "bytes": 50668,
+      "titulo": "Bajante de pluviales",
+      "grupo": "fachadas",
+      "lugar": "fachada",
+      "choque": null,
+      "pasoY": 3.0,
+      "anclaje": "muro"
+    },
+    {
+      "id": "farol",
+      "archivo": "farol.glb",
+      "triangulos": [
+        618,
+        188,
+        30
+      ],
+      "vertices": [
+        567,
+        222,
+        48
+      ],
+      "metros": [
+        0.3274,
+        0.6376,
+        0.55
+      ],
+      "limites": [
+        [
+          [
+            -0.16368,
+            0.0,
+            0.004
+          ],
+          [
+            0.16368,
+            0.63763,
+            0.554
+          ]
+        ],
+        [
+          [
+            -0.15588,
+            0.0,
+            0.004
+          ],
+          [
+            0.15588,
+            0.63895,
+            0.545
+          ]
+        ],
+        [
+          [
+            -0.19,
+            0.0,
+            0.004
+          ],
+          [
+            0.19,
+            0.6035,
+            0.555
+          ]
+        ]
+      ],
+      "bytes": 52596,
+      "titulo": "Farol de pared",
+      "grupo": "fachadas",
+      "lugar": "fachada",
+      "choque": null,
+      "luces": [
+        {
+          "color": "calido",
+          "centro": [
+            0,
+            0.202,
+            0.365
+          ],
+          "radio": 0.107
+        }
+      ],
+      "anclaje": "muro"
     }
   ]
 }
