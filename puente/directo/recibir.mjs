@@ -108,14 +108,14 @@ const espera = ms => new Promise(ok => setTimeout(ok,ms));
 const CORTE = 'Se ha cortado la descarga de Android. Pulsa otra vez y sigue por donde iba.';
 const DANO = 'La descarga de Android llegó dañada. Pulsa otra vez.';
 
-// un intento; si falla, descuenta lo que había sumado
+// un intento, sin la caché del navegador (guardaba el 503 cinco minutos y lo repetía); si falla, descuenta lo que había sumado
 async function pedir(nombre, llega) {
   let sumado = 0, reloj;
   const corte = new AbortController();
   const vivo = () => { clearTimeout(reloj); reloj = setTimeout(() => corte.abort(),30000); };
   try {
     vivo();
-    const r = await fetch(origen + nombre, {credentials:'omit', referrerPolicy:'no-referrer', redirect:'error', signal:corte.signal});
+    const r = await fetch(origen + nombre, {cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer', redirect:'error', signal:corte.signal});
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const cuenta = new TransformStream({transform(b,c) { vivo(); sumado += b.byteLength; llega(b.byteLength); c.enqueue(b); }});
     return await new Response(r.body.pipeThrough(cuenta).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();

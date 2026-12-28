@@ -233,7 +233,7 @@ test('la descarga aparta un trozo que da 503, sigue con los demás y se rinde so
   try {
     pon('navigator',{onLine:true,storage:{estimate:async()=>({usage:0,quota:1e12})}});
     let malos=7; const orden=[];
-    pon('fetch',async u=>{ const n=String(u).split('/').pop(); if (n==='001.gz' && malos-->0) return new Response('',{status:503}); orden.push(n); return new Response(archivos[n]); });
+    pon('fetch',async (u,o)=>{ assert.equal(o.cache,'no-store'); const n=String(u).split('/').pop(); if (n==='001.gz' && malos-->0) return new Response('',{status:503}); orden.push(n); return new Response(archivos[n]); });
     let m=nueva(), ultimo;
     await bajarAndroid(i,(h,t)=>ultimo=[h,t],{pausas:[5,20],limite:5000});
     assert.equal(m.size,42); assert.equal(orden.at(-1),'001.gz'); assert.equal(ultimo[0],ultimo[1]);
