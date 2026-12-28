@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#172623">
+  <title>Edificios ES · Paseos por España</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2315201d'/%3E%3Cpath d='M6 25V10L16 6V25M16 12L25 16V25' stroke='%23daf689' stroke-width='3' fill='none'/%3E%3C/svg%3E">
+  <style>
+    *{box-sizing:border-box}
+    :root{color-scheme:dark;--panel:rgba(18,28,29,.88);--line:#ffffff2e;--accent:#d9f58c;--gap:clamp(16px,2.4vw,36px)}
+    body{margin:0;color:#fff;background:#1d302d;font:15px/1.35 system-ui,"Segoe UI",sans-serif;overflow:hidden}
+    button,select,input{font:inherit;color:inherit;cursor:pointer}
+    button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:40px;height:40px;padding:0 10px;background:transparent;border:0;border-radius:10px}
+    button:hover,button[aria-pressed=true]{background:#ffffff24}
+    button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+    a{color:inherit;text-underline-offset:2px}
+    svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+    #vista{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+    #vista:active{cursor:grabbing}
+    body:after{content:"";position:fixed;inset:auto 0 0;height:35vh;background:linear-gradient(transparent,rgba(8,15,19,.78));pointer-events:none}
+    header,footer,#info,#error,#carga{position:fixed;z-index:1}
+    header,footer{left:var(--gap);right:var(--gap);display:flex;justify-content:space-between;align-items:center;gap:12px;pointer-events:none}
+    header{top:max(var(--gap),env(safe-area-inset-top))}
+    footer{bottom:max(var(--gap),env(safe-area-inset-bottom));align-items:flex-end}
+    .panel{border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:0 3px 22px #11152226;backdrop-filter:blur(14px);pointer-events:auto}
+    .linea{display:flex;align-items:center;padding:5px}
+    .marca{color:var(--accent);margin:0 13px 0 10px;width:25px;height:25px}
+    .lugar{position:relative;display:flex;align-items:center;gap:8px;padding:3px 6px 3px 0}
+    .lugar strong{font-size:15px;font-weight:600;white-space:nowrap;letter-spacing:-.25px}
+    .lugar svg{width:14px;opacity:.75}
+    select{background:#1b2826;border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+    #zona{position:absolute;inset:0;width:100%;opacity:0}
+    .lugar:focus-within{outline:2px solid var(--accent);border-radius:8px}
+    .separa{border-left:1px solid var(--line);height:22px;margin:0 7px}
+    .indice{font-size:12px;font-variant-numeric:tabular-nums;color:#dce1dc;margin:0 3px}
+    h1{max-width:80vw;margin:4px 0 16px;font-weight:600;font-size:clamp(24px,3vw,44px);line-height:1.15;letter-spacing:-.04em;text-shadow:0 2px 15px #101a244d}
+    #estilo{font-size:11px;text-transform:uppercase;letter-spacing:.18em;font-weight:700;color:var(--accent)}
+    .acciones{pointer-events:auto;display:inline-flex;align-items:center;gap:12px}
+    #pasear{background:var(--accent);color:#18261f;font-weight:650;padding:0 19px;height:44px;border-radius:22px}
+    #pasear:hover{background:#edffb7}
+    #pasear svg{width:17px;fill:currentColor}
+    #inicio{background:#1d292b88;border:1px solid var(--line);border-radius:50%;height:44px;width:44px}
+    #progreso{width:clamp(85px,14vw,235px);accent-color:var(--accent);height:4px}
+    aside{pointer-events:auto;display:flex;align-items:flex-end;flex-direction:column;gap:9px}
+    #mapa{display:block;width:178px;height:110px;border:1px solid #ffffff47;border-radius:13px;background:#102121b0}
+    .credito{font-size:11px;color:#f4f4f4;text-shadow:0 1px 5px #111}
+    #info{right:var(--gap);top:calc(var(--gap) + 64px);padding:19px;width:min(315px,91vw);font-size:13px}
+    #info h2{margin:0 0 12px;font-size:16px}
+    #info label,#info p{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}
+    #info output{display:block;color:var(--accent);line-height:1.65;font-variant-numeric:tabular-nums;margin:10px 0}
+    #info kbd{font-family:inherit;color:#ddd}
+    #carga,#error{left:50%;top:48%;transform:translate(-50%,-50%);padding:16px 21px;text-align:center;max-width:90vw}
+    [hidden]{display:none!important}
+    @media(max-width:750px){
+      header{align-items:flex-end;flex-direction:column;gap:8px}
+      .selector{align-self:stretch}
+      .lugar{flex:1;justify-content:space-between;min-width:0}
+      .lugar strong{overflow:hidden;text-overflow:ellipsis}
+      .marca{width:20px;margin:0 9px 0 5px}
+      .indice,.separa{display:none}
+      #info{top:calc(var(--gap) + 124px);max-height:calc(100dvh - 180px);overflow:auto;z-index:3}
+      footer{flex-direction:column;align-items:flex-start;gap:14px}
+      #mapa{display:none}
+      h1{font-size:clamp(23px,6.6vw,36px)}
+      #estilo{font-size:10px}
+      #progreso{width:24vw}
+      .credito{font-size:10px}
+    }
+    @media(max-height:500px){
+      #mapa{display:none}
+      #info{top:74px;max-height:calc(100dvh - 86px)}
+      h1{font-size:23px;margin-bottom:9px}
+      header{flex-direction:row;align-items:flex-start}
+      footer{flex-direction:row;align-items:flex-end}
+      .credito{font-size:10px}
+    }
+  </style>
+</head>
+<body>
+  <canvas id="vista" aria-label="Paseo en tres dimensiones. Arrastra para mirar a tu alrededor."></canvas>
+  <header>
+    <div class="panel linea selector">
+      <svg class="marca" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V6l10-4v19M13 8l8 3v10M7 9v1m0 4v1m10-1v1M1 21h22"/></svg>
+      <label class="lugar">
+        <strong id="lugar">Edificios ES</strong>
+        <svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg>
+        <select id="zona" aria-label="Elegir zona"></select>
+      </label>
+      <span class="separa"></span>
+      <button id="anterior" title="Zona anterior" aria-label="Zona anterior"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+      <span class="indice" id="indice"></span>
+      <button id="siguiente" title="Zona siguiente" aria-label="Zona siguiente"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+    </div>
+    <div class="panel linea">
+      <button id="noche" title="Cambiar entre día y noche (N)" aria-label="Noche" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><path d="M20.5 14.5A9 9 0 0 1 9.5 3.5a9 9 0 1 0 11 11Z"/></svg>
+      </button>
+      <button id="aerea" title="Alternar vista aérea y paseo (C)" aria-label="Vista aérea" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5-10-5Zm0 4 10 5 10-5M2 16l10 5 10-5"/></svg>
+      </button>
+      <button id="ayuda" title="Controles y rendimiento" aria-label="Controles y rendimiento" aria-controls="info" aria-expanded="false">
+        <svg viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>
+      </button>
+    </div>
+  </header>
+  <section id="info" class="panel" hidden>
+    <h2>Edificios ES</h2>
+    <label>Detalle<select id="calidad"><option value="baja">Bajo</option><option value="media">Medio</option><option value="alta" selected>Alto</option><option value="ultra">Ultra</option><option value="lejos">Solo textura</option></select></label>
+    <output id="cifras"></output>
+    <p>Caminar <kbd>W A S D</kbd></p>
+    <p>Mirar <kbd>Arrastrar · Flechas</kbd></p>
+    <p>Iniciar o pausar <kbd>Espacio</kbd></p>
+    <p>Vista aérea <kbd>C</kbd></p>
+    <p>Día o noche <kbd>N</kbd></p>
+    <p>Elegir zona <kbd>1 – 9</kbd></p>
+    <a href="./recursos/tex/edificios/LICENCIAS-edificios-es.md" target="_blank" rel="noopener">Datos y referencias</a>
+  </section>
+  <div id="carga" class="panel" role="status">Preparando el paseo…</div>
+  <div id="error" class="panel" role="alert" hidden></div>
+  <footer>
+    <section>
+      <div id="estilo"></div>
+      <h1 id="calle"></h1>
+      <div class="acciones">
+        <button id="pasear" disabled><svg viewBox="0 0 24 24"><path id="icono" d="M6 3l14 9L6 21Z"/></svg><span id="texto">Pasear</span></button>
+        <input id="progreso" aria-label="Posición en el paseo" type="range" min="0" max="1000" value="0">
+        <button id="inicio" title="Volver al inicio" aria-label="Volver al inicio"><svg viewBox="0 0 24 24"><path d="M3 5v6h6M4 10a8 8 0 1 1 2 8"/></svg></button>
+      </div>
+    </section>
+    <aside>
+      <canvas id="mapa" width="356" height="220" aria-label="Situación en el plano"></canvas>
+      <a class="credito" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© Colaboradores de OpenStreetMap</a>
+    </aside>
+  </footer>
+<script type="module">
+import * as T from './lib/three.webgpu.js';
+import { montarEdificios, contieneEdificio, cargarMaterialesEdificios } from './src/mundo/edificios-es.js';
+import { entorno, recorrido, ZONAS } from './recursos/tex/edificios/escena.js';
+
+const $ = id => document.getElementById(id);
+const q = new URLSearchParams(location.search), zonas = Object.keys(ZONAS);
+const escena = new T.Scene(), camara = new T.PerspectiveCamera(62, 1, .075, 1600);
+const render = new T.WebGPURenderer({
+  canvas: $('vista'), antialias: true, forceWebGL: q.has('gl') || q.has('webgl'), powerPreference: 'high-performance'
+});
+const obrero = new Worker('./recursos/tex/edificios/worker.js', { type: 'module' });
+let zona = zonas.includes(q.get('zona')) ? q.get('zona') : zonas[0];
+let noche = q.has('noche'), aerea = q.has('aerea'), andando = false, cargando = false;
+let materiales, paisaje, ruta, muestra, ciudad, posicion, foco, baseMapa, giro, altura;
+let progreso = 0, version = 0, peticion = 0, pendiente = false, sucio = true, fps = 0;
+const teclas = new Set(), semilla = Number(q.get('semilla') || 17);
+for (const [clave, [nombre]] of Object.entries(ZONAS)) $('zona').add(new Option(nombre, clave));
+if (['baja', 'media', 'alta', 'ultra', 'lejos'].includes(q.get('calidad'))) $('calidad').value = q.get('calidad');
+
+function error(e) {
+  $('carga').hidden = true; $('error').hidden = false;
+  $('error').textContent = 'No se pudo abrir esta vista. ' + (e.message || e);
+  cargando = pendiente = false;
+  console.error(e);
+}
+function redimensionar() {
+  render.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  render.setSize(innerWidth, innerHeight, false);
+  camara.aspect = innerWidth / innerHeight;
+  camara.fov = innerWidth < innerHeight ? 77 : 62;
+  camara.updateProjectionMatrix(); sucio = true;
+}
+
+function generar(nueva) {
+  foco = posicion.slice(); pendiente = true;
+  obrero.postMessage({ id: ++peticion, lista: nueva ? muestra.lista : undefined,
+    opciones: { zona, semilla, calidad: $('calidad').value, foco } });
+}
+obrero.onerror = error;
+obrero.onmessage = ({ data }) => {
+  if (data.id !== peticion) return;
+  if (data.error) return error(data.error);
+  ciudad?.dispose(); ciudad = montarEdificios(data.datos, materiales);
+  escena.add(ciudad.grupo);
+  pendiente = cargando = false;
+  $('pasear').disabled = false; $('carga').hidden = true; sucio = true;
+};
+async function cambiar(clave) {
+  const actual = ++version;
+  peticion++; cargando = true; zona = clave;
+  document.documentElement.dataset.listo = 'no';
+  pasear(false); $('pasear').disabled = true;
+  $('carga').hidden = false; $('error').hidden = true;
+  $('zona').value = zona;
+  $('lugar').textContent = ZONAS[zona][0];
+  $('indice').textContent = (zonas.indexOf(zona) + 1) + ' / ' + zonas.length;
+  try {
+    const respuesta = await fetch('./recursos/tex/edificios/' + zona + '.json');
+    if (!respuesta.ok) throw new Error('No se pudo leer la muestra de ' + zona);
+    const datos = await respuesta.json();
+    if (actual !== version) return;
+    muestra = datos; ruta = recorrido(zona, datos);
+    paisaje.cargar(datos, zona, ruta);
+    $('calle').textContent = ruta.nombre;
+    $('estilo').textContent = ZONAS[zona][1];
+    baseMapa = plano(); inicio(); generar(true);
+  } catch (e) { if (actual === version) error(e); }
+}
+
+function plano() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = muestra.lado * 3;
+  const g = canvas.getContext('2d');
+  g.translate(canvas.width / 2, canvas.height / 2); g.scale(3, 3);
+  g.fillStyle = '#283334'; g.fillRect(-muestra.lado / 2, -muestra.lado / 2, muestra.lado, muestra.lado);
+  g.strokeStyle = '#414b4a'; g.lineCap = 'round';
+  for (const [, ancho, , puntos] of muestra.vias) {
+    g.lineWidth = ancho; g.beginPath();
+    for (const [x, z] of puntos) g.lineTo(x, z);
+    g.stroke();
+  }
+  g.fillStyle = '#7d8886'; g.lineWidth = .55; g.strokeStyle = '#313f3f';
+  for (const { planta, agujeros = [] } of muestra.lista) {
+    g.beginPath();
+    for (const a of [planta, ...agujeros]) {
+      g.moveTo(...a[0]);
+      for (const [x, z] of a) g.lineTo(x, z);
+      g.closePath();
+    }
+    g.fill('evenodd'); g.stroke();
+  }
+  g.strokeStyle = '#daf58d'; g.lineWidth = 2.4; g.beginPath();
+  g.moveTo(...ruta.punto(0)); g.lineTo(...ruta.punto(1)); g.stroke();
+  return canvas;
+}
+function situar(angulo) {
+  const g = $('mapa').getContext('2d');
+  g.save(); g.translate(178, 110);
+  g.fillStyle = '#283334'; g.fillRect(-178, -110, 356, 220);
+  g.drawImage(baseMapa, -baseMapa.width / 2 - posicion[0] * 3, -baseMapa.height / 2 - posicion[1] * 3);
+  g.rotate(angulo); g.beginPath(); g.moveTo(20, 0); g.lineTo(-13, 12); g.lineTo(-8, 0); g.lineTo(-13, -12);
+  g.closePath(); g.lineJoin = 'round'; g.lineWidth = 4;
+  g.fillStyle = '#daf58d'; g.strokeStyle = '#172423'; g.stroke(); g.fill(); g.restore();
+}
+function inicio() {
+  if (!ruta) return;
+  pasear(false); progreso = 0; posicion = ruta.punto(0);
+  giro = ruta.giro; altura = ruta.altura; sucio = true;
+}
+function pasear(activar) {
+  andando = activar;
+  if (andando && progreso >= 1) progreso = 0;
+  $('texto').textContent = andando ? 'Pausar' : 'Pasear';
+  $('icono').setAttribute('d', andando ? 'M6 4h4v16H6Zm8 0h4v16h-4Z' : 'M6 3l14 9L6 21Z');
+}
+function iluminar() {
+  paisaje.iluminar(noche);
+  $('noche').setAttribute('aria-pressed', noche);
+  $('aerea').setAttribute('aria-pressed', aerea); sucio = true;
+}
+function caminar(dt, angulo) {
+  const eje = (pos, neg) => Number(teclas.has(pos)) - Number(teclas.has(neg));
+  if (andando) {
+    progreso = Math.min(1, progreso + 1.6 * dt / ruta.longitud);
+    posicion = ruta.punto(progreso);
+    if (progreso === 1) pasear(false);
+  }
+  giro += eje('ArrowRight', 'ArrowLeft') * dt;
+  altura = T.MathUtils.clamp(altura + eje('ArrowUp', 'ArrowDown') * dt, -.68, 1.38);
+  const av = eje('KeyW', 'KeyS') * dt * 3.13, lat = eje('KeyD', 'KeyA') * dt * 3.13;
+  if (!av && !lat) return;
+  const x = posicion[0] + av * Math.cos(angulo) - lat * Math.sin(angulo);
+  const z = posicion[1] + av * Math.sin(angulo) + lat * Math.cos(angulo);
+  if (Math.max(Math.abs(x), Math.abs(z)) < muestra.lado / 2 && !ciudad.cajas.some(c => contieneEdificio(c, x, z))) {
+    posicion = [x, z];
+  }
+}
+
+function cifras() {
+  if (!ciudad) return;
+  const s = ciudad.estadisticas, api = render.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2';
+  $('cifras').innerHTML = api + ' · ' + muestra.lado + ' × ' + muestra.lado + ' m<br>' +
+    s.edificios + ' edificios · ' + s.ms.toFixed(1) + ' ms en worker<br>' +
+    s.triangulos.toLocaleString('es-ES') + ' triángulos · ' + s.llamadas + ' lotes<br>' +
+    (andando && fps ? Math.round(fps) + ' FPS durante el paseo' : 'Cámara a ' + (aerea ? '49 m' : '1,68 m'));
+}
+
+let ultimo = 0;
+function fotograma(ahora) {
+  requestAnimationFrame(fotograma);
+  const delta = (ahora - ultimo) / 1000;
+  ultimo = ahora;
+  if (!ciudad || cargando || (!sucio && !andando && !teclas.size)) return;
+  if (andando && delta > 0) fps = fps ? .92 * fps + .08 / delta : 1 / delta;
+  caminar(Math.min(delta, .15), ruta.angulo + giro);
+  const [x, z] = posicion, a = ruta.angulo + giro, dx = Math.cos(a), dz = Math.sin(a);
+  if (aerea) {
+    camara.position.set(x - dx * 42, 49, z - dz * 42); camara.lookAt(x, 6, z);
+  } else {
+    camara.position.set(x, 1.68, z); camara.lookAt(x + dx, 1.68 + Math.tan(altura), z + dz);
+  }
+  if (!pendiente && Math.hypot(x - foco[0], z - foco[1]) > 15) generar(false);
+  $('progreso').value = Math.round(progreso * 1000); situar(a);
+  render.render(escena, camara);
+  if (!$('info').hidden) cifras();
+  document.documentElement.dataset.listo = 'si';
+  sucio = false;
+}
+
+function controles() {
+  const ir = paso => cambiar(zonas[(zonas.indexOf(zona) + paso + zonas.length) % zonas.length]);
+  $('anterior').onclick = () => ir(-1); $('siguiente').onclick = () => ir(1);
+  $('zona').onchange = e => cambiar(e.target.value);
+  $('pasear').onclick = () => pasear(!andando);
+  $('inicio').onclick = inicio;
+  $('aerea').onclick = () => { aerea = !aerea; iluminar(); };
+  $('noche').onclick = () => { noche = !noche; iluminar(); };
+  $('ayuda').onclick = () => {
+    $('info').hidden = !$('info').hidden;
+    $('ayuda').setAttribute('aria-expanded', !$('info').hidden); cifras();
+  };
+  $('calidad').onchange = () => { if (!cargando) generar(false); };
+  $('progreso').oninput = e => {
+    if (!ruta) return;
+    pasear(false); progreso = e.target.value / 1000;
+    posicion = ruta.punto(progreso); sucio = true;
+  };
+  const vista = $('vista');
+  let ultimoPunto;
+  vista.onpointerdown = e => { vista.setPointerCapture(e.pointerId); ultimoPunto = e; vista.focus(); };
+  vista.onpointermove = e => {
+    if (!ultimoPunto || e.pointerId !== ultimoPunto.pointerId || !ruta) return;
+    giro -= (e.clientX - ultimoPunto.clientX) * .0046;
+    altura = T.MathUtils.clamp(altura + (e.clientY - ultimoPunto.clientY) * .0046, -.68, 1.38);
+    ultimoPunto = e; sucio = true;
+  };
+  vista.onlostpointercapture = () => { ultimoPunto = undefined; };
+  window.addEventListener('keydown', e => {
+    if (e.target.matches('select,input') || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.code.startsWith('Arrow') || ['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) {
+      if (e.code.startsWith('Key')) pasear(false);
+      e.preventDefault(); teclas.add(e.code); return;
+    }
+    if (e.repeat) return;
+    if (e.code === 'Space' && !e.target.matches('button')) { e.preventDefault(); $('pasear').click(); }
+    if (e.code === 'KeyC') $('aerea').click();
+    if (e.code === 'KeyN') $('noche').click();
+    if (/^[1-9]$/.test(e.key)) cambiar(zonas[Number(e.key) - 1]);
+  });
+  window.addEventListener('keyup', e => teclas.delete(e.code));
+  window.addEventListener('blur', () => teclas.clear());
+  window.addEventListener('resize', redimensionar);
+}
+
+try {
+  await render.init();
+  render.shadowMap.enabled = true; render.shadowMap.type = T.PCFShadowMap;
+  redimensionar();
+  materiales = await cargarMaterialesEdificios();
+  paisaje = await entorno(escena, materiales.noche);
+  iluminar(); controles(); requestAnimationFrame(fotograma);
+  await cambiar(zona);
+} catch (e) { error(e); }
+</script>
+</body>
+</html>

@@ -40,3 +40,5 @@ Fotografías consultadas antes del modelado. Solo se enlazan, sin incluirlas en 
 ## Texturas
 
 El material de alta resolución muestrea los mapas de estuco, ladrillo, hormigón y teja de [Poly Haven](https://polyhaven.com/textures), publicados bajo [CC0](https://polyhaven.com/license). Son los archivos que ya incluye el simulador según [su licencia de recursos](../../LICENCIAS.md). El resto del atlas se dibuja por código, incluidos los rótulos inventados y las habitaciones.
+
+El visor también usa el cielo, follaje, asfalto, baldosa y hierba de Poly Haven que ya contiene el simulador, bajo la misma licencia CC0. El mobiliario, el arbolado, las marcas viales y la iluminación son orientativos.
