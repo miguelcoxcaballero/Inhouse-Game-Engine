@@ -88,7 +88,7 @@ La pantalla derecha enseña un emulador de Android con la app real de Waze. No d
 Solo recibe la imagen delantera, la trasera (640×360) y un GPS a 10 Hz con ruido, deriva y retardo. Corre en otro hilo y todo entra por `src/puente.js`. `node pruebas/aislamiento.mjs` falla si algún módulo de `src/piloto/` importa algo del mundo o recibe otro mensaje.
 
 - **Carril:** crestas claras en los píxeles, ajuste conjunto de las dos líneas y seguimiento con cabeceo y cambio de rasante. Distingue líneas continuas y discontinuas.
-- **Vehículos:** detector YOLOX-nano ejecutado en el navegador sobre la imagen. No hay máscaras ni posiciones del simulador. La distancia sale de la base, la anchura y la altura de la caja.
+- **Vehículos:** detector YOLOX-nano ejecutado en el navegador sobre la imagen. La cámara delantera tiene 1280×720 píxeles y se analiza dos veces: entera a la mitad y, a la vez, su centro sin reducir, para los coches lejanos (`src/piloto/fino.js`; se mide con `pruebas/lejos.cjs`). No hay máscaras ni posiciones del simulador. La distancia sale de la base, la anchura y la altura de la caja.
 - **Límites:** se leen en la imagen de la señal.
 - **Entorno 360:** une las dos cámaras. En los ángulos muertos los coches se estiman con su última velocidad y se dibujan de otra forma.
 - **Control:** IDM y MOBIL para distancia y huecos, persecución pura para la dirección. Portados de `driver.rs` de Forja.

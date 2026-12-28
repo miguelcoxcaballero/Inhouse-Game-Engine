@@ -1,8 +1,8 @@
-// ¿Hasta dónde ve coches? node pruebas/lejos.cjs "s=.02&v=100" [fotos] [captura.png] — compara las cajas del detector con el tráfico real por distancia: solo con la imagen entera y añadiendo el centro sin reducir.
+// ¿Hasta dónde ve coches? node pruebas/lejos.cjs "s=.02&v=100" [fotos] [captura.png] — compara las cajas del detector con el tráfico real por distancia: solo con la imagen entera y añadiendo el centro sin reducir. MOTOR=gpu usa WebGPU.
 const { chromium } = require('playwright'), fs = require('fs'); const [, , qs = 's=.02&v=100', N = '14', cap] = process.argv;
 (async () => {
-  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 320, height: 180 } }); p.on('pageerror', e => console.log('ERROR', e.message)); p.setDefaultTimeout(300000);
-  await p.goto(`http://localhost:${process.env.PORT || 8123}/index.html?paso&gl&dpr=1&aniso=1&simple&sin=espejos,objetos&calidad=baja&${qs}`); await p.waitForFunction('window.sim&&(sim.listo||sim.errores.length)', null, { timeout: 300000 });
+  const gpu = process.env.MOTOR === 'gpu', b = await chromium.launch({ args: gpu ? ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan,WebGPU', '--use-vulkan=swiftshader'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 320, height: 180 } }); p.on('pageerror', e => console.log('ERROR', e.message)); p.setDefaultTimeout(300000);
+  await p.goto(`http://localhost:${process.env.PORT || 8123}/index.html?paso${gpu ? '' : '&gl'}&dpr=1&aniso=1&simple&sin=espejos,objetos&calidad=baja&${qs}`); await p.waitForFunction('window.sim&&(sim.listo||sim.errores.length)', null, { timeout: 300000 });
   const r = await p.evaluate(async N => {
     const S = sim, { recortar, juntar } = await import('./src/piloto/fino.js'), { CAMARAS: { del: c } } = await import('./src/sensores.js'); if (S.mapa) for (let i = 0; i < 60; i++) { S.mapa.volcar?.(20); await new Promise(r => setTimeout(r, 100)); }
     const W = new Worker('./src/piloto/detector.js', { type: 'module' }), pide = m => new Promise(r => { W.onmessage = e => r(e.data); W.postMessage(m); }); await pide({ k: 'ini', url: new URL('recursos/modelos/vehiculos.onnx', location.href).href }); const T = [], n = c.w * c.h * 4; let foto = null;
@@ -14,8 +14,8 @@ const { chromium } = require('playwright'), fs = require('fs'); const [, , qs = 
       const a = casa(A), j = casa(J); V.forEach((v, i) => { if (!v.tapa) T.push([v.d, a.G[i], j.G[i]]); }); T.sa = (T.sa || []).concat(a.sobra); T.sj = (T.sj || []).concat(j.sobra);
       if (i === N - 1) { const k = document.createElement('canvas'); k.width = c.w; k.height = c.h + c.fino.h; const g = k.getContext('2d'); g.putImageData(new ImageData(im.px, c.w, c.h + c.fino.h), 0, 0); g.lineWidth = 1; for (const [R, col] of [[A, '#f80'], [J.filter(q => q.fina), '#0f8']]) { g.strokeStyle = col; for (const q of R) g.strokeRect(q.x0, q.y0, q.x1 - q.x0, q.y1 - q.y0); } foto = k.toDataURL(); }
     }
-    return { T: [...T], sa: T.sa, sj: T.sj, foto, e: S.errores, n: S.tra.v.length };
+    return { T: [...T], sa: T.sa, sj: T.sj, foto, e: S.errores, n: S.tra.v.length, gpu: S.gpu };
   }, +N);
   for (const [a, z] of [[6, 40], [40, 70], [70, 100], [100, 130], [130, 190]]) { const L = r.T.filter(t => t[0] >= a && t[0] < z); console.log(`${a}-${z} m: ${L.length} coches a la vista; imagen entera ${L.filter(t => t[1]).length}, con el centro ${L.filter(t => t[2]).length}`); }
-  console.log(`cajas sin coche: imagen entera ${r.sa.length} (${r.sa.join(' ')}), con el centro ${r.sj.length} (${r.sj.join(' ')}); tráfico ${r.n}`, r.e); if (cap) fs.writeFileSync(cap, Buffer.from(r.foto.split(',')[1], 'base64')); await b.close();
+  console.log(`cajas sin coche: imagen entera ${r.sa.length} (${r.sa.join(' ')}), con el centro ${r.sj.length} (${r.sj.join(' ')}); tráfico ${r.n}, ${r.gpu}`, r.e); if (cap) fs.writeFileSync(cap, Buffer.from(r.foto.split(',')[1], 'base64')); await b.close();
 })();
