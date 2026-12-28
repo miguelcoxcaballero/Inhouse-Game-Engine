@@ -131,16 +131,20 @@ function material(atlas,faros) {
   return m;
 }
 
+// `altura` cambia la altura libre bajo la placa cuando el emplazamiento la fija.
+function entrada(v,opciones) {
+  const instancia=typeof v==='string'?{codigo:v}:v,datos=instancia.datos??{};
+  const m=medidas(instancia.codigo,instancia.via??opciones.via,datos);
+  if(!m)throw new RangeError('El cartel '+instancia.codigo+' se reserva al módulo de orientación.');
+  if(instancia.altura!==undefined)m.altura=instancia.altura;
+  return {instancia,datos,m};
+}
+
 // Un lote es una sola malla, incluso mezclando chapas, postes y balizas.
 // Cada entrada admite {codigo,datos,via,x,y,z,giro} o una matriz local.
 export function lote(lista,opciones={}) {
   if(!Array.isArray(lista)||!lista.length)throw new RangeError('El lote necesita al menos una señal.');
-  const entradas=lista.map(v=>{
-    const instancia=typeof v==='string'?{codigo:v}:v,datos=instancia.datos??{};
-    const m=medidas(instancia.codigo,instancia.via??opciones.via,datos);
-    if(!m)throw new RangeError('El cartel '+instancia.codigo+' se reserva al módulo de orientación.');
-    return {instancia,datos,m};
-  });
+  const entradas=lista.map(v=>entrada(v,opciones));
   const atlas=caras(entradas,opciones);
   const faros={origen:uniform(new T.Vector3()),direccion:uniform(new T.Vector3(0,0,1)),potencia:uniform(0)};
   const objeto=new T.Mesh(fundir(entradas),material(atlas,faros));
@@ -161,6 +165,30 @@ export function lote(lista,opciones={}) {
     objeto.material.dispose();objeto.geometry.dispose();objeto.atlas.dispose();
   };
   return objeto;
+}
+
+// Un juego fija de antemano las caras que se van a usar. Todas las mallas que
+// coloca comparten atlas y material: sirve para un mundo que se carga por zonas.
+export function juego(modelos,opciones={}) {
+  const base=modelos.map(v=>entrada(v,opciones)),atlas=caras(base,opciones),tabla=new Map();
+  const clave=e=>e.m.codigo+JSON.stringify(e.datos);
+  for(const e of base)tabla.set(clave(e),e);
+  const faros={origen:uniform(new T.Vector3()),direccion:uniform(new T.Vector3(0,0,1)),potencia:uniform(0)};
+  const mat=material(atlas,faros);
+  return {
+    material:mat,
+    colocar(lista) {
+      const entradas=lista.map(v=>{
+        const e=entrada(v,opciones),t=tabla.get(clave(e));
+        if(!t)throw new RangeError('La señal '+e.m.codigo+' no está en el juego.');
+        e.tile=t.tile;e.lejos=t.lejos;
+        return e;
+      });
+      const objeto=new T.Mesh(fundir(entradas),mat);
+      objeto.name='Señalización vertical';objeto.receiveShadow=true;objeto.castShadow=opciones.sombras===true;
+      return objeto;
+    },
+  };
 }
 
 export function poste(codigo,via='convencional',datos={}) {
