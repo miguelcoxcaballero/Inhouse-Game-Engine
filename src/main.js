@@ -7,6 +7,7 @@ import { cargarTexturas } from './mundo/base.js';
 import { crearCielo, SOL } from './mundo/cielo.js';
 import { terreno, calzada, uCam } from './mundo/suelo.js';
 import { equipar } from './mundo/via.js';
+import { cargarLetra } from './mundo/obras.js';
 import { ciudad } from './mundo/ciudad.js';
 import { Vegetacion } from './mundo/plantas.js';
 import { crearRender, Imagen, CALIDAD, Escalado } from './render.js';
@@ -30,7 +31,7 @@ async function arrancar() {
   const semilla = +(q.get('semilla') || 7), nivel = q.get('calidad') || localStorage.getItem('calidad') || 'alta', cal = { ...(CALIDAD[nivel] || CALIDAD.alta) }; if (q.has('textura')) cal.aTextura = tam(); for (const k of ['ao', 'brillo', 'msaa', 'sombras', 'hierba']) if (q.has(k)) cal[k] = +q.get(k); await carga('Iniciando gráficos', .02);
   const render = S.render = await crearRender(q); const gpu = S.gpu = render.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2'; $('vista').append(render.domElement); const dpr = Math.min(q.has('dpr') ? +q.get('dpr') : Math.min(devicePixelRatio, cal.dpr), 2); render.setPixelRatio(dpr); render.setSize(...tam());
   await cargarTexturas(f => { $('barra').style.width = 5 + f * 35 + '%'; }, false, q.has('aniso') ? +q.get('aniso') : cal.aniso); await carga('Trazando carretera', .42); const road = S.road = new Road(semilla), escena = S.escena = new THREE.Scene(); const cielo = S.cielo = crearCielo(render, escena, cal);
-  await carga('Levantando terreno', .5); const mundo = new THREE.Group(); escena.add(mundo); const sin = (q.get('sin') || '').split(','); if (!sin.includes('terreno')) S.nv = terreno(road, mundo, q.has('simple')); if (!sin.includes('calzada')) calzada(road, mundo); await carga('Señales y biondas', .66); if (!sin.includes('via')) equipar(road, escena); await carga('Construyendo ciudad', .72); if (!sin.includes('ciudad')) ciudad(road, escena, cal); await carga('Plantando', .84); const veg = S.veg = sin.includes('veg') ? { actualizar() { } } : new Vegetacion(road, escena, cal);
+  await cargarLetra(); await carga('Levantando terreno', .5); const mundo = new THREE.Group(); escena.add(mundo); const sin = (q.get('sin') || '').split(','); if (!sin.includes('terreno')) S.nv = terreno(road, mundo, q.has('simple')); if (!sin.includes('calzada')) calzada(road, mundo); await carga('Señales y biondas', .66); if (!sin.includes('via')) equipar(road, escena); await carga('Construyendo ciudad', .72); if (!sin.includes('ciudad')) ciudad(road, escena, cal); await carga('Plantando', .84); const veg = S.veg = sin.includes('veg') ? { actualizar() { } } : new Vegetacion(road, escena, cal);
   const s0 = (q.has('s') ? +q.get('s') : .009) * road.L, coche = S.coche = new Coche(road, s0); if (q.has('v')) coche.vx = +q.get('v') / 3.6;
   await carga('Montando el Megane', .9); const yo = S.yo = await sustituto('modelos/coche.glb') || new Megane({ tam: cal.dpr > 1 ? 4096 : 2048 }); escena.add(yo.grupo); yo.capa(1); cielo.capas(1); const sens = S.sens = new Sensores(render, escena, cielo, { muestras: q.has('ms') ? +q.get('ms') : 4, semilla });
   await carga('Poniendo tráfico', .92); const tra = S.tra = new Trafico(road, escena, { n: q.has('trafico') ? +q.get('trafico') : 46, aparcados: !sin.includes('aparcados'), semilla });
