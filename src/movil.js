@@ -1,8 +1,8 @@
 // Pantalla derecha: enseña el móvil del emulador que sirve el puente (carpeta puente/) y le manda posición, toques, teclas y texto. Aquí no se dibuja ningún mapa: o hay imagen real o se dice qué falta.
 const $ = i => document.getElementById(i), r = (v, d) => { const k = 10 ** d; return Math.round(v * k) / k; }, ESPERA = [1, 2, 4, 8, 15, 30];
 export class Movil {
-  constructor(donde, { puerto = 8765 } = {}) { // donde(): { lat, lon, alt, vel, rumbo } en este instante
-    this.donde = donde; this.url = `ws://127.0.0.1:${puerto}`; this.ws = null; this.on = false; this.lista = false; this.fallos = 0; const li = this.lic = document.createElement('a'); li.id = 'mlic'; li.href = 'https://codefather.dev'; li.target = '_blank'; li.rel = 'noopener'; li.textContent = 'Android on WebAssembly by codefather.dev'; li.hidden = true; $('mbar').before(li); /* lo pide la licencia de android-wasm */ this.est = null; this.err = null; this.pend = null; this.deco = false; this.bm = null; this.dedos = new Map(); this.n = { rec: 0, dib: 0, desc: 0, mal: 0, gps: 0 };
+  constructor(donde, { puerto } = {}) { // donde(): { lat, lon, alt, vel, rumbo } en este instante
+    this.donde = donde; this.forzado = !!puerto; puerto ||= 8765; this.url = `ws://127.0.0.1:${puerto}`; this.ws = null; this.on = false; this.lista = false; this.fallos = 0; const li = this.lic = document.createElement('a'); li.id = 'mlic'; li.href = 'https://codefather.dev'; li.target = '_blank'; li.rel = 'noopener'; li.textContent = 'Android on WebAssembly by codefather.dev'; li.hidden = true; $('mbar').before(li); /* lo pide la licencia de android-wasm */ this.est = null; this.err = null; this.pend = null; this.deco = false; this.bm = null; this.dedos = new Map(); this.n = { rec: 0, dib: 0, desc: 0, mal: 0, gps: 0 };
     const c = this.c = $('mpan'), marco = $('movil'), g = this.g = c.getContext('bitmaprenderer'); if (!g) this.err = 'El navegador no puede mostrar la imagen';
     // Los toques nunca llegan a la cámara ni al coche. El soltar de las teclas sí pasa, para que ninguna se quede pisada.
     for (const t of ['mousemove', 'mousedown', 'click', 'wheel']) marco.addEventListener(t, e => e.stopPropagation(), { passive: true }); marco.addEventListener('contextmenu', e => e.preventDefault());
@@ -13,7 +13,10 @@ export class Movil {
     const x = $('mtxt'); x.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Tab') e.preventDefault(); if (e.key === 'Escape' || e.key === 'Tab') x.blur(); if (e.key === 'Enter' && !e.isComposing) { const v = x.value.trim(); if (v && !this.manda({ k: 'texto', v })) return; x.value = ''; x.blur(); } });
     $('mrei').addEventListener('pointerdown', e => e.preventDefault()); $('mrei').addEventListener('click', () => { this.fallos = 0; this.conecta(); }); setInterval(() => this.tic(), 100); this.ver();
   }
-  mostrar(si) { if (si === this.on) return; this.on = si; if (si) { this.fallos = 0; document.exitPointerLock?.(); this.conecta(); } else { for (const d of [...this.dedos.values()]) this.sube(d.e); $('mtxt').blur(); clearTimeout(this.rel); this.corta(); this.ver(); } }
+  mostrar(si) { if (si === this.on) return; this.on = si; if (si) { this.fallos = 0; document.exitPointerLock?.(); this.entra(); } else { this.dir?.mostrar(false); for (const d of [...this.dedos.values()]) this.sube(d.e); $('mtxt').blur(); clearTimeout(this.rel); this.corta(); this.ver(); } }
+  async entra() { // primero el móvil que corre en la propia página; si no está disponible, el puente del ordenador
+    if (this.dir) return this.dir.mostrar(true); if (!this.forzado) try { const M = await import('../puente/directo/publico.mjs'); if (await M.disponible()) { if (!this.dir) { const sitio = document.createElement('div'); sitio.id = 'mdir'; $('movil').append(sitio); $('movil').classList.add('directo'); this.dir = new M.Publico({ sitio, donde: this.donde, aviso: (t, c = 'medio') => { $('movil').dataset.e = c; this.texto('mest', t); } }); } this.dir.mostrar(this.on); return; } } catch (e) { console.warn('móvil en la página:', e); } if (this.on) this.conecta();
+  }
   corta() { const w = this.ws; this.ws = null; this.lista = false; this.est = this.pend = null; this.dedos.clear(); this.bm?.close(); this.bm = null; this.hay = false; if (w) { w.onopen = w.onclose = w.onmessage = null; w.close(); } }
   conecta() {
     clearTimeout(this.rel); this.corta(); this.prox = 0; let w; try { w = this.ws = new WebSocket(this.url); } catch { return this.cae(); } w.binaryType = 'blob';

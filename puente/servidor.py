@@ -16,6 +16,9 @@ from protocolo import ORIGENES, leer
 PUERTO = 8765
 FPS = 25
 HZ_GPS = 4
+# Compilar los sombreadores de la primera calle puede bloquear temporalmente la
+# pestaña. Este plazo solo afecta al transporte. El GPS se detiene a los 1,5 s.
+PLAZO_CARGA = 75
 
 
 def pagina(ws, peticion):
@@ -73,7 +76,7 @@ class Cliente:
                 # uno reemplazable, incluso si el búfer de TCP es muy grande.
                 pong = await self.ws.ping()
                 try:
-                    await asyncio.wait_for(pong, 5)
+                    await asyncio.wait_for(pong, PLAZO_CARGA)
                 except TimeoutError:
                     await self.ws.close(1011, "Sin respuesta")
                     return
@@ -127,7 +130,7 @@ class Puente:
         try:
             inicial = json.dumps(self.movil.estado)
             await ws.send(inicial)
-            if leer(await asyncio.wait_for(ws.recv(), 8))["k"] != "hola":
+            if leer(await asyncio.wait_for(ws.recv(), PLAZO_CARGA))["k"] != "hola":
                 raise ValueError
             self.clientes.add(cliente)
             actual = json.dumps(self.movil.estado)
@@ -181,6 +184,7 @@ class Puente:
             max_queue=8,
             compression=None,
             write_limit=16384,
+            ping_timeout=PLAZO_CARGA,
             close_timeout=2,
             server_header=None,
         )
