@@ -8,16 +8,18 @@ Funciona sin instalar ni descargar Android. La posición proviene del coche del 
 
 ## Waze
 
-Este procedimiento corresponde al selector de archivos de `76660c1` y `8aa191b`.
-
-1. Necesitas tu propio archivo de Waze, en formato APK universal con biblioteca ARM64, APKM o XAPK completo. El archivo `base.apk` suelto de un paquete dividido carece de piezas necesarias.
-2. **Solo la primera vez**, prepara la base de Android. Si tienes `Android16.android` (827 MiB), elígelo tal cual. También se aceptan los dos archivos originales juntos, la [imagen de Android 16](https://android-wasm.dev/image/android-bl-30fe613b.ext4) (4 GiB) y el [núcleo de Android](https://android-wasm.dev/assets/unkernel-LNvgrJy9.wasm) (16 MB). Los enlaces son descargas manuales del proyecto Android on WebAssembly. Guárdalos como datos sin ejecutarlos. Deja unos 3 GB de espacio adicional en el navegador.
-3. Pulsa **Elegir archivos** y selecciona Android y Waze juntos, o arrástralos al teléfono. El navegador verifica las partes del sistema y prepara una caché local. Pulsa **Abrir Waze**. Arrancar e instalar en Android puede tardar varios minutos. Puedes seguir conduciendo. El modo predeterminado usa WebGL 2 a 360 × 780, con opciones a 432 × 936 o 540 × 1170.
+1. En la web pública, pulsa **Cargar Waze**. Elige solo tu APK universal con biblioteca ARM64, tu APKM o tu XAPK completo. El archivo `base.apk` suelto de un paquete dividido carece de piezas necesarias.
+2. El navegador descarga y verifica Android una vez. La base comprimida ronda 837 MB y el núcleo añade unos 6 MB. Se leen de la rama `android-base` de este repositorio. Reserva unos 3 GB libres para los datos del sitio. Si se corta una descarga, se reintenta automáticamente. Si aparece un error, vuelve a pulsar el botón. Los bloques verificados se conservan aunque cierres la página. Si cerraste antes de instalar, tendrás que volver a elegir el paquete de Waze.
+3. El móvil arranca, instala la app y la abre. Puede tardar varios minutos. Puedes seguir conduciendo. La pantalla predeterminada usa WebGL 2 a 360 × 780, con opciones a 432 × 936 o 540 × 1170.
 4. Si Waze pide condiciones o permisos, decide personalmente. El móvil usa los datos simulados del coche. La web no solicita el GPS del PC. No uses cuentas personales en este entorno de pruebas.
-5. Pulsa **Apagar** para guardar. En visitas posteriores, en la misma URL y perfil del navegador, pulsa **Continuar**. El instalador solo se invoca si eliges otro paquete. **Actualizar Waze** permite sustituirlo por una versión con la misma firma.
+5. Pulsa **Apagar** para guardar. En visitas posteriores, en la misma URL y perfil del navegador, pulsa **Abrir Waze**. El instalador solo se invoca si eliges otro paquete. **Poner otro APK** permite sustituirlo por una versión con la misma firma.
 6. Si necesitas liberar espacio, abre **Opciones de Android** y pulsa **Borrar el Android guardado**. Confirma solo si también quieres eliminar los datos de las aplicaciones de este móvil. Los datos pueden perderse al limpiar el sitio, usar modo privado, cambiar de dominio o por falta de espacio. No se sincronizan entre dispositivos.
 
 **Red y rendimiento.** El Android de GitHub Pages funciona sin conexión de red. El sitio estático no proporciona un transporte de red para aplicaciones Android. No están disponibles el mapa de Waze en línea, las búsquedas ni el guiado en vivo. El programa no emplea servidores públicos de terceros para transportar tráfico de Waze. El indicador GPS cuenta escrituras en el receptor virtual. La imagen actual de Android limita la entrega a las aplicaciones a una posición por segundo. El contador de pantalla mide presentaciones del compositor de Android, que puede permanecer a cero con la imagen quieta. No hay garantía de 30 FPS.
+
+### Para quien prueba la rama de desarrollo por separado
+
+El botón único y las descargas automáticas están en la integración del juego. En una copia de `puente-waze` que muestre **Elegir archivos**, el selector manual requiere también Android la primera vez. Si tienes `Android16.android` (827 MiB), elígelo tal cual. También se aceptan los dos archivos originales juntos, la [imagen de Android 16](https://android-wasm.dev/image/android-bl-30fe613b.ext4) (4 GiB) y el [núcleo de Android](https://android-wasm.dev/assets/unkernel-LNvgrJy9.wasm) (16 MB). Los enlaces son descargas manuales del proyecto Android on WebAssembly. Guárdalos como datos sin ejecutarlos. Deja unos 3 GB de espacio adicional en el navegador. Elige Android y Waze juntos o por separado y pulsa **Abrir Waze**. En este selector, el botón de las siguientes visitas se llama **Continuar**.
 
 ## Cómo funciona la versión pública
 
