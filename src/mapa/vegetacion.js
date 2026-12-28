@@ -1,17 +1,16 @@
 // Dibuja lo que siembra plantas.js alrededor de la cámara, con las especies, niveles de detalle e impostores del circuito.
 import * as THREE from 'three';
 import { Vegetacion } from '../mundo/plantas.js';
-import { ESPECIES } from './plantas.js';
-import { rng, clamp, lerp, sstep, TAU } from '../util.js';
-const SUB = 8, CEL = 14;
+import { ESPECIES, CEL, matas } from './plantas.js';
+import { clamp } from '../util.js';
+const SUB = 8;
 export class VegetacionMapa extends Vegetacion {
   constructor(red, base, escena, cal) { super(Object.assign(red, { seed: 7, L: 1 }), escena, cal); this.base = base; this.red = red; this.Z = new Map(); this.H = new Map(); this.f = 0; }
   sembrar() { for (const t of Object.values(this.tipos)) { t.M = t.C = t.P = new Float32Array(0); } }
-  zona(id, P, uso) { const [tx, ty] = id.split('_').map(Number), [x0, z0] = this.base.P.esquina(tx, ty), L = this.base.L, S = Array.from({ length: SUB * SUB }, () => []); for (let i = 0; i < P.length; i += 7) S[clamp(Math.floor(P[i + 3] / L * SUB), 0, SUB - 1) * SUB + clamp(Math.floor(P[i + 1] / L * SUB), 0, SUB - 1)].push(i); this.Z.set(id, { P, uso, x0, z0, S: S.map((l, k) => ({ l, x: x0 + (k % SUB + .5) * L / SUB, z: z0 + (Math.floor(k / SUB) + .5) * L / SUB })) }); this.ult.set(1e9, 0, 0); }
-  quita(id) { if (this.Z.delete(id)) this.ult.set(1e9, 0, 0); }
+  zona(id, P, uso) { const [tx, ty] = id.split('_').map(Number), [x0, z0] = this.base.P.esquina(tx, ty), L = this.base.L, S = Array.from({ length: SUB * SUB }, () => []); for (let i = 0; i < P.length; i += 7) S[clamp(Math.floor(P[i + 3] / L * SUB), 0, SUB - 1) * SUB + clamp(Math.floor(P[i + 1] / L * SUB), 0, SUB - 1)].push(i); this.Z.set(id, { P, uso, x0, z0, S: S.map((l, k) => ({ l, x: x0 + (k % SUB + .5) * L / SUB, z: z0 + (Math.floor(k / SUB) + .5) * L / SUB })) }); this.H.clear(); this.ult.set(1e9, 0, 0); }
+  quita(id) { if (this.Z.delete(id)) this.H.clear(), this.ult.set(1e9, 0, 0); }
   uso(X, Z) { const [a, b] = this.base.P.tesela(X, Z), t = this.Z.get(a + '_' + b); return t ? t.uso[clamp(Math.floor((Z - t.z0) / this.base.L * 256), 0, 255) * 256 + clamp(Math.floor((X - t.x0) / this.base.L * 256), 0, 255)] : 1; }
-  mata(i, j) { const k = i + '_' + j; let q = this.H.get(k); if (q) return q; const r = rng(((i * 73856093) ^ (j * 19349663)) >>> 0), S = this.red.sup, o = [[], []]; if (this.H.size > 400) this.H.delete(this.H.keys().next().value); // matas de hierba de una casilla: [x, y, z, ex, ey, giro, c1, c2, c3]
-    for (let n = 0; n < 130; n++) { const x = (i + r()) * CEL, z = (j + r()) * CEL, u = this.uso(x, z); if (u === 1 || u === 2 || u === 10 || u === 5 && r() < .5 || this.red.noise.fbm(x / 5, z / 5, 2) < -.12 && r() < .75) continue; let d = 9; S.cubre(x, z, (v, q, uu, dd, W) => { if (v.br[q] !== 2) d = Math.min(d, dd - W - Math.max(v.al[q], v.ar[q])); }, 5); if (d < .35) continue; const y = S.G.en(x, z).length ? S.suelo(x, z) : S.T(x, z), e = r.range(.42, 1.3) * lerp(.55, 1, sstep(0, 4, d)), c = r.range(.62, 1.18), v = clamp(this.red.noise.fbm(x / 23 + 7, z / 23, 2) * 2.2 + .35 + r.range(-.25, .25), 0, 1); o[r() < .68 ? 0 : 1].push(x, y - .04, z, e, e * r.range(.7, 1.25), r() * TAU, c * lerp(1, .58, v), c * lerp(.97, .86, v), c * lerp(.92, .55, v)); } this.H.set(k, o); return o; }
+  mata(i, j) { const k = i + '_' + j; let q = this.H.get(k); if (q) return q; if (this.H.size > 400) this.H.delete(this.H.keys().next().value); q = matas(this.red.sup, (x, z) => this.uso(x, z), this.red.noise, i, j); this.H.set(k, q); return q; }
   actualizar(p, s, forzar) {
     const X = p.x + this.red.ox, Zz = p.z + this.red.oz; if (!forzar && Math.hypot(X - this.ult.x, Zz - this.ult.z) < 9 && this.oo === this.red.ox + this.red.oz * 3) return; this.ult.set(X, 0, Zz); this.oo = this.red.ox + this.red.oz * 3;
     const T = ESPECIES.map(k => this.tipos[k]), cu = T.map(() => [0, 0, 0]), D = T.map(t => t.d.map(v => v * v)), F = []; for (const z of this.Z.values()) for (const q of z.S) if (q.l.length) { const d = Math.hypot(q.x - X, q.z - Zz); if (d < 2700) F.push([d, z, q]); } F.sort((a, b) => a[0] - b[0]);
