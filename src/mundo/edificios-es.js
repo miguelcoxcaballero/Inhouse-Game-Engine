@@ -36,7 +36,7 @@ const OBRA_MOD = {
   madrid: [[MURO.ladrillo, .74], [MURO.revoco, .12], [MURO.azulejo, .06], [MURO.hormigon, .08]],
   barcelona: [[MURO.ladrillo, .42], [MURO.revoco, .34], [MURO.azulejo, .14], [MURO.granito, .1]],
   valencia: [[MURO.ladrillo, .52], [MURO.revoco, .28], [MURO.azulejo, .2]],
-  norte: [[MURO.ladrillo, .58], [MURO.revoco, .18], [MURO.azulejo, .14], [MURO.granito, .1]],
+  norte: [[MURO.ladrillo, .72], [MURO.revoco, .09], [MURO.azulejo, .11], [MURO.granito, .08]],
   andalucia: [[MURO.revoco, .56], [MURO.ladrillo, .36], [MURO.azulejo, .08]],
   castilla: [[MURO.ladrillo, .76], [MURO.revoco, .24]],
   costa: [[MURO.revoco, .8], [MURO.ladrillo, .1], [MURO.azulejo, .1]]

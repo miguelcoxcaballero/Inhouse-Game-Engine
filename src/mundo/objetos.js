@@ -12,7 +12,7 @@ import { matNodo, mate, ruido } from './base.js';
 import { SOL, H } from './cielo.js';
 import { derivadas } from './derivadas.js';
 export const FAMILIAS = [ // archivo, y lo que haga falta cambiar: k = lejanía de los niveles, sombra = proyecta sombra lejos
-  { f: 'hierba', k: .62 }, { f: 'matorral' }, { f: 'matorral2' }, { f: 'lejos' }, { f: 'rocas' }, { f: 'piedras' }, { f: 'lena' }, { f: 'pena1' }, { f: 'pena2' }, // pared1 y pared2 (cortados de roca) están convertidas, pero aún no se colocan
+  { f: 'hierba', k: .62 }, { f: 'matorral' }, { f: 'matorral2' }, { f: 'lejos' }, { f: 'rocas' }, { f: 'piedras' }, { f: 'lena' }, { f: 'pena1' }, { f: 'pena2' }, { f: 'pared1' }, { f: 'pared2' },
   { f: 'cajas' }, { f: 'tiestos' }, { f: 'cajones' }, { f: 'bidones' }, { f: 'terraza' }, { f: 'obra' }, { f: 'postes' }, { f: 'valla' }, { f: 'macetas' },
 ];
 const K = 32, AN = 2048, MAX = 12288, NG = 24000, D0 = 13, D1 = 42, D2 = 175, TOPE = 620000; // triángulos por grupo; ancho de las texturas de datos; objetos cerca; grupos por pasada; niveles, en radios de la pieza
