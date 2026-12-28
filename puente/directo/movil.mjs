@@ -1,5 +1,5 @@
 import { leerPaquete } from '../navegador/paquete.mjs';
-import { leerFicha, guardarFicha, existeDisco, RESERVA, apartar, conDisco, borrarDisco } from './almacen.mjs';
+import { leerFicha, guardarFicha, existeDisco, vigilarDisco, RESERVA, apartar, conDisco, borrarDisco } from './almacen.mjs';
 import { RELE } from './rele.mjs';
 import { disponibilidad, bajarAndroid, hacerSitio, prepararSDK } from './recibir.mjs';
 
@@ -15,6 +15,7 @@ const error = t => explicar('error',t);
 const aviso = t => explicar('aviso',t);
 let datos = {}, ficha = null, apk, ocupado = false, actualizar = false;
 let worker, soltar, audio, guardable = true, instalada = false;
+let perdido = false;
 let cerrando = false, existe = false, guardar = true;
 const SIN_GUARDAR = 'Este navegador no deja guardar (ventana de incógnito o disco lleno). Waze funciona igual, pero la próxima vez tendrás que elegir el APK otra vez.';
 
@@ -193,7 +194,14 @@ async function ejecutar() {
   },[lienzo]);
   ver('inferior');
   const latido = setInterval(() => navigator.serviceWorker.controller?.postMessage('latido'),15000);
+  const dejar = guardar ? vigilarDisco(() => {
+    if (!worker || cerrando) return;
+    perdido = true;
+    fallo('El disco del ordenador se ha llenado y el navegador ha borrado el teléfono guardado. Deja unos 5 GB libres y recarga el simulador. Android se bajará otra vez y tendrás que elegir el APK.');
+    poner('volver','Recargar el simulador');
+  }) : () => {};
   await fin;
+  dejar();
   clearInterval(latido);
   worker.terminate();
   worker = null;
@@ -234,7 +242,8 @@ $('si').onclick = async () => {
     location.reload();
   } catch (e) { $('confirmar').close(); error(e.message); }
 };
-$('reintentar').onclick = $('volver').onclick = () => location.reload();
+// Sin nada guardado tampoco queda el servicio que aísla la página: entonces hay que recargar el simulador entero.
+$('reintentar').onclick = $('volver').onclick = () => (perdido ? parent.location : location).reload();
 $('abrir').onclick = () => { if (instalada) { aviso(); enviar('abrir'); } };
 $('inicio').onclick = () => enviar('tecla',{v:'inicio'});
 $('atras').onclick = () => enviar('tecla',{v:'atras'});
