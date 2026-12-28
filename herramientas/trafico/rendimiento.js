@@ -1,6 +1,10 @@
 // La página de prueba no sustituye el modelo. Identifica qué clase recibió el
 // simulador para que también se pueda medir la versión original en otro puerto.
 const $ = id => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+const perfil = q.get('flota') === 'estudio' ? 'estudio' : 'juego';
+const nombre = perfil === 'juego' ? 'Juego' : 'Estudio';
+$('perfil').textContent = nombre;
 const visor = $('visor'), marco = document.querySelector('iframe');
 const numero = v => v.toFixed(2).replace('.', ',');
 const estado = t => { $('estado').textContent = t; };
@@ -10,8 +14,12 @@ let salir = null, informe = null;
 // solo la primera incrementa el número de vehículos. Excluye el coche propio.
 function carga(flotas) {
   let vehiculos = 0, mallas = 0, triangulos = 0;
-  const niveles = [0, 0, 0];
+  const niveles = [0, 0, 0], vistos = new Set();
   for (const f of Object.values(flotas)) {
+    if (f.grupo) {
+      if (vistos.has(f.grupo)) continue;
+      vistos.add(f.grupo);
+    }
     const lotes = f.niveles || [{ body: f.body, partes: [f.body, f.wheels] }];
     for (const [i, lote] of lotes.entries()) {
       if (!lote.body.visible || !lote.body.count) continue;
@@ -36,8 +44,9 @@ function medir() {
   const ancho = +$('ancho').value, alto = ancho * 9 / 16;
   const calidad = $('calidad').value, segundos = +$('duracion').value;
   const parametros = new URLSearchParams({ dpr: 1, semilla: 2026, trafico: 46, v: 90, s: .034, calidad });
+  parametros.set('flota', perfil);
   if ($('motor').value === 'gl') parametros.set('gl', '');
-  $('opciones').disabled = $('descargar').disabled = $('comprobar').disabled = true;
+  $('opciones').disabled = $('descargar').disabled = $('comprobar').disabled = $('dibujar').disabled = true;
   $('barra').value = 0;
   $('trafico').textContent = '';
   for (const id of ['activo', 'version', 'fps', 'p50', 'p95']) $(id).textContent = '—';
@@ -52,7 +61,7 @@ function medir() {
     fin = true;
     salir = null;
     marco.contentWindow.sim?.render?.setAnimationLoop(null);
-    $('opciones').disabled = $('comprobar').disabled = false;
+    $('opciones').disabled = $('comprobar').disabled = $('dibujar').disabled = false;
     $('descargar').disabled = !informe;
     estado(mensaje);
   };
@@ -66,7 +75,7 @@ function medir() {
     if (performance.now() - inicioCarga > 240000) return parar('Se agotó el tiempo de arranque.');
     if (!sim?.listo) return setTimeout(pendiente, 150);
     const nueva = Object.values(sim.tra.flotas).every(f => f.niveles?.length === 3);
-    const flota = nueva ? 'Nueva' : 'Original';
+    const flota = nueva ? nombre : 'Original';
     $('version').textContent = flota;
     $('activo').textContent = sim.gpu;
     // El panel del conductor reserva una franja lateral. Ocultarlo únicamente
@@ -126,13 +135,13 @@ function medir() {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && salir) salir('Prueba interrumpida al ocultar la pestaña. Repite con la ventana visible.');
 });
-if (new URLSearchParams(location.search).has('gl')) {
-  $('motor').value = 'gl';
-  document.querySelector('a').href += '?gl';
-}
+if (q.has('gl')) $('motor').value = 'gl';
+const vuelta = new URLSearchParams({ flota: perfil });
+for (const clave of ['gl', 'tipo', 'nivel']) if (q.has(clave)) vuelta.set(clave, q.get(clave));
+document.querySelector('a').search = vuelta;
 $('iniciar').onclick = medir;
 $('comprobar').onclick = async () => {
-  $('opciones').disabled = $('comprobar').disabled = true;
+  $('opciones').disabled = $('comprobar').disabled = $('dibujar').disabled = true;
   $('cpu').textContent = 'Comprobando los ocho modelos y las actualizaciones de tráfico…';
   try {
     const { comprobar } = await import('./comprobar.js');
@@ -146,7 +155,7 @@ $('comprobar').onclick = async () => {
     $('cpu').textContent = 'Falló la prueba. ' + e.message;
     console.error(e);
   } finally {
-    $('opciones').disabled = $('comprobar').disabled = false;
+    $('opciones').disabled = $('comprobar').disabled = $('dibujar').disabled = false;
   }
 };
 $('descargar').onclick = () => {
@@ -155,4 +164,22 @@ $('descargar').onclick = () => {
   a.download = 'rendimiento-' + informe.flota.toLowerCase() + '-' + informe.motor + '.json';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+$('dibujar').onclick = async () => {
+  $('opciones').disabled = $('comprobar').disabled = $('dibujar').disabled = true;
+  $('dibujo').textContent = 'Dibujando los tres niveles de cada modelo…';
+  try {
+    const { comprobarDibujo } = await import('./comprobar.js');
+    const r = await comprobarDibujo($('motor').value === 'gl');
+    const maximo = Math.max(...r.resultados.map(m => m.llamadas));
+    $('dibujo').textContent = r.motor + ' · ' + r.resultados.length + ' modelos · ' +
+      r.materiales + ' materiales compartidos · ' + maximo + ' llamadas por modelo con los tres niveles activos. ' +
+      'La escena vacía empleó ' + r.fondo.llamadas + ' y el máximo total fue de ' +
+      Math.max(...r.resultados.map(m => m.totales)) + '.';
+  } catch (e) {
+    $('dibujo').textContent = 'Falló la prueba. ' + e.message;
+    console.error(e);
+  } finally {
+    $('opciones').disabled = $('comprobar').disabled = $('dibujar').disabled = false;
+  }
 };

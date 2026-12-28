@@ -35,7 +35,7 @@
 <body>
   <a href="../../flota.html">← Volver a la flota</a>
   <h1>Rendimiento del simulador</h1>
-  <p>La prueba usa la carretera y los 46 vehículos del simulador, con la resolución interna fija al 100 %. Mantén esta pestaña visible. Tras cinco segundos de calentamiento se miden los intervalos entre fotogramas.</p>
+  <p>Perfil de la flota nueva <strong id="perfil"></strong> · 46 vehículos en carretera · resolución interna fija al 100 %. Mantén esta pestaña visible. Tras cinco segundos de calentamiento se miden los intervalos entre fotogramas.</p>
   <fieldset id="opciones">
     <label>Motor<select id="motor"><option value="">Automático</option><option value="gl">WebGL2</option></select></label>
     <label>Resolución<select id="ancho"><option value="960">960 × 540</option><option value="1280">1280 × 720</option><option value="1920" selected>1920 × 1080</option><option value="2560">2560 × 1440</option></select></label>
@@ -61,6 +61,11 @@
   <p>Este control verifica los ocho modelos nuevos y sus tres niveles. Después mide mil actualizaciones de las matrices y luces del tráfico activo, sin dibujar el mundo.</p>
   <button id="comprobar">Comprobar instancias</button>
   <p id="cpu" role="status"></p>
+  <hr>
+  <h2>Coste de dibujo de la flota</h2>
+  <p>En cada modelo se dibujan cuatro vehículos a tres distancias en un solo pase de color. La prueba cuenta las llamadas y los triángulos enviados por Three sin incluir sombras, espejos ni el resto de la escena.</p>
+  <button id="dibujar">Medir llamadas</button>
+  <p id="dibujo" role="status"></p>
   <script type="module" src="./rendimiento.js"></script>
 </body>
 </html>
