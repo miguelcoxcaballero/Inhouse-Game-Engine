@@ -6,7 +6,8 @@ Hojas de plátano y tilo: ambientCG LeafSet027 y LeafSet004 (https://ambientcg.c
 Cielo: kloofendal_48d_partly_cloudy_puresky. Follaje: pine_tree_01, island_tree_01, shrub_02, shrub_03, shrub_04.
 
 Detector de vehículos: YOLOX-nano (Megvii, https://github.com/Megvii-BaseDetection/YOLOX), licencia Apache 2.0, pesos COCO originales; solo se ha cambiado el tamaño de entrada a 512×288.
-Red de líneas del carril (`recursos/modelos/carril-real.onnx`): propia, entrenada con imágenes del simulador, carretera generada y fotos de salpicadero de colaboradores de KartaView (https://kartaview.org), licencia CC BY-SA 4.0. Las fotos no se distribuyen.
+Red de líneas del carril (`recursos/modelos/carril-real.onnx`): propia, entrenada con imágenes del simulador, carretera generada y fotos de salpicadero de colaboradores de KartaView (https://kartaview.org), cuyas fotos tienen licencia CC BY-SA 4.0. Las fotos no se distribuyen. Los pesos de la red se ofrecen con esa misma licencia, CC BY-SA 4.0.
+Modelo de conducción `recursos/modelos/conduccion-openpilot.onnx`: `driving_supercombo.onnx` de openpilot (comma.ai, https://github.com/commaai/openpilot, commit 8acf04083f23506c550aec6d19a8725c7c90a737, SHA-256 586696c9557db8523c1bf47d21e6dcb6bfd7a6076eab39e550dbaa21cf80840c), sin modificar. Licencia MIT, Copyright (c) 2018, Comma.ai, Inc.: texto en `src/piloto/openpilot/LICENSE`. `marco.js` y `salidas.js`, en esa carpeta, traducen código del mismo repositorio; el orden de los planos YUV sale de tinygrad (MIT, https://github.com/tinygrad/tinygrad, commit de04bef647). Este proyecto no es de comma.ai ni está avalado por ellos.
 Ejecución: onnxruntime-web 1.31.1 (Microsoft), licencia MIT. three.js r188, licencia MIT.
 
 Mapa real de España (`?mapa=es`, se descarga al jugar):
