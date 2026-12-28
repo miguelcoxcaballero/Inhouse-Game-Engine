@@ -6,6 +6,7 @@ import { clamp, lerp } from '../util.js';
 import { lectorDibujo } from './superficie.js';
 import { pasos, pintado } from './pasos.js';
 import { usos, suelto } from './plantas.js';
+import { tapias } from './tapias.js';
 import { enlaces, continuas, equipar, glorietas } from './equipo.js';
 const AREA = p => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a / 2; };
 const corta = (p, x0, z0, x1, z1, dentro) => { const o = [], s = dentro ? 1 : -1, f = q => s * ((x1 - x0) * (q[1] - z0) - (z1 - z0) * (q[0] - x0)); for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], fa = f(a), fb = f(b); if (fa >= 0) o.push(a); if (fa > 0 && fb < 0 || fa < 0 && fb > 0) { const t = fa / (fa - fb); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } return o; };
@@ -63,7 +64,7 @@ export class Constructor {
   }
   hacer(t) { // geometría de una tesela ya encajada
     this.muros = []; this.obj = []; this.Z = new Map(); const L = this.L, dentro = (x, z) => x >= t.x0 && z >= t.z0 && x < t.x0 + L && z < t.z0 + L, ya = new Set(); this.FB = []; this.terreno(t); for (const { v } of this.m.G.caja(t.x0, t.z0, t.x0 + L, t.z0 + L)) if (!ya.has(v)) { ya.add(v); this.via(v, dentro); }
-    for (const d of this.discos) if (dentro(d.x, d.z)) this.disco(d); this.edificios(t); { const t0 = performance.now(); equipar(this, t); this.msEquipo = (this.msEquipo || 0) + performance.now() - t0; } return { muros: this.muros, trozos: [...this.Z.values()], obj: this.obj };
+    for (const d of this.discos) if (dentro(d.x, d.z)) this.disco(d); this.edificios(t); if (t.pueblo) this.nTapias = tapias(this, t, dentro); { const t0 = performance.now(); equipar(this, t); this.msEquipo = (this.msEquipo || 0) + performance.now() - t0; } return { muros: this.muros, trozos: [...this.Z.values()], obj: this.obj };
   }
   oct(d) { const p = []; for (let k = 0; k < 10; k++) { const a = -k / 10 * Math.PI * 2; p.push([d.x + Math.cos(-a) * d.r, d.z + Math.sin(-a) * d.r]); } return p; }
   disco(d) { const S = this.S, P = this.oct(d), v = d.v, i = Math.min(d.j, v.n - 2); let L = [P]; for (const { Q } of this.vecinas({ id: -1, pr: -1, y: v.y, x: v.x, z: v.z }, i, P, true)) L = resta(L, Q); for (const o of S.D.caja(d.x - d.r, d.z - d.r, d.x + d.r, d.z + d.r)) if (o !== d && o.v.pr >= d.v.pr && (o.v !== d.v || o.j < d.j) && Math.hypot(o.x - d.x, o.z - d.z) < o.r + d.r && Math.abs(o.v.y[o.j] - v.y[d.j]) < 2) L = resta(L, this.oct(o)); const t = this.trozo(d.x, d.z), y = (x, z) => { const b = tramoDe(v, i, x, z); return alturaVia(v, b, x, z); }; for (const P of L) for (const [p, Y] of afina(P, y)) this.poli(t, 'calzada', p, Y, [0, 1, 0], { aC: [2, k => [p[k][0] - t.x, p[k][1] - t.z]], aS: [4, () => [0, 0, 0, 0]], aE: [4, () => [50, 50, 1 + sello(v), v.br[i] === 2 ? 10 : 0]], aP: [4, () => NADA] }); }
