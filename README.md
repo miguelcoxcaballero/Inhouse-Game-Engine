@@ -80,8 +80,8 @@ Las piezas se modelan en `herramientas/megane/mandos.py` (Python con `bpy`), que
 
 La pantalla derecha (tecla M) ejecuta Android y la app real de Waze dentro de la página, en Chrome o Edge de escritorio, sin instalar nada (`puente/directo/publico.mjs`).
 
-- **Archivos:** la primera vez pide la base de Android (4 GiB), su núcleo (16 MB) y tu archivo de Waze. Se guardan en el navegador; ninguno se sube ni está en este repositorio.
-- **Sin internet:** ese Android no tiene red. Waze se abre, pero no carga su mapa ni sus rutas. La pestaña «GPS del coche» enseña aparte la posición y las vías del simulador; no es Waze.
+- **Un solo botón:** «Cargar Waze» pide tu APK (APK, APKM o XAPK) y hace lo demás: comprueba el archivo, baja Android 16 (unos 800 MB, solo la primera vez, de la rama `android-base` de este repositorio), lo guarda en el navegador y abre Waze. Si se corta, al pulsar otra vez sigue por donde iba. Tu APK no se sube a ningún sitio.
+- **Internet:** una página no puede abrir conexiones de red normales, así que hace falta un relevo. `puente/rele/` lo prepara para una cuenta gratuita de Cloudflare y su dirección se pone en `puente/directo/rele.mjs`. Mientras esté vacía, ese Android no tiene red. Waze se abre, pero no carga su mapa ni sus rutas. La pestaña «GPS del coche» enseña aparte la posición y las vías del simulador; no es Waze.
 - **Memoria:** unos 3,3 GB entre el juego y Android al empezar a arrancar. El arranque tarda varios minutos.
 
 - **Puente (opcional, `?puente=8765`):** programa aparte que corre en el mismo ordenador y escucha en `ws://127.0.0.1:8765`. Está en `puente/`, con sus instrucciones; el encargo y el protocolo, en `PROMPT-WAZE.md`. El panel ofrece un ZIP con esa carpeta (`descargas/puente-waze.zip`, se rehace con `python herramientas/zip-puente.py`). `navegador.cmd` abre Waze sin modificar dentro de Android en otra pestaña. El archivo de Waze lo pone cada uno: aquí no se distribuye. La carga del mapa y la navegación de Waze en Windows están sin comprobar.
