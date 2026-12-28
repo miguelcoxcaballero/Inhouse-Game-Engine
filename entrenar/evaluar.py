@@ -198,6 +198,48 @@ def percentiles(valores):
     return [round(float(z), 4) for z in np.percentile(valores, [50, 95])]
 
 
+def por_fila(referencias, salidas):
+    """Error absoluto de las dos marcas propias en las 36 filas de la cámara."""
+    ref = np.stack([r[1:3, :, :2] for r in referencias])
+    real = ref[..., 1] > 0
+    validas = {}
+    for nombre, salida in salidas.items():
+        x, p = np.moveaxis(np.stack([v[1:3, :, :2] for v in salida]), -1, 0)
+        validas[nombre] = ((p >= 0.5) & (x >= 0) & (x < 640), abs(x - ref[..., 0]))
+    # La intersección permite comparar errores incluso si un método se
+    # abstiene en los casos difíciles. Las omisiones se cuentan por separado.
+    comunes = real & validas["red"][0] & validas["clasico"][0]
+    resumen = []
+    for i, fila in enumerate(FILAS):
+        hay, ambos = real[:, :, i], comunes[:, :, i]
+        r = dict(fila=int(fila), referencias=int(hay.sum()), comunes=int(ambos.sum()))
+        for nombre, (ok, error) in validas.items():
+            visto, e = ok[:, :, i], error[:, :, i]
+            r[nombre] = dict(
+                ausencias=int((hay & ~visto).sum()),
+                sin_referencia=int((~hay & visto).sum()),
+                px=percentiles(e[hay & visto].tolist()),
+                px_comunes=percentiles(e[ambos].tolist()),
+            )
+        resumen.append(r)
+    return resumen
+
+
+def panel(img, ref, resultado, color, titulo, error):
+    vista = dibujar(dibujar(img, ref, (105, 245, 65)), resultado, color)
+    vista = cv2.copyMakeBorder(vista, 39, 0, 0, 0, cv2.BORDER_CONSTANT, value=(31, 26, 22))
+    cm = [
+        "s/ref." if e is None else ("omitida" if not e else f"{100 * e[1]:.1f} cm")
+        for e in error[15]
+    ]
+    cv2.putText(vista, titulo, (12, 25), cv2.FONT_HERSHEY_SIMPLEX, .58, color, 1, cv2.LINE_AA)
+    cv2.putText(
+        vista, "15 m   Izq. " + cm[0] + "   Der. " + cm[1],
+        (305, 25), cv2.FONT_HERSHEY_SIMPLEX, .48, (222, 222, 222), 1, cv2.LINE_AA,
+    )
+    return vista
+
+
 def resumir(datos, metodo):
     salida = {
         "n": len(datos),
@@ -247,6 +289,7 @@ def evaluar(modelo=MODELO, video=False, limite=0, desarrollo=False):
     d.mkdir(parents=True, exist_ok=True)
     red = Motor(modelo)
     informes = []
+    salidas = {"red": [], "clasico": []}
     tipos = np.zeros((4, 5), np.int64)
     with Clasico() as clasico:
         for i in range(6):
@@ -263,6 +306,8 @@ def evaluar(modelo=MODELO, video=False, limite=0, desarrollo=False):
                 tipos, (m["y"][:, :, 2][presentes].astype(int), clase[presentes]), 1
             )
             c, tc = clasico.detectar(img, m["cam"])
+            salidas["red"].append(y)
+            salidas["clasico"].append(c)
             r = errores(y, m)
             b = errores(c, m)
             peores = [v[1] if v else 10 for v in r[15] if v is not None]
@@ -281,6 +326,7 @@ def evaluar(modelo=MODELO, video=False, limite=0, desarrollo=False):
                 print("Medidas", i + 1, flush=True)
     guardar(d / "por-fotograma.json", informes)
     resumen = {k: resumir(informes, k) for k in ("red", "clasico")}
+    resumen["por_fila"] = por_fila([m["y"] for m in lista], salidas)
     resumen["red"]["tipos_con_ausencias"] = tipos.tolist()
     resumen["reserva_completa"] = len(lista) == 300 if video else None
     guardar(d / "resumen.json", resumen)
@@ -302,21 +348,20 @@ def evaluar(modelo=MODELO, video=False, limite=0, desarrollo=False):
     for j, i in enumerate(elegidas, 1):
         m = lista[i]
         img = abrir(m)
-        y, _ = red.detectar(img)
-        comparacion = dibujar(dibujar(img, m["y"], (105, 245, 65)), y, (0, 112, 255))
-        cv2.rectangle(comparacion, (0, 0), (639, 24), (27, 27, 27), -1)
+        comparacion = np.hstack([
+            panel(img, m["y"], salidas["red"][i], (27, 150, 255), "Red neuronal", informes[i]["red"]),
+            panel(img, m["y"], salidas["clasico"][i], (255, 215, 54), "Carril", informes[i]["clasico"]),
+        ])
+        comparacion = cv2.copyMakeBorder(
+            comparacion, 0, 35, 0, 0, cv2.BORDER_CONSTANT, value=(31, 26, 22)
+        )
         cv2.putText(
-            comparacion,
-            f"{m['id']}  |  Verde: referencia / naranja: red   |  15 m: "
-            + {True: "OK", False: "fallo", None: "sin referencia"}[
-                correcta(informes[i]["red"])
-            ],
-            (6, 17),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.45,
-            (245, 245, 245),
-            1,
-            cv2.LINE_AA,
+            comparacion, f"{j:02}    {m['id']}    /    " + "   ".join(m["etiquetas"]),
+            (12, 422), cv2.FONT_HERSHEY_SIMPLEX, .49, (215, 215, 215), 1, cv2.LINE_AA,
+        )
+        cv2.putText(
+            comparacion, "Verde = referencia", (1095, 422),
+            cv2.FONT_HERSHEY_SIMPLEX, .49, (105, 245, 65), 1, cv2.LINE_AA,
         )
         (d / f"{j:02}.jpg").write_bytes(
             cv2.imencode(".jpg", comparacion, [cv2.IMWRITE_JPEG_QUALITY, 94])[

@@ -73,6 +73,27 @@ class Comparacion(CasoTemporal):
         np.testing.assert_array_equal(b[:, :, 1], 0)
         np.testing.assert_array_equal(a, c)
 
+    def test_comparacion_por_fila_distingue_abstenciones(self):
+        y = np.zeros((4, 36, 3), np.float32)
+        y[1:3, 10, :2] = [[200, 1], [400, 1]]
+        a = y.copy()
+        a[1:3, 10, 0] += [4, -16]
+        a[2, 12] = [425, 1, 0]
+        b = y[:, :, :2].copy()
+        b[1, 10] = [202, .5]
+        b[2, 10] = [392, .499]
+        r = evaluar.por_fila([y], dict(red=[a], clasico=[b]))
+        self.assertEqual(len(r), 36)
+        self.assertEqual(r[10]["fila"], 220)
+        self.assertEqual(r[10]["referencias"], 2)
+        self.assertEqual(r[10]["comunes"], 1)
+        self.assertEqual(r[10]["red"]["px"], [10, 15.4])
+        self.assertEqual(r[10]["red"]["px_comunes"], [4, 4])
+        self.assertEqual(r[10]["clasico"]["px_comunes"], [2, 2])
+        self.assertEqual(r[10]["clasico"]["ausencias"], 1)
+        self.assertEqual(r[12]["red"]["sin_referencia"], 1)
+        self.assertIsNone(r[12]["red"]["px"])
+
     def test_mismos_fotogramas_y_diez_peores_entre_las_treinta_capturas(self):
         with self.assertRaises(ValueError):
             evaluar.evaluar(video=True, desarrollo=True)
