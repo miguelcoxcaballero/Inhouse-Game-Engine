@@ -9,7 +9,7 @@ import {
 export const CAPA = Object.freeze({
   lisa: 0, cal: 1, ladrillo: 2, piedra: 3, teja: 4, madera: 5, persiana: 6, chapa: 7,
   lona: 8, ventilador: 9, porton: 10, rejilla: 11, granito: 12, flor: 13,
-  habitacion: 14, reflejo: 18, lejos: 19, rotulo: 23
+  habitacion: 14, reflejo: 18, lejos: 19, mampuesto: 23, rotulo: 24
 });
 
 export const COMERCIOS = [
@@ -39,6 +39,22 @@ function dibujar(g, i, r) {
   if (i === C.cal || i === C.granito) {
     b(0, 0, 256, 256, i === C.cal ? '#fafafa' : '#e3e3e3');
     for (let j = 0; j < 14000; j++) b(r() * 256, r() * 256, 1 + r(), 1, gris(165 + r() * 90));
+  } else if (i === C.mampuesto) {
+    b(0, 0, 256, 256, '#a59782');
+    for (let fila = 0; fila < 12; fila++) {
+      const h = 256 / 12, y = fila * h;
+      for (let x = -r() * 40; x < 256;) {
+        const w = 17 + r() * 41, a = r() * 5 + 2;
+        g.beginPath(); g.moveTo(x + a, y + 1);
+        g.lineTo(x + w - a * .72, y + .5); g.lineTo(x + w, y + a);
+        g.lineTo(x + w - 1, y + h - a); g.lineTo(x + w - a, y + h - .6);
+        g.lineTo(x + a, y + h - 1); g.lineTo(x + 1, y + h - a); g.lineTo(x, y + a);
+        g.closePath(); g.fillStyle = gris(154 + r() * 100); g.fill();
+        g.strokeStyle = '#47362b77'; g.lineWidth = 1; g.stroke();
+        x += w;
+      }
+    }
+    for (let j = 0; j < 4200; j++) b(r() * 256, r() * 256, r() * 4, r() * 2, '#47372a34');
   } else if (i === C.ladrillo || i === C.piedra) {
     const piedra = i === C.piedra, h = piedra ? 32 : 16;
     b(0, 0, 256, 256, piedra ? '#8b867e' : '#bbb0a5');

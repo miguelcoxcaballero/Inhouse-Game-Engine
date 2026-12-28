@@ -177,7 +177,7 @@ function preparar(d, zona, semilla, foco) {
   const caja = { id, min: [x0, 0, z0], max: [x1, altura, z1], planta, agujeros };
   const distancia = Math.hypot(Math.max(0, x0 - foco[0], foco[0] - x1), Math.max(0, z0 - foco[1], foco[1] - z1));
   const capa = nave ? C.chapa : zona === 'madrid' || (zona === 'urbanizacion' && r() < .54) ? C.ladrillo :
-    zona === 'norte' || (zona === 'castilla' && r() < .68) ? C.piedra : C.cal;
+    zona === 'norte' ? C.piedra : zona === 'castilla' && r() < .76 ? C.mampuesto : C.cal;
   const tono = elegir(tonos, r), moldura = elegir([0xfff3d9, 0xe4ddca, 0xdacdb9, 0xf7efe1], r);
   const contraste = elegir([0x2a5451, 0x345570, 0x894435, 0x4c4946], r);
   const comercio = d.uso === 'retail' || d.uso === 'commercial' || d.uso === 'comercial';
@@ -263,6 +263,15 @@ function cubierta(e, lote, detalle) {
     const h = e.altura, largo = a.distanceTo(b);
     if (Math.max(y(a), y(b)) < h + .001) return;
     const nx = (a.y - b.y) / largo, nz = (b.x - a.x) / largo, t = color(e.tono);
+    const colorBorde = nave ? e.contraste : 0x965036;
+    const alero = nave ? .13 : .28;
+    const startX = a.x + nx * alero, startZ = a.y + nz * alero;
+    lote.plano(startX, y(a) - .093, startZ, b.x - a.x, y(b) - y(a), b.y - a.y,
+      0, .143, 0, colorBorde, C.lisa, 1, 1);
+    lote.plano(startX, y(a) + .05, startZ, b.x - a.x, y(b) - y(a), b.y - a.y,
+      -nx * alero, 0, -nz * alero, colorBorde, capa, largo / 2, .14);
+    lote.plano(a.x, y(a) - .093, a.y, b.x - a.x, y(b) - y(a), b.y - a.y,
+      nx * alero, 0, nz * alero, colorBorde, C.lisa, 1, 1);
     lote.reservar(4, 6); lote.indices();
     for (const [p, alt, u] of [[a, h, 0], [b, h, largo], [b, y(b), largo], [a, y(a), 0]]) {
       lote.vertice(p.x, alt, p.y, nx, 0, nz, u / 2, alt / 2, t, e.capa, 0, .87);
@@ -284,7 +293,11 @@ function medianeras(cajas) {
   }
   return (x, z, propia) => {
     const vecinas = celdas.get(celda(x) * 65536 + celda(z));
-    return vecinas?.some(c => c !== propia && contieneEdificio(c, x, z));
+    let altura = 0;
+    if (vecinas) for (const c of vecinas) {
+      if (c !== propia && contieneEdificio(c, x, z)) altura = Math.max(altura, c.max[1]);
+    }
+    return altura;
   };
 }
 function pared(e, f, lejos, patio) {
@@ -338,9 +351,11 @@ export function datosEdificios(lista, opciones = {}) {
             ocupado(cx * .72 + foco[0] * .28, cz * .72 + foco[1] * .28, e.caja);
         }
         if (lejos) f.lote = lotes.lejos;
-        const tapada = !lejos && ocupado(x + dx * ancho * .5 - dz * .32, z + dz * ancho * .5 + dx * .32, e.caja);
+        const tapada = lejos ? 0 : ocupado(x + dx * ancho * .5 - dz * .32, z + dz * ancho * .5 + dx * .32, e.caja);
         pared(e, f, lejos, patio);
-        if (!lejos && !tapada && ancho > 1.1) cercanas.push({ f, e, patio, distancia, llave: marca(i, e.llave) });
+        if (!lejos && tapada + 1.7 < e.altura && ancho > 1.1) {
+          cercanas.push({ f, e, patio, distancia, tapada, llave: marca(i, e.llave) });
+        }
       }
     }
   }
@@ -586,15 +601,16 @@ function porton(f, e, vidrio, i, paso, r, detalle) {
   if (y - h > 1.83) ventana(f, vidrio, u, y - 1.75, w, 1, .055, 0xdfe4df, r, detalle, 6);
 }
 
-function fachada({ f, e, patio, distancia, llave }, vidrio, k) {
+function fachada({ f, e, patio, distancia, llave, tapada }, vidrio, k) {
   const r = azar(llave), w = f.ancho, n = Math.max(1, Math.round(w / e.modulo)), paso = w / n;
   const cerca = distancia < 23 * k && !patio, media = distancia < 42 * k && !patio;
   const { zona, altura, pb, moldura, pisos, nave } = e;
   const h = (altura - pb) / Math.max(1, pisos - 1);
   const ensanche = zona === 'barcelona' || zona === 'valencia';
   const andaluz = zona === 'andalucia', rural = e.casa && pisos <= 3;
+  const castellano = zona === 'castilla';
   const zocalo = rural ? e.tono : nave ? 0xb0aeac : moldura;
-  const bajo = rural ? e.capa : zona === 'norte' || ensanche ? C.piedra : C.granito;
+  const bajo = castellano ? C.mampuesto : rural ? e.capa : zona === 'norte' || ensanche ? C.piedra : C.granito;
   f.paño(0, 0, .018, w, nave ? Math.min(3, pb) : pb, zocalo, bajo, w / 2, pb / 2, 0, .61, .98);
   f.paño(0, 0, .038, w, andaluz ? .34 : .46, andaluz ? 0xcac6b8 : 0x969187, C.granito, w / 2);
   if (e.flecha && !nave && !patio) aleroDeTeja(e, f, cerca);
@@ -613,7 +629,7 @@ function fachada({ f, e, patio, distancia, llave }, vidrio, k) {
   const entrada = Math.floor(r() * n);
   const comercio = !patio && (e.comercio || (!rural && r() < .77));
   const comercios = zona === 'costa' ? [10, 11, 12, 13, 0, 3] : [0, 1, 2, 3, 4, 5, 12, 13, 14, 15];
-  const marca = Math.floor(r() * comercios.length);
+  const rotacion = Math.floor(r() * comercios.length);
   const balcones = r(), mirador = r(), principal = r() < .5 ? 0 : n - 1;
   const lona = zona === 'madrid' ? elegir([0x275838, 0x396643, 0x4d7041], r) :
     zona === 'costa' ? elegir([0x346587, 0x246e76, 0xd7b16e], r) : e.contraste;
@@ -622,7 +638,7 @@ function fachada({ f, e, patio, distancia, llave }, vidrio, k) {
     for (const extremo of [0, w - .25]) f.caja(extremo, .02, 0, .25, altura - .25, .102, moldura);
   }
   for (let i = 0; i < n; i++) {
-    const centro = paso * (i + .5);
+    const centro = paso * (i + .5), tramo = marca(i + 1, llave);
     const estilo = {
       marco, persiana,
       balcon: !patio && (zona === 'costa' || (i % 2 === 0 ? balcones : 1 - balcones) > (ensanche ? .18 : rural ? .64 : .43)),
@@ -630,16 +646,25 @@ function fachada({ f, e, patio, distancia, llave }, vidrio, k) {
       toldo: !patio && r() < (zona === 'madrid' || zona === 'costa' ? .67 : rural ? 0 : .12) ? lona : null
     };
     for (let j = 1; j < pisos && h > .66; j++) {
+      if (pb + (j - 1) * h < tapada - .08) continue;
       const nivel = cerca && j < 6 ? 2 : media && j < 10 ? 1 : 0;
-      plantaAlta(f, e, vidrio, i, j, paso, h, r, estilo, nivel);
+      plantaAlta(f, e, vidrio, i, j, paso, h, azar(marca(j, tramo)), estilo, nivel);
     }
-    if (i === entrada && !patio && pb > 1.85) portal(f, vidrio, centro, paso, pb, e, r, media);
-    else if (comercio && pb > 2.45) local(f, e, vidrio, i, paso, r, comercios[(marca + i * 3) % comercios.length], media);
+    if (tapada) continue;
+    if ((i === entrada || rural && (i - entrada) % 4 === 0) && !patio && pb > 1.85) {
+      portal(f, vidrio, centro, paso, pb, e, r, media);
+      if (rural && media && paso > 2.45) farol(f, centro - paso * .426, pb - .52);
+    }
+    else if (comercio && pb > 2.45) local(f, e, vidrio, i, paso, r, comercios[(rotacion + i * 3) % comercios.length], media);
     else if (zona === 'urbanizacion' && i === 0 && paso > 2.64) {
       f.paño(centro - paso * .415, 0, .064, paso * .83, pb * .78, moldura, C.persiana, 1, .89);
     } else {
       const a = paso * .45, u = centro - a / 2;
       ventana(f, vidrio, u, pb * .26, a, pb * .49, .08, marco, r, media, 2, 2);
+      if (castellano && cerca) {
+        f.caja(u - .15, pb * .756, .087, a + .3, .185, .19, MADERA);
+        for (const lado of [u - .16, u + a + .055]) f.caja(lado, pb * .21, .051, .112, pb * .55, .091, 0xc3ac8f);
+      }
       if (media && rural) baranda(f, u - .07, pb * .26, a + .14, .26, HIERRO, false, cerca);
     }
   }
@@ -694,4 +719,13 @@ function azotea(e, lote) {
     }
     return;
   }
+}
+
+function farol(f, u, y) {
+  f.caja(u - .04, y + .41, .06, .08, .055, .39, HIERRO);
+  f.caja(u - .11, y + .34, .27, .22, .066, .22, HIERRO, C.lisa, true);
+  f.caja(u - .085, y, .30, .17, .34, .16, 0xf4ddaa, C.lisa, true);
+  f.paño(u - .074, y + .004, .462, .148, .31, 0xffe6af, C.lisa, 1, 1, 2.3);
+  f.caja(u - .1, y - .044, .28, .2, .055, .2, HIERRO, C.lisa, true);
+  for (const a of [u - .094, u + .071]) f.caja(a, y, .293, .023, .34, .177, HIERRO);
 }
