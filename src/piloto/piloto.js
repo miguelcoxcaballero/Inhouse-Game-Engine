@@ -5,6 +5,7 @@ import { Movimiento, COCHE } from './estado.js';
 import { Lateral, CONDUCTOR, idm, seguir, idmLibre, pedales } from './control.js';
 import { Senales } from './senales.js';
 import { Entorno } from './entorno.js';
+import { Arbitro } from './openpilot/arbitro.js';
 export class Piloto {
   constructor(cams) { this.cams = cams; this.car = new Carril({ w: cams.del.w, h: cams.del.h, f: cams.del.f, alt: cams.del.pos[1] }); this.mov = new Movimiento(); this.lat = new Lateral(); this.sen = new Senales(cams.del); this.ent = new Entorno(cams); this.activo = false; this.L = null; this.inter = 0; this.cam = null; this.desvio = 0; this.V = []; this.tV = {}; this.tL = 0; this.lim = null; this.vfija = null; this.av = []; this.sinCarril = 0; this.ord = { gas: 0, freno: 0, dir: 0 }; this.motivo = ''; this.aPrev = 0; }
   fijar(d) { if (!this.activo || !Number.isFinite(d) || !d) return; const k = (this.vfija ?? this.mov.v) * 3.6, n = d > 0 ? Math.floor(k / 5 + 1e-6) * 5 : Math.ceil(k / 5 - 1e-6) * 5; this.vfija = clamp(n + Math.round(d / 5) * 5, 10, 130) / 3.6; } // km/h, en múltiplos de 5
@@ -14,6 +15,8 @@ export class Piloto {
     const dt = this.tL ? clamp(t - this.tL, .001, .5) : 0, [, v, r] = this.mov.en((t + (this.tL || t)) / 2); this.tL = t; if (this.cam?.fase === 'cambiando') this.car.vetar(); this.L = this.car.paso(px, dt, v, r, COCHE.camEje, this.ent.cajas.del.filter(c => c.p > .3).map(c => [c.x0, c.y0, c.x1, c.y1])); this.ent.carril(this.carrilAhora(this.t ?? t)); const p = this.L?.izq?.per; if (p && p !== this.antPer) this.pru = 0; if (this.L?.ok) this.contrario = p === 12.5 || (this.L.izq.clase === 'continua' && this.antPer === 12.5) || (p === 7.5 && !((this.pru || 0) > .5 || ((this.lim || 0) > 30 && (this.pru || 0) > -.5))); if (p) this.antPer = p; this.ent.dobleSentido = this.contrario; const s = this.sen.paso(px, t, v); if (s) { if (s !== this.lim || !this.vfija) this.vfija = s / 3.6; this.lim = s; this.evento('limite', s + ''); } // lo fijado a mano vale hasta una señal distinta
   }
   vehiculos(cual, t, R) { this.ent.vp = this.mov.v; this.ent.detecciones(cual, t, R, clamp((this.t ?? t) - t, 0, .6)); this.tV[cual] = t; }
+  openpilot(t, n, d) { this.op ||= new Arbitro(); this.ent.arbitro = this.op; this.op.pon(t, n, d); } // segunda opinión, a destiempo: d es lo que vio en la imagen del instante t
+  sinOp() { this.op = this.ent.arbitro = null; }
   // en ciudad la marca es igual en calle de doble sentido y en avenida: se decide por lo que hacen los coches del carril izquierdo
   sentido() { for (const q of this.V) if (q.carril === -1 && !q.est && q.n > 8 && Math.abs(q.X) < 45 && q.sx < 3) { if (q.vx < -2.5) this.pru = clamp((this.pru || 0) - .04, -1, 1); else if (q.vx > 2.5) this.pru = clamp((this.pru || 0) + .02, -1, 1); } }
   intermitente(d) { this.inter = d; if (!d) { if (this.cam?.fase === 'espera') this.cam = null; else if (this.cam) this.cam.aborta = !this.cam.cruzado; this.motivo = ''; } else if (this.activo && !(this.cam?.fase === 'cambiando')) this.cam = { d, fase: 'espera', t0: this.t }; }
