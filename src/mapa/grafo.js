@@ -1,0 +1,79 @@
+// Red de carreteras: de líneas sueltas de tesela a cadenas («vías») con nudos compartidos.
+// Regla de conexión: mismo nivel (layer + puente/túnel) = nudo; distinto nivel = se cruzan sin tocarse. Un extremo suelto se une a la vía sobre la que cae.
+import { clamp, lerp } from '../util.js';
+// Sección ESTIMADA por clase (las teselas no traen carriles ni anchura). c = carriles por sentido, w = ancho de carril, ai/ad = arcén izq./der., g = pendiente máxima, l = longitud de suavizado del perfil
+export const CLASES = {
+  motorway: { r: 9, c: 2, w: 3.5, ai: 1, ad: 2.5, g: .06, l: 60, v: 120 }, trunk: { r: 8, c: 2, w: 3.5, ai: 1, ad: 2, g: .07, l: 50, v: 90 }, primary: { r: 7, c: 2, w: 3.3, ai: .4, ad: .5, g: .08, l: 35, v: 50 }, secondary: { r: 6, c: 2, w: 3.2, ai: .3, ad: .4, g: .09, l: 30, v: 50 },
+  tertiary: { r: 5, c: 1, w: 3.3, ai: .3, ad: .5, g: .11, l: 25, v: 50 }, minor: { r: 4, c: 1, w: 3, ai: .2, ad: .3, g: .16, l: 18, v: 30 }, busway: { r: 3, c: 1, w: 3.3, ai: .2, ad: .2, g: .1, l: 20, v: 50 }, service: { r: 2, c: 1, w: 2.6, ai: .1, ad: .1, g: .18, l: 12, v: 20 }, track: { r: 1, c: 1, w: 2.2, ai: 0, ad: 0, g: .22, l: 12, v: 30 },
+};
+export const nivelDe = p => { const l = +p.layer || 0; return p.brunnel === 'bridge' ? Math.max(l, 1) + .5 : p.brunnel === 'tunnel' ? Math.min(l, -1) - .5 : l; };
+export class Rejilla { // índice espacial por celdas
+  constructor(c) { this.c = c; this.m = new Map(); } static k(i, j) { return (i + 1048576) * 4194304 + j + 1048576; }
+  mete(x0, z0, x1, z1, v) { const c = this.c; for (let i = Math.floor(Math.min(x0, x1) / c); i <= Math.floor(Math.max(x0, x1) / c); i++) for (let j = Math.floor(Math.min(z0, z1) / c); j <= Math.floor(Math.max(z0, z1) / c); j++) { const k = Rejilla.k(i, j); let l = this.m.get(k); if (!l) this.m.set(k, l = []); l.push(v); } }
+  en(x, z) { return this.m.get(Rejilla.k(Math.floor(x / this.c), Math.floor(z / this.c))) || VACIO; }
+  caja(x0, z0, x1, z1) { const c = this.c, i0 = Math.floor(x0 / c), i1 = Math.floor(x1 / c), j0 = Math.floor(z0 / c), j1 = Math.floor(z1 / c); if (i0 === i1 && j0 === j1) return this.m.get(Rejilla.k(i0, j0)) || VACIO; const s = new Set(); for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const l = this.m.get(Rejilla.k(i, j)); if (l) for (const v of l) s.add(v); } return s; }
+} const VACIO = [];
+export function lineasDeTesela(capa, x0, z0, L) { // recorta al cuadrado exacto de la tesela y pasa a metros
+  const S = []; for (const f of capa || []) {
+    const c = f.prop.class; if (f.tipo !== 2 || !CLASES[c]) continue; const p = { c, ramp: f.prop.ramp ? 1 : 0, ow: +f.prop.oneway || 0, br: f.prop.brunnel || '', niv: nivelDe(f.prop), sup: f.prop.surface || '' };
+    if (p.br === 'tunnel' && !f.prop.layer && CLASES[c].r <= 4) { p.br = ''; p.niv = 0; } // pasaje bajo un edificio: la calle no baja
+    if (p.br === 'ford') p.br = ''; if (p.br === 'tunnel' && c === 'service') continue; // rampas y calles de garajes subterráneos: fuera
+    for (const g of f.geo) {
+      let A = null; const pon = (x, y) => { const X = x0 + x * L, Zz = z0 + y * L, n = A.length; if (n && Math.hypot(A[n - 2] - X, A[n - 1] - Zz) < .05) return; A.push(X, Zz); }, cierra = () => { if (A && A.length >= 4) S.push({ ...p, p: p.ow < 0 ? inv(A) : A, ow: Math.abs(p.ow) }); A = null; };
+      for (let i = 0; i + 3 < g.length; i += 2) { const ax = g[i], ay = g[i + 1], dx = g[i + 2] - ax, dy = g[i + 3] - ay; let t0 = 0, t1 = 1, ok = true; for (const [d, a] of [[dx, ax], [dy, ay]]) { if (Math.abs(d) < 1e-9) { if (a < 0 || a > 1) ok = false; } else { let a0 = -a / d, a1 = (1 - a) / d; if (a0 > a1) [a0, a1] = [a1, a0]; t0 = Math.max(t0, a0); t1 = Math.min(t1, a1); } } if (!ok || t0 >= t1) { cierra(); continue; } if (t0 > 0) cierra(); A ||= []; pon(ax + dx * t0, ay + dy * t0); pon(ax + dx * t1, ay + dy * t1); if (t1 < 1) cierra(); } cierra();
+    }
+  } return S;
+}
+const inv = a => { const b = []; for (let i = a.length - 2; i >= 0; i -= 2) b.push(a[i], a[i + 1]); return b; };
+// Construye nudos y aristas a partir de las líneas nuevas. `previos` = nudos ya congelados en el borde de zonas anteriores.
+export function grafo(lineas, previos = [], borde = () => false) {
+  const N = [], RN = new Rejilla(4), est = { cruces: 0, enlazadosT: 0, enlazadosX: 0, distinto: 0 }; const nudo = (x, z, tol = .7, fijo = null) => { let b = null, bd = tol; for (const n of RN.caja(x - tol, z - tol, x + tol, z + tol)) { const d = Math.hypot(n.x - x, n.z - z); if (d < bd && !fijo) { bd = d; b = n; } } if (b) return b; const n = { x, z, a: [], fijo, i: N.length }; N.push(n); RN.mete(x, z, x, z, n); return n; };
+  for (const p of previos) nudo(p.x, p.z, .7, p);
+  const V = lineas.map((l, i) => ({ ...l, i, cor: [] })), RS = new Rejilla(40), segs = []; // cor = cortes [posición, nudo]
+  for (const v of V) { const p = v.p; v.d = [0]; for (let i = 0; i + 3 < p.length; i += 2) { v.d.push(v.d[i / 2] + Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1])); const s = { v, i, x0: p[i], z0: p[i + 1], x1: p[i + 2], z1: p[i + 3], n: segs.length }; segs.push(s); RS.mete(s.x0, s.z0, s.x1, s.z1, s); } const tb = (x, z) => borde(x, z) ? 2.5 : .7, m = p.length; v.A = nudo(p[0], p[1], tb(p[0], p[1])); v.B = nudo(p[m - 2], p[m - 1], tb(p[m - 2], p[m - 1])); v.A.g = (v.A.g || 0) + 1; v.B.g = (v.B.g || 0) + 1; (v.A.niv ||= new Set()).add(v.niv); (v.B.niv ||= new Set()).add(v.niv); }
+  // extremos que caen en medio de otra vía
+  for (const n of N.slice()) { if (n.fijo && !n.g) continue; const cs = []; for (const s of RS.caja(n.x - 1.2, n.z - 1.2, n.x + 1.2, n.z + 1.2)) { if (s.v.A === n || s.v.B === n) continue; const dx = s.x1 - s.x0, dz = s.z1 - s.z0, t = clamp(((n.x - s.x0) * dx + (n.z - s.z0) * dz) / (dx * dx + dz * dz), 0, 1), d = Math.hypot(s.x0 + dx * t - n.x, s.z0 + dz * t - n.z); if (d < 1.1) cs.push([s, s.v.d[s.i / 2] + t * Math.sqrt(dx * dx + dz * dz), d]); } const ig = cs.filter(c => n.niv?.has(c[0].v.niv)), us = ig.length ? ig : n.g === 1 && !n.fijo ? cs.sort((a, b) => a[2] - b[2]).slice(0, 1) : []; for (const [s, e] of us) if (!s.v.cor.some(c => c[1] === n)) { s.v.cor.push([e, n]); est.enlazadosT++; if (!ig.length) est.otroNivel = (est.otroNivel || 0) + 1; } }
+  // cruces en planta
+  for (const s of segs) for (const q of RS.caja(Math.min(s.x0, s.x1), Math.min(s.z0, s.z1), Math.max(s.x0, s.x1), Math.max(s.z0, s.z1))) {
+    if (q.n <= s.n || q.v === s.v && Math.abs(q.i - s.i) <= 2) continue; const ax = s.x1 - s.x0, az = s.z1 - s.z0, bx = q.x1 - q.x0, bz = q.z1 - q.z0, D = ax * bz - az * bx; if (Math.abs(D) < 1e-6) continue; const ex = q.x0 - s.x0, ez = q.z0 - s.z0, t = (ex * bz - ez * bx) / D, u = (ex * az - ez * ax) / D; if (t < 0 || t > 1 || u < 0 || u > 1) continue; est.cruces++;
+    if (s.v.niv === q.v.niv && (s.v.c === 'motorway' || q.v.c === 'motorway' || s.v.br && s.v.c === 'trunk' || q.v.br && q.v.c === 'trunk')) { const a = CLASES[s.v.c].r * 10 + s.v.ow >= CLASES[q.v.c].r * 10 + q.v.ow ? s.v : q.v, pto = [s.x0 + ax * t, s.z0 + az * t]; if ([s.v.A, s.v.B, q.v.A, q.v.B].every(n => Math.hypot(n.x - pto[0], n.z - pto[1]) > 2)) { a.niv += .25; est.autovia = (est.autovia || 0) + 1; } else continue; } // una autovía no tiene cruces a nivel: si los datos dan la misma capa, pasa por encima
+    if (s.v.niv !== q.v.niv) { est.distinto++; continue; } const x = s.x0 + ax * t, z = s.z0 + az * t, sa = s.v.d[s.i / 2] + t * Math.hypot(ax, az), sb = q.v.d[q.i / 2] + u * Math.hypot(bx, bz), cerca = (v, e) => e < 2 ? v.A : e > v.d.at(-1) - 2 ? v.B : v.cor.find(c => Math.abs(c[0] - e) < 2)?.[1]; const na = cerca(s.v, sa), nb = cerca(q.v, sb); if (na && na === nb) continue; const n = na || nb || nudo(x, z, 1.5); if (!na) s.v.cor.push([sa, n]); if (!nb) q.v.cor.push([sb, n]); est.enlazadosX++;
+  }
+  // aristas entre nudos
+  const A = []; for (const v of V) { const C = [[0, v.A], ...v.cor.sort((a, b) => a[0] - b[0]), [v.d.at(-1), v.B]]; let k = 0; for (let c = 0; c + 1 < C.length; c++) { const [s0, a] = C[c], [s1, b] = C[c + 1]; if (s1 - s0 < .3 || (a === b && s1 - s0 < 12)) continue; const p = [a.x, a.z]; while (k < v.d.length && v.d[k] <= s0 + .25) k++; while (k < v.d.length && v.d[k] < s1 - .25) { p.push(v.p[k * 2], v.p[k * 2 + 1]); k++; } p.push(b.x, b.z); const e = { c: v.c, ramp: v.ramp, ow: v.ow, br: v.br, niv: v.niv, sup: v.sup, a, b, p, i: A.length }; A.push(e); a.a.push(e); b.a.push(e); } }
+  return { N: N.filter(n => n.a.length), A, est };
+}
+export const prio = e => CLASES[e.c].r * 10 - (e.ramp ? 5 : 0) + (e.br ? 1 : 0);
+export function seccion(e, h = 1e3) { // reparto de la calzada; h = media anchura libre hasta fachada
+  const C = CLASES[e.c]; let n = e.ramp ? 1 : e.ow ? C.c : C.c === 2 && (e.c === 'primary' || e.c === 'secondary') && h > 9.5 && h < 60 ? 2 : 1, w = e.ramp ? 4 : e.ow && C.r <= 4 ? Math.max(C.w, 3.3) : C.w; const nb = e.ow ? 0 : n; let tot = (n + nb) * w; const ai = e.ow ? C.ai : C.ad; let il = e.ow ? tot / 2 : nb * w, ir = e.ow ? tot / 2 : n * w, pl = il + ai, pr = ir + (e.ramp ? Math.min(1.5, C.ad) : C.ad);
+  const urb = h < 26 && C.r <= 8 && C.r >= 2 && !e.br ? 1 : 0; let al = 0, ar = 0, ap = 0; if (urb) { const cabe = h - 1.6; const f = Math.min(1, cabe / Math.max(pl, pr)); if (f < 1) { il *= f; ir *= f; pl *= f; pr *= f; } else if (C.r <= 7 && C.r >= 4 && !e.ramp) { ap = clamp(cabe - Math.max(pl, pr) - .4, 0, 2.1); if (ap < 1.8) ap = 0; pl += ap; pr += ap; } al = clamp(h - pl, 1.2, 4.5); ar = clamp(h - pr, 1.2, 4.5); }
+  return { n, nb, il, ir, pl, pr, al, ar, ap, urb };
+}
+// Une aristas en vías largas pasando por los nudos en la dirección más recta, suaviza la traza y remuestrea.
+export function vias(G, libre) { // libre(x,z,nx,nz) -> distancia a fachada
+  const { N, A } = G, dir = (e, n) => { const p = e.p, m = p.length; let x, z; if (e.a === n && !(e.b === n)) { let i = 2; while (i < m - 2 && Math.hypot(p[i] - p[0], p[i + 1] - p[1]) < 8) i += 2; x = p[i] - p[0]; z = p[i + 1] - p[1]; } else { let i = m - 4; while (i > 0 && Math.hypot(p[i] - p[m - 2], p[i + 1] - p[m - 1]) < 8) i -= 2; x = p[i] - p[m - 2]; z = p[i + 1] - p[m - 1]; } const l = Math.hypot(x, z) || 1; return [x / l, z / l]; };
+  for (const n of N) { const P = []; for (let i = 0; i < n.a.length; i++) for (let j = i + 1; j < n.a.length; j++) { const e = n.a[i], f = n.a[j]; if (e === f || e.ow !== f.ow && n.a.length > 2) continue; if (e.ow && f.ow && (e.b === n) === (f.b === n)) continue; const u = dir(e, n), w = dir(f, n), c = -(u[0] * w[0] + u[1] * w[1]); if (c < (n.a.length === 2 ? .3 : .8)) continue; P.push([Math.min(prio(e), prio(f)) + c * 8 - (e.c !== f.c ? 6 : 0) - (e.ramp !== f.ramp ? 6 : 0), e, f]); } P.sort((a, b) => b[0] - a[0]); const us = new Set(); for (const [, e, f] of P) { if (us.has(e) || us.has(f)) continue; us.add(e); us.add(f); (e.sig ||= new Map()).set(n, f); (f.sig ||= new Map()).set(n, e); } }
+  const W = [], vis = new Set(); for (const e0 of A) {
+    if (vis.has(e0)) continue; let e = e0, n = e.ow ? e.a : e.a; const l0 = new Set([e]); for (; ;) { const f = e.sig?.get(n); if (!f || l0.has(f)) break; l0.add(f); n = f.a === n ? f.b : f.a; e = f; } // retrocede al principio
+    const T = []; let m = n; for (; ;) { if (vis.has(e)) break; vis.add(e); const d = e.a === m && !(T.length && e.a === e.b); T.push([e, d]); m = d ? e.b : e.a; const f = e.sig?.get(m); if (!f) break; e = f; } W.push({ T, pr: Math.max(...T.map(t => prio(t[0]))) });
+  } W.sort((a, b) => b.pr - a.pr);
+  for (const n of N) if (n.fijo) n.listo = true;
+  const R = []; for (const w of W) { // puntos con marcas de nudo y de arista
+    const P = []; for (const [e, d] of w.T) { const p = d ? e.p : inv(e.p), a = d ? e.a : e.b, b = d ? e.b : e.a; for (let i = P.length ? 2 : 0; i < p.length; i += 2) P.push({ x: p[i], z: p[i + 1], e, n: i === 0 ? a : i === p.length - 2 ? b : null, inv: !d }); if (P.length > p.length / 2) { } }
+    for (const q of P) if (q.n?.listo) { q.x = q.n.x; q.z = q.n.z; q.f = 1; }
+    // densifica con Hermite y alisa con desplazamiento acotado
+    const tr = CLASES[w.T[0][0].c].r, D = []; const tan = i => { const a = P[Math.max(0, i - 1)], b = P[i], c = P[Math.min(P.length - 1, i + 1)]; const l0 = Math.hypot(b.x - a.x, b.z - a.z) || 1e-6, l1 = Math.hypot(c.x - b.x, c.z - b.z) || 1e-6; let x = (b.x - a.x) / l0 * l1 + (c.x - b.x) / l1 * l0, z = (b.z - a.z) / l0 * l1 + (c.z - b.z) / l1 * l0; const l = Math.hypot(x, z) || 1; return [x / l, z / l, ((b.x - a.x) * (c.x - b.x) + (b.z - a.z) * (c.z - b.z)) / l0 / l1]; };
+    for (let i = 0; i + 1 < P.length; i++) { const a = P[i], b = P[i + 1], L = Math.hypot(b.x - a.x, b.z - a.z); if (L < .05) { if (b.n && !D.at(-1)?.n && D.length) D.pop(); else if (b.n) continue; } const t0 = tan(i), t1 = tan(i + 1), k = Math.max(1, Math.round(L / (tr >= 8 ? 8 : 6))), rec = q => q[2] < .7; D.push({ ...a }); for (let j = 1; j < k; j++) { const t = j / k, t2 = t * t, t3 = t2 * t, h1 = 2 * t3 - 3 * t2 + 1, h2 = t3 - 2 * t2 + t, h3 = -2 * t3 + 3 * t2, h4 = t3 - t2, ux = (b.x - a.x) / L, uz = (b.z - a.z) / L, A0 = rec(t0) ? [ux, uz] : t0, A1 = rec(t1) ? [ux, uz] : t1; D.push({ x: h1 * a.x + h2 * L * A0[0] + h3 * b.x + h4 * L * A1[0], z: h1 * a.z + h2 * L * A0[1] + h3 * b.z + h4 * L * A1[1], e: b.e, n: null, inv: b.inv }); } } D.push({ ...P.at(-1) });
+    const M = D.length, tope = tr >= 8 ? 1.2 : tr >= 5 ? .8 : .45, X0 = D.map(q => q.x), Z0 = D.map(q => q.z); for (let it = 0; it < (tr >= 8 ? 40 : 14); it++) for (let i = 1; i < M - 1; i++) { const q = D[i]; if (q.f) continue; const a = D[i - 1], c = D[i + 1], la = Math.hypot(q.x - a.x, q.z - a.z), lc = Math.hypot(c.x - q.x, c.z - q.z), t = la / (la + lc || 1); q.x += (lerp(a.x, c.x, t) - q.x) * .5; q.z += (lerp(a.z, c.z, t) - q.z) * .5; const dx = q.x - X0[i], dz = q.z - Z0[i], d = Math.hypot(dx, dz); if (d > tope) { q.x = X0[i] + dx / d * tope; q.z = Z0[i] + dz / d * tope; } }
+    const E = [D[0]]; for (let i = 1; i < M; i++) { const a = E.at(-1), q = D[i]; if (Math.hypot(q.x - a.x, q.z - a.z) < 1.2) { if (!q.n) continue; if (!a.n && E.length > 1) E.pop(); } E.push(q); }
+    for (const q of E) if (q.n && !q.n.listo) { q.n.x = q.x; q.n.z = q.z; q.n.listo = true; }
+    if (E.length < 2) continue; let s = 0, L = 0; for (let i = 1; i < E.length; i++) L += Math.hypot(E[i].x - E[i - 1].x, E[i].z - E[i - 1].z); if (L < .5) continue; const n = E.length, v = { id: R.length, pr: w.pr, n, L, x: new Float64Array(n), z: new Float64Array(n), s: new Float32Array(n), tx: new Float32Array(n), tz: new Float32Array(n), e: E.map((q, i) => i ? q.e : E[1].e), nd: E.map(q => q.n), c: '' };
+    for (let i = 0; i < n; i++) { v.x[i] = E[i].x; v.z[i] = E[i].z; if (i) s += Math.hypot(v.x[i] - v.x[i - 1], v.z[i] - v.z[i - 1]); v.s[i] = s; } for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = v.x[b] - v.x[a], dz = v.z[b] - v.z[a], l = Math.hypot(dx, dz) || 1; v.tx[i] = dx / l; v.tz[i] = dz / l; }
+    // sección por arista: percentil bajo de la distancia a fachada a lo largo del tramo
+    const S = new Map(); for (let i = 0; i < n; i++) { const e = v.e[i]; if (!S.has(e)) S.set(e, []); if (!e.br && libre) S.get(e).push(Math.min(libre(v.x[i], v.z[i], -v.tz[i], v.tx[i]), libre(v.x[i], v.z[i], v.tz[i], -v.tx[i]))); } for (const [e, l] of S) { l.sort((a, b) => a - b); S.set(e, seccion(e, l.length ? l[Math.floor(l.length * .3)] : 1e3)); }
+    v.sec = v.e.map(e => S.get(e)); v.niv = Float32Array.from(v.e, e => e.niv); v.pl = new Float32Array(n); v.pr_ = new Float32Array(n); v.al = new Float32Array(n); v.ar = new Float32Array(n); for (let i = 0; i < n; i++) { v.pl[i] = v.sec[i].pl; v.pr_[i] = v.sec[i].pr; v.al[i] = v.sec[i].al; v.ar[i] = v.sec[i].ar; }
+    for (const K of ['pl', 'pr_']) for (let p = 0; p < 2; p++) { const o = v[K].slice(); for (let i = 1; i < n - 1; i++) v[K][i] = (o[i - 1] + 2 * o[i] + o[i + 1]) / 4; }
+    R.push(v);
+  }
+  R.forEach((v, i) => { v.id = i; }); return R;
+}
