@@ -1,5 +1,20 @@
 # Red de carril
 
+## Modelo preliminar para integración
+
+El ONNX de esta revisión ocupa 3.002.219 bytes y contiene una red de 748.084 parámetros entrenada en CPU durante 24 épocas con 800 capturas simuladas de la semilla 7. Las [medidas de desarrollo](desarrollo-800.json) proceden de otras 200 capturas de la semilla 109. Las semillas finales y el vídeo de la ruta quedan fuera de esta medición.
+
+| Sobre la semilla 109 | Red | Carril clásico |
+| --- | ---: | ---: |
+| Ambas líneas propias a menos de 20 cm a 15 m | 92,0 % | 84,5 % |
+| Líneas detectadas a 20 m de 400 visibles | 400 | 378 |
+| Mediana del error a 20 m | 8,12 cm | 3,51 cm |
+| Percentil 95 del error a 20 m | 34,73 cm | 67,11 cm |
+| Mediana del error a 40 m | 32,40 cm | 10,44 cm |
+| Percentil 95 del error a 40 m | 1,89 m | 2,34 m |
+
+El clásico centra mejor las marcas en la mediana. En estas imágenes la red omitió menos líneas y redujo el error del percentil 95. Hay errores grandes a 40 m. En una prueba corta de diez repeticiones con Chromium Linux, WASM 1.27.0 tardó 6,12 ms de media por inferencia, con percentil 95 de 16,47 ms. WebGPU por software tardó 924,32 ms de media. Estas medidas de desarrollo no sustituyen a una prueba en la RTX 3070.
+
 ## Entrenamiento en Windows 11
 
 Desde PowerShell, en la raíz de la rama `red-carril`, ejecuta este comando para preparar el entorno, obtener la pista de vídeo autorizada, entrenar, medir y exportar.
