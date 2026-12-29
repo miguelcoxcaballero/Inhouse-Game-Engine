@@ -120,3 +120,48 @@ test('no reparte pasos con la pestaña oculta, el piloto activo o el móvil cerr
   avanzar.cerrar();
   assert.equal(tareas.size,0);
 });
+
+test('un cuadro lento reparte sus doce pasos sin cambiar la física acumulada', () => {
+  for (const limite of [100,242,335]) {
+    const esperada=control(), real=control();
+    const reloj=crearReloj(0,real.mover,()=>{},real,limite);
+    let tiempo=0, pulso=9, semilla=81017;
+    const azar=()=>((semilla=(Math.imul(1664525,semilla)+1013904223)>>>0)/2**32);
+    for(let i=0;i<32000;i++) {
+      const dt=i%241===0 ? 2050 : i%187<74 ? azar()*35+6 : 21+azar()*600;
+      const t=tiempo+dt;
+      while(pulso<t) {
+        reloj.pulso(pulso);
+        assert.ok(real.medir().tiempo<=esperada.medir().tiempo+Math.min(.1,(pulso-tiempo)/1000)+1e-7);
+        pulso+=6+azar()*10;
+      }
+      reloj.imagen(t);
+      esperada.mover(Math.min(.1,dt/1000));
+      const a=esperada.medir(), b=real.medir();
+      assert.equal(a.pasos,b.pasos);
+      assert.ok(Math.abs(a.tiempo-b.tiempo)<1e-7);
+      assert.ok(Math.abs(a.acumulado-b.acumulado)<1e-8);
+      tiempo=t;
+    }
+  }
+});
+
+test('la recuperación de la cadencia y una pausa descartan los intervalos largos', () => {
+  for (const ms of [NaN,99,336,null,Infinity]) assert.throws(()=>crearReloj(0,null,null,null,ms), RangeError);
+  const c=control(), reloj=crearReloj(0,c.mover,()=>{},c,335);
+  reloj.imagen(350);reloj.imagen(700);
+  let base=c.medir().pasos;
+  for(let t=709;t<=811;t+=9)reloj.pulso(t);
+  assert.equal(c.medir().pasos-base,3);
+  reloj.imagen(1050);
+  assert.equal(c.medir().pasos-base,12);
+  for(const t of [1065,1080,1095])reloj.imagen(t);
+  base=c.medir().pasos;
+  reloj.pulso(1115);
+  assert.equal(c.medir().pasos-base,2);
+  reloj.imagen(1450);reloj.imagen(1800);
+  reloj.reiniciar(9000);
+  base=c.medir().pasos;
+  reloj.pulso(9020);
+  assert.equal(c.medir().pasos-base,2);
+});
