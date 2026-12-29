@@ -101,6 +101,18 @@ async function leerGrupo(g, i, avisar) {
     } catch { await cache.delete(llave).catch(() => {}); }
   }
   // Lo que no cupo se baja una sola vez por sesión: se queda comprimido en memoria (840 MB como mucho, si no cabe nada).
+  if (sinSitio.has(g)) {
+    const gz = sinSitio.get(g);
+    sinSitio.delete(g);
+    if (!bajados.has(g)) {
+      try {
+        const b = await abrir(gz);
+        bajados.set(g, gz);
+        avisar(false, b.byteLength);
+        return b;
+      } catch { /* Se recupera el original por la vía habitual. */ }
+    }
+  }
   if (bajados.has(g)) {
     try {
       const b = await abrir(bajados.get(g));
@@ -122,11 +134,20 @@ async function leerGrupo(g, i, avisar) {
   }
 }
 
+// Una lectura pendiente puede caer de la lista de los seis grupos recientes.
+// Se comparte hasta resolverla y se libera tanto si funciona como si falla.
+const abriendoGrupos = new Map();
 async function deGrupo(n, i, avisar) {
   const orden = i.orden ??= (k => i.bloques.map(h => h ? k++ : -1))(0), g = orden[n] >> 3;
   let b = grupos.get(g);
   if (b) grupos.delete(g);
-  else b = leerGrupo(g, i, avisar);
+  else {
+    b = abriendoGrupos.get(g);
+    if (!b) {
+      b = leerGrupo(g, i, avisar).finally(() => abriendoGrupos.delete(g));
+      abriendoGrupos.set(g, b);
+    }
+  }
   grupos.set(g, b);
   if (grupos.size > 6) grupos.delete(grupos.keys().next().value);
   try { return new Uint8Array(await b, (orden[n] & 7) * i.paso, i.paso); }
@@ -219,7 +240,67 @@ async function aislado(r) {
 }
 
 // El teléfono en marcha llama cada poco: sin eso el navegador apaga este worker y se pierde lo que tiene en memoria.
-self.addEventListener('message', () => {});
+// Reserva en memoria, limitada a la última tanda de la página del teléfono.
+// Los datos se comprueban otra vez al leerlos, igual que los de la red.
+const sinSitio = new Map();
+// Tras una instalación confirmada, reutilizar solo espacio que acaba de
+// liberarse. No se piden datos de red ni se escribe en el disco del usuario.
+const atendidos = new Set();
+async function aprovecharGrupos(tope) {
+  if (!bajados.size || !await caches.has(nombre)) return 0;
+  const c = await caches.open(nombre);
+  let usados = 0;
+  // Dar prioridad a los grupos ausentes del principio del disco.
+  const entradas = Array.from(bajados).sort(([a],[b]) => a-b);
+  for (const [g,gz] of entradas) {
+    if (usados >= tope) break;
+    if (publico.indice.grupos[g] !== gz.size || !gz.size ||
+        gz.size > 17*1024*1024 || usados+gz.size+4096 > tope) continue;
+    const llave = new URL('sistema/grupo/'+String(g).padStart(3,'0'),raizWeb).href;
+    if (await c.match(llave)) continue;
+    try { await c.put(llave,new Response(gz)); }
+    catch { break; }
+    usados += gz.size + 4096;
+  }
+  return usados;
+}
+
+self.addEventListener('message', e => {
+  const d = e.data;
+  if (!publico?.indice || d?.k !== 'android.reusar' || d.sha !== raiz ||
+      e.origin !== raizWeb.origin || e.source?.type !== 'window' || e.ports?.length !== 1 ||
+      !e.source.url || !Number.isInteger(d.mib) || d.mib < 4 || d.mib > 96 || d.mib%4) return;
+  const u = new URL(e.source.url);
+  if (u.origin !== raizWeb.origin || u.pathname !== raizWeb.pathname+'movil.html') return;
+  // La ventana que instaló Waze solo puede solicitar una reposición.
+  const id = e.source.id;
+  if (!id || atendidos.has(id)) { e.ports[0].postMessage(0); return; }
+  atendidos.add(id);
+  if (atendidos.size > 32) atendidos.delete(atendidos.values().next().value);
+  e.waitUntil(aprovecharGrupos(d.mib*1024*1024).catch(()=>0)
+    .then(n=>e.ports[0].postMessage(n)));
+});
+
+self.addEventListener('message', e => {
+  const d = e.data;
+  if (!publico?.indice || d?.k !== 'android.grupos' || d.sha !== raiz ||
+      e.origin !== raizWeb.origin || e.source?.type !== 'window' ||
+      !e.source.url || e.ports?.length !== 1) return;
+  const u = new URL(e.source.url);
+  if (u.origin !== raizWeb.origin || u.pathname !== raizWeb.pathname+'movil.html' ||
+      !Array.isArray(d.grupos) || !d.grupos.length || d.grupos.length > 4) return;
+  const nuevos = new Map();
+  for (const par of d.grupos) {
+    if (!Array.isArray(par) || par.length !== 2) return;
+    const [n, gz] = par;
+    if (!Number.isSafeInteger(n) || n < 0 || nuevos.has(n) || !(gz instanceof Blob) ||
+        gz.size !== publico.indice.grupos?.[n] || !gz.size || gz.size > 17*1024*1024) return;
+    nuevos.set(n,gz);
+  }
+  sinSitio.clear();
+  for (const [n, gz] of nuevos) if (!bajados.has(n)) sinSitio.set(n,gz);
+  e.ports[0].postMessage(sinSitio.size);
+});
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   if (u.origin !== self.location.origin || !['HEAD', 'GET'].includes(r.method)) return;
