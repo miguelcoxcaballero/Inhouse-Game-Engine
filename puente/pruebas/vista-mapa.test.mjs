@@ -34,7 +34,7 @@ test('la posición relativa del tráfico usa los coches visibles y descarta otra
   assert.equal(vehiculos({},100).length,0);
 });
 
-function banco(t,conTelefono=false) {
+function banco(t,conTelefono=false,enPausa) {
   const d=Object.assign(new EventTarget(),{hidden:false});
   const el=()=>Object.assign(new EventTarget(),{hidden:false,setAttribute(k,v){this[k]=v;}});
   d.createElement=el;
@@ -59,7 +59,7 @@ function banco(t,conTelefono=false) {
     mapa.getBoundingClientRect=()=>({width:mapa.conAndroid?740:1000,right:mapa.conAndroid?740:1000,height:600});
   } else p.$=k=>{assert.equal(k,'mapa');return mapa;};
   let cambios=0;
-  const visor=vistaMapa(s,()=>{cambios++;});
+  const visor=vistaMapa(s,()=>{cambios++;},enPausa);
   const [boton,pie]=mapa.lista;
   const tocar=()=>boton.dispatchEvent(new Event('click'));
   const tecla=(k)=>d.dispatchEvent(Object.assign(new Event('keydown'),{code:k,key:k}));
@@ -108,7 +108,7 @@ test('con un destino pendiente Escape cancela la selección antes de salir del m
   assert.equal(b.visor.revisar(),false);
 });
 
-test('Waze y el GPS solo se ofrecen juntos en un escritorio con Android preparado',t=>{
+test('Waze y el GPS solo se ofrecen juntos en un escritorio con Android abierto o arrancando',t=>{
   const b=banco(t,true);
   assert.equal(admiteConjunto(b.s,920,500),true);
   assert.equal(admiteConjunto(b.s,919,500),false);
@@ -116,7 +116,7 @@ test('Waze y el GPS solo se ofrecen juntos en un escritorio con Android preparad
   for (const [o,k,v] of [[b.s,'listo',false],[b.s,'auto',true],[b.s.pue.est,'activo',true],
     [b.s.c360,'on',true],[b.p,'activo',false],[b.p,'puerto',null],[b.p,'marco',null],
     [b.p,'cargando',true],[b.p.marco,'hidden',true],[b.p.plano,'fallos',2],
-    [b.p,'estado',['Guardado']],[b.p,'estado',['Instalando Waze']]]) {
+    [b.p,'estado',['Guardado']],[b.p,'estado',['Sin cargar']]]) {
     const antes=o[k];
     o[k]=v;
     b.visor.revisar();
@@ -185,4 +185,83 @@ test('la vista conjunta no tapa el juego si falta el estilo o cambia el espacio'
   assert.equal(b.mapa.conAndroid,false);
   assert.equal(b.p.gps,false);
   assert.equal(b.cambios(),2);
+});
+
+test('el conductor abre el GPS durante la descarga y mantiene la vista al arrancar Waze',t=>{
+  const b=banco(t,true), marco=b.p.marco;
+  b.p.puerto=null;
+  b.p.estado=['Bajando Android'];
+  assert.equal(b.visor.revisar(),false);
+  assert.equal(b.juntos.hidden,false);
+  b.compartir();
+  assert.ok(b.visor.revisar());
+  assert.equal(b.conectado.textContent,'Descargando Android');
+  assert.equal(b.android.hidden,false);
+  assert.ok(b.p.gps && b.p.plano.conAndroid);
+  b.p.puerto={};
+  for (const [estado,titulo] of [
+    ['Bajando Android','Descargando Android'],['Encendiendo Android'],
+    ['Iniciando la aceleración gráfica','Preparando gráficos'],['Arrancando Android'],
+    ['Preparando el teléfono'],['Instalando Waze'],['Verificando la firma en Android','Verificando Waze'],
+    ['Abriendo Waze'],['Android sin red','Android sin conexión'],
+    ['Waze sin red','Waze sin conexión'],['Volviendo a abrir Waze','Reabriendo Waze'],
+    ['Waze en marcha']]) {
+    b.p.estado=[estado];
+    assert.ok(b.visor.revisar(),estado);
+    assert.equal(b.p.marco,marco);
+    assert.equal(b.conectado.textContent,titulo??estado);
+    assert.ok(b.p.gps && b.p.plano.conAndroid);
+    assert.equal(b.cambios(),1);
+  }
+  b.tecla('Escape');
+  assert.equal(b.visor.revisar(),false);
+  assert.equal(b.p.gps,false);
+  assert.equal(b.android.hidden,false);
+  assert.equal(b.cambios(),2);
+});
+
+test('la vista se retira si falla la descarga, se pierde el receptor o se recarga Android',t=>{
+  const b=banco(t,true);
+  for (const estado of ['Error de Android','Guardando','Android no disponible','Guardado','Solo GPS']) {
+    b.p.puerto=null;
+    b.p.estado=['Iniciando'];
+    b.compartir();
+    assert.ok(b.visor.revisar());
+    b.p.estado=[estado];
+    assert.equal(b.visor.revisar(),false);
+    assert.equal(b.p.gps,false);
+    assert.equal(b.juntos.hidden,true);
+    assert.equal(b.p.plano.conAndroid,false);
+  }
+  b.p.estado=['Arrancando Android'];
+  assert.equal(admiteConjunto(b.s,1000,600),false);
+  b.p.puerto={};
+  b.compartir();
+  assert.ok(b.visor.revisar());
+  b.p.marco={hidden:false};
+  assert.equal(b.visor.revisar(),false);
+  b.compartir();
+  assert.ok(b.visor.revisar());
+  b.p.puerto=null;
+  assert.equal(b.visor.revisar(),false);
+  b.p.estado=['Bajando Android','mal'];
+  assert.equal(admiteConjunto(b.s,1000,600),false);
+});
+
+test('una pausa elegida sigue en pie hasta que se pulsa Reanudar',t=>{
+  let pausa=true;
+  const b=banco(t,true,()=>pausa);
+  b.p.estado=['Encendiendo Android'];
+  b.visor.revisar();
+  assert.equal(b.juntos.hidden,true);
+  b.compartir();
+  assert.equal(b.visor.revisar(),false);
+  assert.equal(b.p.gps,false);
+  assert.equal(b.cambios(),0);
+  pausa=false;
+  b.visor.revisar();
+  assert.equal(b.juntos.hidden,false);
+  b.compartir();
+  assert.ok(b.visor.revisar());
+  assert.equal(b.cambios(),1);
 });
