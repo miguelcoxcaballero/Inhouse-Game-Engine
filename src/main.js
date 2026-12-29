@@ -94,7 +94,16 @@ async function arrancar() {
   };
   await carga('Colocando objetos', .925);
   if (S.obj) {
-    await Promise.race([S.objListos, new Promise(r => setTimeout(r, q.has('paso') ? 60000 : 1500))]);
+    // Las mallas ya pueden haber llegado y estar preparando el atlas.
+    // Darles margen aquí evita bloquearlas con la compilación del dibujo.
+    // Con la red parada se puede entrar y el catálogo se incorpora al llegar.
+    let limite;
+    try {
+      await Promise.race([
+        S.objListos,
+        new Promise(r => { limite = setTimeout(r, q.has('paso') ? 60000 : 6000); })
+      ]);
+    } finally { clearTimeout(limite); }
     S.objIni = true;
   }
   if (mapa?.casas) await mapa.casas.arranca(coche.x + mapa.red.ox, coche.z + mapa.red.oz);
@@ -138,7 +147,9 @@ async function arrancar() {
   }
   // Compilar las vistas antes de dar el control. Estos dibujos no se
   // envían al piloto. El reloj y la posición GPS del coche quedan intactos.
-  if (!q.has('paso')) {
+  // WebGPU envía los dibujos a una cola. Adelantarlos aquí duplicaría
+  // el trabajo de la primera vista sin liberar antes los mandos.
+  if (!q.has('paso') && !render.backend.isWebGPUBackend) {
     await carga('Preparando las cámaras', .99);
     const centro = cielo.esf.position.clone(), destino = render.getRenderTarget();
     try {
@@ -157,6 +168,26 @@ async function arrancar() {
       cielo.congelar(false);
       rec.mat = true;
     }
+  }
+  // Solo si se agotó el plazo del catálogo. Al llegar, repartir las
+  // casillas entre varios turnos, aunque la gráfica tarde en dar imágenes.
+  // Al cambiar de zona manda de nuevo el bucle normal de conducción.
+  if (!q.has('paso') && S.obj && !S.siem.ini) {
+    S.objListos.then(() => {
+      if (!S.obj.listo) return;
+      const p = cam.c.position;
+      const x = p.x + (mapa?.red.ox || 0), z = p.z + (mapa?.red.oz || 0);
+      let i, j;
+      function avanzar() {
+        if (document.hidden || (i !== undefined && (S.siem.pi !== i || S.siem.pj !== j))) return;
+        try {
+          S.siem.paso(x, z, 3.5, 1);
+          i = S.siem.pi; j = S.siem.pj;
+          if (S.siem.cola.length) setTimeout(avanzar, 5);
+        } catch (e) { errores.push('objetos: ' + (e.stack || e)); }
+      }
+      avanzar();
+    });
   }
   $('carga').remove(); S.listo = true; if (q.has('medir')) import('./medir.js').then(m => m.medir(S)).catch(e => errores.push('medir: ' + e.stack)); let ant = performance.now(), nf = 0, tf = ant;
   const graf = S.grafica = (() => { // qué gráfica dibuja de verdad: en portátiles el navegador puede coger la integrada
