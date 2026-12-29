@@ -113,7 +113,7 @@ async function cargar(files = []) {
   estado('Iniciando');
   try {
     await conDisco(ejecutar);
-    if (cerrando) location.reload();
+    if (cerrando) recargar();
   } catch (e) {
     if (!worker) datos = await disponibilidad(CATALOGO).catch(() => datos);
     fallo(e.message);
@@ -329,11 +329,17 @@ $('si').onclick = async () => {
     await borrarDisco();
     await copia.terminar();
     await caches.delete('android-base-' + CATALOGO.sha.slice(0,8));
-    location.reload();
+    recargar();
   } catch (e) { $('confirmar').close(); error(e.message); }
 };
+// Solo se renueva el documento del móvil cuando ya no hay un Android activo.
+// El panel del juego podrá ofrecer otro intento si la descarga se corta.
+function recargar() {
+  if (!worker) padre('android.recargar');
+  location.reload();
+}
 // Sin nada guardado tampoco queda el servicio que aísla la página: entonces hay que recargar el simulador entero.
-$('reintentar').onclick = $('volver').onclick = () => (perdido ? parent.location : location).reload();
+$('reintentar').onclick = $('volver').onclick = () => perdido ? parent.location.reload() : recargar();
 $('abrir').onclick = () => { if (instalada) { aviso(); enviar('abrir'); } };
 $('inicio').onclick = () => enviar('tecla',{v:'inicio'});
 $('atras').onclick = () => enviar('tecla',{v:'atras'});
@@ -382,7 +388,7 @@ addEventListener('pagehide', () => {
   if (worker) { cerrarDiario(); enviar('apagar'); worker.terminate(); soltar?.(); }
   audio?.close().catch(() => {});
 });
-addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+addEventListener('pageshow', e => { if (e.persisted) recargar(); });
 preparar().catch(e => {
   error(e.message);
   poner('lectura','');
