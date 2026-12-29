@@ -4,19 +4,44 @@ function manual(sim) {
   return !!(sim.listo && !sim.auto && !sim.pue?.est?.activo && !sim.c360?.on &&
     sim.movil?.on && sim.movil.dir?.activo);
 }
+// Durante la descarga el teléfono ya tiene una pantalla, pero todavía no
+// tiene un receptor de posiciones. El conductor puede usar el mapa mientras
+// tanto. Guardar, cerrar o tener un error nunca se consideran un arranque.
+const preparacion = new Map([
+  ['Iniciando','Preparando Android'],
+  ['Bajando Android','Descargando Android'],
+  ['Encendiendo Android','Encendiendo Android'],
+  ['Iniciando la aceleración gráfica','Preparando gráficos'],
+  ['Arrancando Android','Arrancando Android'],
+  ['Preparando el teléfono','Preparando el teléfono'],
+  ['Instalando Waze','Instalando Waze'],
+  ['Verificando la firma en Android','Verificando Waze'],
+  ['Abriendo Waze','Abriendo Waze'],
+  ['Volviendo a abrir Waze','Reabriendo Waze'],
+]);
+const abiertas = new Set(['Waze sin red','Waze en marcha','Android sin red','Android en marcha']);
+
+function faseConjunta(panel) {
+  const nombre = panel.estado?.[0];
+  if (panel.estado?.[1] === 'mal') return '';
+  if (panel.puerto && abiertas.has(nombre)) return nombre.replace(' sin red',' sin conexión');
+  if (!panel.puerto && nombre !== 'Iniciando' && nombre !== 'Bajando Android') return '';
+  return preparacion.get(nombre) || '';
+}
+
 export function admiteConjunto(sim,w,h) {
   const panel = sim.movil?.dir;
-  return !!(manual(sim) && w>=920 && h>=500 && panel.puerto && panel.marco &&
-    !panel.cargando && !panel.marco.hidden && !panel.plano?.fallos &&
-    ['Waze sin red','Waze en marcha','Android sin red','Android en marcha'].includes(panel.estado?.[0]));
+  return !!(manual(sim) && w>=920 && h>=500 && panel.marco &&
+    !panel.cargando && !panel.marco.hidden && !panel.plano?.fallos && faseConjunta(panel));
 }
+
 export function admiteMapa(sim) {
   const panel = sim.movil?.dir;
   return !!(manual(sim) && panel.gps && panel.plano?.worker &&
     panel.plano.dibujada && !panel.plano.fallos);
 }
 
-export function vistaMapa(sim, cambiar) {
+export function vistaMapa(sim, cambiar, enPausa = () => false) {
   const panel = sim.movil.dir, plano = panel.plano;
   const mapa = panel.$('mapa');
   const boton = document.createElement('button');
@@ -31,7 +56,7 @@ export function vistaMapa(sim, cambiar) {
   const android = juntos && panel.$('android'), conectado = juntos && panel.$('conectado');
   let activa = false, sesion;
   function estadoAndroid() {
-    const nombre = panel.estado[0].replace(' sin red',' sin conexión');
+    const nombre = faseConjunta(panel);
     if (conectado.textContent!==nombre) {
       conectado.textContent = nombre;
       conectado.classList.toggle('enRed',nombre.endsWith('en marcha'));
@@ -43,6 +68,7 @@ export function vistaMapa(sim, cambiar) {
     sesion = null;
     juntos.disabled = false;
     juntos.textContent = 'Waze + GPS';
+    juntos.title = 'Ver Waze y el GPS del coche a la vez. El dibujo 3D queda en pausa.';
     android.classList.toggle('conMapa',false);
     conectado.hidden = true;
     plano.conAndroid = false;
@@ -52,8 +78,8 @@ export function vistaMapa(sim, cambiar) {
     else android.hidden = panel.gps;
   }
   function compartir() {
-    if (sesion || activa || document.hidden || !admiteConjunto(sim,innerWidth,innerHeight)) return;
-    sesion = {gps:panel.gps,puerto:panel.puerto,hasta:performance.now()+12000};
+    if (sesion || activa || enPausa() || document.hidden || !admiteConjunto(sim,innerWidth,innerHeight)) return;
+    sesion = {gps:panel.gps,marco:panel.marco,puerto:panel.puerto,hasta:performance.now()+12000};
     juntos.textContent='Abriendo…';
     juntos.disabled=true;
     if (!panel.gps) panel.modo(true);
@@ -114,9 +140,12 @@ export function vistaMapa(sim, cambiar) {
     if (['ArrowDown','KeyM','KeyV','KeyP','KeyJ','Tab','Digit3','Numpad3','F1'].includes(e.code)) salir();
   }
   function revisar() {
-    const doble = !!juntos && !!panel.puerto && !document.hidden && admiteConjunto(sim,innerWidth,innerHeight);
+    const doble = !!juntos && !enPausa() && !document.hidden && admiteConjunto(sim,innerWidth,innerHeight);
     if (sesion) {
-      if (!doble || !panel.gps || sesion.puerto!==panel.puerto ||
+      // Solo se admite el primer receptor del mismo teléfono. Si se
+      // desconecta o se sustituye, volver al juego y conservar el aviso.
+      if (!sesion.puerto && panel.puerto) sesion.puerto = panel.puerto;
+      if (!doble || !panel.gps || sesion.marco!==panel.marco || sesion.puerto!==panel.puerto ||
           (!activa && performance.now()>sesion.hasta)) salir();
       else if (activa) estadoAndroid();
       else if (admiteMapa(sim)) poner(true);
@@ -126,6 +155,15 @@ export function vistaMapa(sim, cambiar) {
     if (juntos) {
       const oculto = !doble || activa;
       if (juntos.hidden!==oculto) juntos.hidden=oculto;
+      if (!oculto && !sesion) {
+        const iniciando = preparacion.has(panel.estado?.[0]);
+        const texto = iniciando ? 'Conducir con GPS' : 'Waze + GPS';
+        if (juntos.textContent !== texto) {
+          juntos.textContent = texto;
+          juntos.title = iniciando ? 'Conducir con el GPS mientras se abre Waze. El dibujo 3D queda en pausa.' :
+            'Ver Waze y el GPS del coche a la vez. El dibujo 3D queda en pausa.';
+        }
+      }
     }
     const ampliar = disponible && (!sesion || activa);
     if (boton.hidden === ampliar) boton.hidden = !ampliar;
