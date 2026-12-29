@@ -394,6 +394,28 @@ def resumir(datos, metodo):
     return salida
 
 
+def comparador(d, conjunto, resumen, informes, elegidas):
+    """Genera un informe para abrir con doble clic, sin servidor ni red."""
+    fotos = [
+        dict(motivo=motivo, **{k: informes[i][k] for k in ("id", "etiquetas", "red", "clasico")})
+        for i, motivo in elegidas
+    ]
+    totales = {k: {"total": resumen[k]["total"], "n": resumen[k]["n"]} for k in ("red", "clasico")}
+    totales["por_distancia"] = resumen["por_distancia"]
+    datos = json.dumps(
+        dict(conjunto=conjunto, resumen=totales, fotos=fotos),
+        ensure_ascii=False, allow_nan=False, separators=(",", ":"),
+    ).replace("<", "\\u003c")
+    plantilla = (AQUI / "comparar.html").read_text(encoding="utf-8")
+    marcador = 'id="datos">null</script>'
+    if plantilla.count(marcador) != 1:
+        raise ValueError("Falta el espacio para las medidas en comparar.html")
+    pagina = plantilla.replace(marcador, 'id="datos">' + datos + '</script>')
+    temporal = d / "comparar.html.tmp"
+    temporal.write_text(pagina, encoding="utf-8")
+    temporal.replace(d / "comparar.html")
+
+
 def evaluar(modelo=MODELO, video=False, limite=0, desarrollo=False):
     if video and desarrollo:
         raise ValueError("El vídeo nunca se utiliza como desarrollo")
@@ -491,6 +513,7 @@ def evaluar(modelo=MODELO, video=False, limite=0, desarrollo=False):
             for j, (i, motivo) in enumerate(elegidas)
         ],
     )
+    comparador(d, conjunto, resumen, informes, elegidas)
     return resumen
 
 

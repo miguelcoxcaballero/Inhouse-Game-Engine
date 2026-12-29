@@ -1,3 +1,4 @@
+import json
 from unittest.mock import patch
 
 import cv2
@@ -215,6 +216,24 @@ class Comparacion(CasoTemporal):
         self.assertEqual(len(set(fotos)), 30)
         self.assertEqual(len(list(salida.glob("*.jpg"))), 30)
         self.assertEqual(fotos[:10], list(range(34, 24, -1)))
+        html = (salida / "comparar.html").read_text(encoding="utf-8")
+        datos = json.loads(html.split('id="datos">', 1)[1].split('</script>', 1)[0])
+        self.assertEqual(datos["conjunto"], "desarrollo")
+        self.assertEqual([int(f["id"]) for f in datos["fotos"]], fotos)
+        self.assertEqual(datos["resumen"]["red"]["total"]["evaluables"], 35)
+        self.assertEqual(datos["resumen"]["por_distancia"], r["por_distancia"])
+        self.assertEqual(len(datos["fotos"][0]["clasico"]["10"]), 2)
+
+    def test_informe_local_conserva_las_etiquetas_como_texto(self):
+        etiqueta = 'sombra </script><script>1</script>'
+        resumen = dict(red=dict(total={}, n=1), clasico=dict(total={}, n=1), por_distancia={})
+        fila = dict(id="x", etiquetas=[etiqueta], red={}, clasico={})
+        evaluar.comparador(self.salidas, "video", resumen, [fila], [(0, "muestra")])
+        html = (self.salidas / "comparar.html").read_text(encoding="utf-8")
+        self.assertNotIn(etiqueta, html)
+        datos = json.loads(html.split('id="datos">', 1)[1].split('</script>', 1)[0])
+        self.assertEqual(datos["fotos"][0]["etiquetas"], [etiqueta])
+        self.assertNotIn("fetch(", html)
 
     def test_comparacion_respeta_la_camara_de_cada_captura(self):
         sem = DESARROLLO[0]

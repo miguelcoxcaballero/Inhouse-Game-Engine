@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file: data:; base-uri 'none'; form-action 'none'">
+<title>Lectura del carril</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23096548'/%3E%3Cpath d='M5 19 9 5m10 14L15 5M12 5v3m0 3v3m0 3v3' stroke='white' stroke-width='1.7'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--tinta:#172a2c;--gris:#526568;--verde:#096548;--borde:#d6dfdb;--fondo:#f4f6f3;--rojo:#a13812}
+body{margin:0;color:var(--tinta);background:var(--fondo);font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1360px,94%);margin:clamp(16px,3vw,40px) auto 48px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(26px,3vw,39px);line-height:1.16;letter-spacing:-.043em;font-weight:710}
+h2{font-size:19px;letter-spacing:-.02em}
+button,select{font:inherit;font-weight:600;cursor:pointer;background:#fff;color:inherit;border:1px solid #c0d0ca;border-radius:9px;min-height:40px;padding:6px 12px}
+button:hover,select:hover{background:#e5f1ed}
+button:disabled{opacity:.42;cursor:default}
+button[aria-pressed=true]{color:white;background:#143f36;border-color:#143f36}
+:focus-visible{outline:3px solid #0277c2;outline-offset:3px}
+a{color:var(--verde);text-underline-offset:3px}
+.pequeno{font-size:13px;color:var(--gris)}
+.fila{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.separar{justify-content:space-between}
+#origen{color:var(--verde);font-weight:730;font-size:12px;letter-spacing:.13em;text-transform:uppercase;display:flex;align-items:center;gap:8px;margin-bottom:8px}
+#origen svg{width:24px;height:24px;flex-shrink:0}
+#totales{align-self:stretch;display:flex;gap:clamp(20px,4vw,54px);align-items:end}
+#totales small{font-weight:650;color:var(--gris);font-size:13px}
+#totales strong{display:block;letter-spacing:-.036em;font-size:clamp(22px,2.1vw,30px)}
+#criterio{margin:14px 0 20px;max-width:90ch;color:var(--gris)}
+.visor,aside,.tabla{border:1px solid var(--borde);background:#fff;border-radius:17px;min-width:0}
+.visor{overflow:hidden}
+.rejilla{display:grid;grid-template-columns:minmax(0,2.08fr) minmax(330px,1fr);gap:18px;align-items:start}
+.controles{padding:14px 16px;gap:8px}
+.grupo{display:flex;align-items:center;gap:5px}
+.grupo button{font-size:13px;padding:6px 10px}
+#anterior,#siguiente{width:42px;padding:0;display:grid;place-items:center}
+#anterior svg,#siguiente svg{width:20px;height:20px}
+#contador{font-size:14px;font-weight:700;min-width:66px;text-align:center}
+.pantalla{position:relative;overflow:hidden;isolation:isolate;width:100%;aspect-ratio:16/9;background:#152423;--corte:50%}
+.pantalla img,.mini img{position:absolute;display:block;width:200%;max-width:none;top:-10.833333%;pointer-events:none;user-select:none;left:0}
+#segunda{left:-100%}
+#primera{clip-path:inset(0 calc(100% - var(--corte)*.5) 0 0)}
+#cursor{position:absolute;top:0;bottom:0;left:var(--corte);width:2px;transform:translateX(-1px);background:#fff;box-shadow:0 0 4px #071a24aa;pointer-events:none}
+#cursor svg{width:42px;height:42px;position:absolute;left:50%;top:82%;transform:translate(-50%,-50%);filter:drop-shadow(0 1px 5px #112c35a1)}
+#corte{margin:0;position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize}
+.pantalla:focus-within{outline:4px solid #1078bb;outline-offset:-4px}
+.leyenda{font-weight:650;font-size:13px;padding:11px 16px;gap:16px;border-bottom:1px solid var(--borde)}
+.marca{display:inline-flex;align-items:center;gap:7px}
+.marca:before{content:"";width:11px;height:11px;border-radius:3px;box-shadow:inset 0 0 0 1px #0001;background:var(--marca)}
+.naranja{--marca:#ff961b}.azul{--marca:#36c9f4}.verde{--marca:#48d749}
+#lote{max-width:100%;font-size:14px}
+#instruccion{color:var(--gris);margin-left:auto;font-size:12px}
+#tira{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:7px;padding:0 16px 16px}
+.mini{position:relative;aspect-ratio:1.19;background:#102c27;border:0;border-radius:6px;overflow:hidden;min-height:0;padding:0}
+.mini img{width:298.78618%;top:-10.833333%;left:-24.7%;opacity:.9}
+.mini span{position:absolute;bottom:0;left:0;color:#fff;background:#132a29db;line-height:1.6;border-top-right-radius:6px;font-size:12px;padding:1px 5px}
+.mini:hover img,.mini[aria-current=true] img{opacity:1}
+.mini[aria-current=true]{outline:3px solid var(--verde);outline-offset:2px}
+aside,.tabla{padding:clamp(15px,1.8vw,25px)}
+aside .pequeno{margin-top:5px}
+#escena{margin:3px 0;font-size:22px;letter-spacing:-.03em}
+#clase{color:#35504b;font-size:13px;font-weight:620}
+aside section{padding:17px 0;border-top:1px solid var(--borde);margin-top:16px}
+aside section+section{margin:0}
+select{max-width:100%}
+#distancia{font-size:14px}
+table{width:100%;text-align:right;border-collapse:collapse;font-size:14px}
+th,td{padding:10px 0;border-bottom:1px solid #e8ede8}
+tr:last-child td,tr:last-child th[scope="row"]{border:0}
+thead th{font-weight:550;font-size:12px;color:var(--gris)}
+th{font-weight:650}
+tr>*:first-child{text-align:left}
+.mal{color:var(--rojo);font-weight:670}
+.bien{color:var(--verde);font-weight:670}
+.evaluacion{font-size:13px;gap:10px;margin-top:8px}
+.evaluacion span{background:#f3f6f3;padding:6px 9px;border-radius:6px}
+#razon{color:#3f5657;margin:5px 0 15px;font-size:14px}
+#original{display:inline-flex;align-items:center;gap:7px;text-decoration:none;font-weight:650;font-size:14px}
+#original svg{width:16px;height:16px}
+.tabla{margin-top:18px}
+.tabla p{color:var(--gris);margin:6px 0}
+.tabla td,.tabla th{padding:10px 8px;white-space:nowrap}
+.tabla th:first-child,.tabla td:first-child{padding-left:0}
+.tabla tr+tr td,.tabla tr+tr th{border-top:1px solid var(--borde)}
+.desborde{max-width:100%;overflow-x:auto}
+#unidades{font-size:14px}
+#definicion{font-size:13px;margin:12px 0 0}
+[hidden]{display:none!important}
+@media(min-width:1500px){main{width:1320px}}
+@media(max-width:1020px){.rejilla{grid-template-columns:1fr}aside{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px}aside section:first-of-type{grid-column:2;grid-row:1/3;border:0;margin:0;padding:0}aside section+section{grid-column:1;padding-bottom:0}.mini{aspect-ratio:1.55}.mini img{width:229.39%;left:-7.35%}}
+@media(max-width:680px){main{width:94%}#totales{gap:26px}header{row-gap:16px!important}aside{display:block}aside section:first-of-type{border-top:1px solid var(--borde);padding:16px 0;margin-top:16px}.grupo button{padding:6px 8px}.controles{padding:10px 12px}.leyenda{gap:7px 12px;padding:10px 12px;font-size:12px}#instruccion{margin-left:0}#tira{grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;padding:2px 12px 13px}#criterio{font-size:14px;margin:12px 0 16px}.mini{aspect-ratio:1.24}.mini img{width:286.74%;left:-21.7%}#cursor svg{width:34px;height:34px}}
+@media(max-width:500px){#totales{width:100%;gap:12px;justify-content:space-between}#totales strong{font-size:clamp(14px,4.35vw,22px)}#totales small{font-size:12px}#origen{letter-spacing:.07em}}
+@media(prefers-reduced-motion:no-preference){button,select{transition:background .12s,border-color .12s}}
+</style>
+</head>
+<body>
+<main>
+<header class="fila separar">
+  <div>
+    <div id="origen"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect width="24" height="24" rx="6" fill="currentColor"/><path d="M5 19 9 5m10 14L15 5M12 5v3m0 3v3m0 3v3" stroke="#fff" stroke-width="1.7"/></svg><span id="conjunto">Cámara delantera</span></div>
+    <h1>Lectura del carril</h1>
+  </div>
+  <div id="totales">
+    <div><small class="marca naranja">Red neuronal</small><strong id="totalred">—</strong></div>
+    <div><small class="marca azul">Clásico</small><strong id="totalclasico">—</strong></div>
+  </div>
+</header>
+<p id="criterio">Genera el informe con la opción de evaluación y abre el archivo de la carpeta de resultados.</p>
+<div id="contenido" hidden>
+<div class="rejilla">
+  <section class="visor" aria-label="Comparador de líneas">
+    <div class="controles fila separar">
+      <div class="grupo" role="group" aria-label="Líneas visibles">
+        <button id="soloRed" type="button">Red</button>
+        <button id="ambos" type="button">Comparar</button>
+        <button id="soloClasico" type="button">Clásico</button>
+      </div>
+      <div class="grupo">
+        <button type="button" id="anterior" aria-label="Foto anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+        <span id="contador" aria-live="polite"></span>
+        <button type="button" id="siguiente" aria-label="Foto siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+      </div>
+    </div>
+    <div class="pantalla" id="pantalla">
+      <img id="segunda" alt="Líneas que detecta el método clásico" draggable="false">
+      <img id="primera" alt="Líneas que detecta la red" draggable="false">
+      <div id="cursor"><svg viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="20" fill="#fff"/><path d="m16 15-6 6 6 6m10-12 6 6-6 6" fill="none" stroke="#143f36" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"/></svg></div>
+      <input id="corte" type="range" min="0" max="100" step="1" value="50" aria-label="Porcentaje de la imagen que muestra la red">
+    </div>
+    <div class="leyenda fila"><span class="marca naranja">Red</span><span class="marca azul">Clásico</span><span class="marca verde">Referencia</span><span id="instruccion">Arrastra la división para alternar.</span></div>
+    <div class="controles fila separar">
+      <select id="lote" aria-label="Grupo de capturas"></select>
+      <span class="pequeno" id="id"></span>
+    </div>
+    <nav id="tira" aria-label="Fotos del grupo"></nav>
+  </section>
+  <aside>
+    <div>
+      <div id="clase"></div>
+      <h2 id="escena" aria-live="polite"></h2>
+      <p class="pequeno" id="condiciones"></p>
+    </div>
+    <section>
+      <div class="fila separar"><h2>Error lateral</h2>
+        <select id="distancia" aria-label="Distancia por delante del coche"><option value="10">10 m</option><option value="15" selected>15 m</option><option value="20">20 m</option><option value="40">40 m</option></select>
+      </div>
+      <table aria-label="Error lateral en esta foto">
+        <thead><tr><th>Detector</th><th>Izquierda</th><th>Derecha</th></tr></thead>
+        <tbody id="errores"></tbody>
+      </table>
+      <div class="fila evaluacion" id="veredicto" aria-live="polite"></div>
+      <p class="pequeno" id="criterioFoto"></p>
+    </section>
+    <section>
+      <h2>Por qué se eligió</h2>
+      <p id="razon"></p>
+      <a id="original" target="_blank" rel="noopener">Ver las dos mitades completas <svg viewBox="0 0 16 16" stroke="currentColor" fill="none" stroke-width="1.7" aria-hidden="true"><path d="M3 13 13 3M5 3h8v8"/></svg></a>
+    </section>
+  </aside>
+</div>
+<section class="tabla">
+  <div class="fila separar">
+    <h2 id="tituloTabla">Resultados de toda la prueba</h2>
+    <select id="unidades" aria-label="Unidad del error"><option value="m">Centímetros</option><option value="px">Píxeles</option></select>
+  </div>
+  <p class="pequeno">Los errores comparan el mismo lado del mismo fotograma cuando respondieron los dos métodos. La cobertura cuenta todas las respuestas de cada método.</p>
+  <div role="region" aria-label="Tabla de resultados por distancia" tabindex="0" class="desborde">
+    <table>
+      <thead><tr><th>Distancia</th><th>Método</th><th>Cobertura</th><th>Puntos comunes</th><th>Mediana</th><th>Percentil 95</th><th>Más de 1 m en común</th></tr></thead>
+      <tbody id="global"></tbody>
+    </table>
+  </div>
+  <p id="definicion"></p>
+</section>
+</div>
+</main>
+<script type="application/json" id="datos">null</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const datos=JSON.parse($('datos').textContent);
+if(datos?.fotos?.length) montar(datos);
+function montar({fotos,conjunto,resumen}) {
+  const entrada={sim:'Simulador · Prueba',desarrollo:'Simulador · Desarrollo',video:'Vídeo · Prueba'};
+  const metodos={red:'Red',clasico:'Clásico'};
+  const condiciones={A:'Autovía',V:'Avenida',C:'Carretera',S:'Calle',tunel:'Túnel',sombra:'Sombra',lluvia:'Lluvia',
+    trafico:'Tráfico',obras:'Obras',salida:'Salida',mediodia:'Mediodía',tarde:'Tarde',anochecer:'Anochecer',
+    cola:'Cola de coches',cruce:'Cruce',variable:'Cámara variable',despejada_15:'Ambos lados visibles a 15 m',
+    tapada_15:'Algún lado tapado a 15 m'};
+  const nombres={peores:'Peores decisiones',desviacion:'Mayores desviaciones',muestra:'Otras escenas'};
+  const motivos={
+    peores:'Entre las peores decisiones de la red a 15 m. Se ordenan por líneas omitidas y luego por el mayor error que se pudo medir.',
+    desviacion:'La red respondió en ambos lados. Esta foto tiene uno de los mayores errores a 15 m entre las que quedan tras seleccionar las peores decisiones.',
+    muestra:'Muestra repartida por el resto de la prueba, sin ordenar por la precisión del detector.'
+  };
+  const texto=(k,v)=>{$(k).textContent=v;};
+  const dos=n=>String(n).padStart(2,'0');
+  const numero=(n,d=1)=>Number(n).toLocaleString('es-ES',{maximumFractionDigits:d,minimumFractionDigits:d});
+  const medida=(n,unidad)=>n==null?'—':unidad==='m'?numero(n*100)+' cm':numero(n,2)+' px';
+  const cuenta=r=>r.evaluables?(r.evaluables-r.fallos)+' / '+r.evaluables+' · '+numero(r.aciertos_pct,1)+' %':'Sin referencia';
+  const celda=(fila,v,c,rotulo=false)=>{
+    const el=document.createElement(rotulo?'th':'td');
+    if(rotulo) el.scope='row';
+    el.textContent=v;
+    if(c) el.className=c;
+    fila.append(el);
+  };
+  let actual=0;
+  const corte=$('corte');
+  const grupos=[];
+  for(const motivo of Object.keys(nombres)) {
+    const indices=fotos.flatMap((f,i)=>f.motivo===motivo?[i]:[]);
+    for(let i=0;i<indices.length;i+=10) {
+      const grupo=indices.slice(i,i+10);
+      const rotulo=nombres[motivo]+' · '+dos(grupo[0]+1)+'–'+dos(grupo.at(-1)+1);
+      $('lote').add(new Option(rotulo,String(grupos.length)));
+      grupos.push(grupo);
+    }
+  }
+  function dividir(v) {
+    corte.value=v;
+    const c=Number(corte.value);
+    $('pantalla').style.setProperty('--corte',c+'%');
+    const modo=c===0?'soloClasico':c===100?'soloRed':'ambos';
+    $('cursor').hidden=modo!=='ambos';
+    $('instruccion').hidden=modo!=='ambos';
+    corte.setAttribute('aria-valuetext',c+' % red y '+(100-c)+' % clásico');
+    for(const id of ['soloRed','soloClasico','ambos']) $(id).setAttribute('aria-pressed',String(modo===id));
+  }
+  function tabla() {
+    const u=$('unidades').value;
+    $('global').replaceChildren();
+    for(const [d,medidas] of Object.entries(resumen.por_distancia)) {
+      for(const [k,n] of Object.entries(metodos)) {
+        const tr=document.createElement('tr');
+        const m=medidas[k];
+        celda(tr,d.slice(0,-1)+' m','',true);
+        celda(tr,n,k==='red'?'naranja':'azul');
+        celda(tr,m.predichas+' / '+medidas.referencias);
+        celda(tr,medidas.comunes);
+        for(const i of [0,1]) celda(tr,medida(m[u+'_comunes']?.[i],u));
+        celda(tr,medidas.comunes?m.sobre_1m_comunes:'—');
+        $('global').append(tr);
+      }
+    }
+  }
+  function errores() {
+    const d=$('distancia').value;
+    $('errores').replaceChildren();
+    $('veredicto').replaceChildren();
+    for(const [k,n] of Object.entries(metodos)) {
+      const linea=fotos[actual][k][d];
+      const tr=document.createElement('tr');
+      celda(tr,n,null,true);
+      for(const v of linea) celda(tr,v==null?'Sin ref.':v.length?medida(v[1],'m'):'Omitida',
+        d==='15'&&v!=null?(!v.length||v[1]>=.2?'mal':'bien'):'');
+      $('errores').append(tr);
+      if(d==='15') {
+        const resultado=document.createElement('span');
+        const bien=linea.every(v=>v?.length&&v[1]<.2);
+        const falta=linea.some(v=>v==null);
+        resultado.textContent=n+' · '+(falta?'Sin evaluar':bien?'Acierto':'Fallo');
+        if(!falta) resultado.className=bien?'bien':'mal';
+        $('veredicto').append(resultado);
+      }
+    }
+    $('veredicto').hidden=d!=='15';
+    texto('criterioFoto',d==='15'?'Se evalúan los dos lados antes de redondear. Si hay referencia, omitir un lado cuenta como fallo.':
+      'Sin ref. indica que falta la referencia. Omitida indica que el método no detectó esa línea. La prueba de acierto se aplica a 15 m.');
+  }
+  function elegir(i) {
+    if(i<0||i>=fotos.length) return;
+    actual=i;
+    const f=fotos[i];
+    const ruta=dos(i+1)+'.jpg';
+    $('primera').src=$('segunda').src=$('original').href=ruta;
+    $('anterior').disabled=!i;
+    $('siguiente').disabled=i===fotos.length-1;
+    texto('contador',dos(i+1)+' / '+dos(fotos.length));
+    texto('id',f.id);
+    texto('clase','Foto '+dos(i+1)+' · '+nombres[f.motivo]);
+    texto('razon',motivos[f.motivo]);
+    const palabras=f.etiquetas.map(k=>Object.hasOwn(condiciones,k)?condiciones[k]:k);
+    texto('escena',palabras[0]||'Cámara delantera');
+    texto('condiciones',palabras.slice(1).join(' · '));
+    const g=grupos.findIndex(a=>a.includes(i));
+    $('lote').value=String(g);
+    if($('tira').dataset.grupo!==String(g)) {
+      $('tira').replaceChildren();
+      $('tira').dataset.grupo=g;
+      for(const j of grupos[g]) {
+        const btn=document.createElement('button');
+        btn.type='button';
+        btn.className='mini';
+        btn.setAttribute('aria-label','Ver foto '+dos(j+1));
+        const img=document.createElement('img');
+        img.alt='';
+        img.src=dos(j+1)+'.jpg';
+        const s=document.createElement('span');
+        s.textContent=dos(j+1);
+        btn.append(img,s);
+        btn.onclick=()=>elegir(j);
+        $('tira').append(btn);
+      }
+    }
+    [...$('tira').children].forEach((b,ind)=>b.setAttribute('aria-current',String(grupos[g][ind]===i)));
+    errores();
+  }
+  $('lote').onchange=()=>elegir(grupos[Number($('lote').value)][0]);
+  $('anterior').onclick=()=>elegir(actual-1);
+  $('siguiente').onclick=()=>elegir(actual+1);
+  $('distancia').onchange=errores;
+  $('unidades').onchange=tabla;
+  $('soloRed').onclick=()=>dividir(100);
+  $('ambos').onclick=()=>dividir(50);
+  $('soloClasico').onclick=()=>dividir(0);
+  corte.oninput=()=>dividir(corte.value);
+  document.addEventListener('keydown',e=>{
+    if(e.altKey||e.metaKey||e.ctrlKey||e.target.matches('select,input')) return;
+    if(e.key==='ArrowRight') elegir(actual+1);
+    if(e.key==='ArrowLeft') elegir(actual-1);
+  });
+  const n=resumen.red.n;
+  texto('conjunto',entrada[conjunto]+' · '+n+' fotos');
+  for(const k of Object.keys(metodos)) texto('total'+k,cuenta(resumen[k].total));
+  texto('criterio','Un acierto exige menos de 20 cm de error en ambos lados a 15 m. Se cuentan todas las fotos evaluables. Las '+fotos.length+' capturas de abajo se eligieron para revisar fallos.');
+  texto('tituloTabla','Resultados de las '+n+' fotos');
+  texto('definicion',(conjunto==='video'?'Las medidas en metros dependen de la calibración de la cámara del vídeo.':'Son medidas del simulador. La ruta real de vídeo se evalúa por separado.')+
+    ' El percentil 95 es el error que no supera el 95 % de los puntos medidos.');
+  $('contenido').hidden=false;
+  elegir(0);
+  tabla();
+  dividir(50);
+}
+</script>
+</body>
+</html>
