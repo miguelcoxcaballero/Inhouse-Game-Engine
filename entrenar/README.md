@@ -29,6 +29,12 @@ En Chromium de Linux, con 75 mediciones por configuración, WASM 1.27.0 tardó 4
 
 **La ruta real sigue pendiente.** El servidor de vídeo respondió HTTP 403 en este entorno. El ONNX solo ha visto imágenes simuladas. Quedan por estimar la cámara de esa grabación, entrenar las rondas con vídeo y evaluar los 300 fotogramas corregidos. Las [medidas de desarrollo con 800 vistas](desarrollo-800.json) corresponden a un modelo anterior.
 
+### Corrección posterior a esta evaluación
+
+La selección de carreteras sin marca central usaba solo la forma y la pintura de tres líneas. En la primera versión, una divisoria entre carriles del mismo sentido podía cumplir esos criterios. Al auditar los 20.000 originales se encontraron 1.338 tomas con esa configuración y otras 38 de transición que la selección anterior admitía. La transformación cambiaba a la vez la copia de entrenamiento y su etiqueta. Se conservaron intactos los originales y las imágenes de evaluación.
+
+El nuevo selector exige una calzada convencional o secundaria, la marca opuesta, el eje y el borde propio en toda la traza, con sus identificadores físicos. También descarta tráfico y pasos. En esos datos solo 1.031 vistas cumplen todos los filtros. Los puntos de control anteriores se distinguen mediante otra firma. Para iniciar un entrenamiento con el selector corregido conserva las salidas anteriores por separado con `CARRIL_SALIDAS`. El modelo de `0aa3e22` y los resultados de esta sección corresponden al selector anterior.
+
 ## Entrenamiento en Windows 11
 
 Desde PowerShell, en la raíz de la rama `red-carril`, ejecuta este comando para preparar el entorno, obtener la pista de vídeo autorizada, entrenar, medir y exportar.

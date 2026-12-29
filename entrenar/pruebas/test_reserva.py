@@ -57,7 +57,8 @@ class Aislamiento(CasoTemporal):
             (d / "00000.jpg").touch()
         muestras, firma = lote.catalogo(0)
         self.assertEqual(len(muestras), 1)
-        ruta, y, peso, focal = muestras[0]
+        ruta, y, peso, focal, eje = muestras[0]
+        self.assertFalse(eje)
         self.assertEqual(focal, 0)
         self.assertEqual(ruta.parent.name, str(ENTRENO[0]))
         self.assertEqual(peso, 1)
@@ -69,6 +70,26 @@ class Aislamiento(CasoTemporal):
             (ruta.parent / "00001.jpg").touch()
             with self.assertRaises(ValueError):
                 lote.catalogo(0)
+
+    def test_tres_marcas_iguales_con_una_funcion_vial_distinta(self):
+        sem = ENTRENO[0]
+        d = self.datos / "sim" / "entreno" / str(sem)
+        for i, ids in enumerate(((-1, 0, 2), (0, 1, 2))):
+            m = dict(recta(), indice=i, semilla=sem, via="C", trafico=False, cruce=False)
+            m["lineas"][3] = []
+            for j, k in enumerate(ids):
+                for punto in m["lineas"][j]:
+                    punto[3] = int(j == 1)
+                    punto.append(k)
+            guardar(d / f"{i:05}.json", m)
+            (d / f"{i:05}.jpg").touch()
+        for vuelta in range(2):
+            with self.subTest(cache=bool(vuelta)):
+                a, b = lote.catalogo(0)[0]
+                np.testing.assert_array_equal(a[1], b[1])
+                self.assertEqual(a[3], b[3])
+                self.assertTrue(a[4])
+                self.assertFalse(b[4])
 
     def test_no_basta_con_copiar_un_jpg_a_entreno(self):
         d = self.datos / "sim" / "entreno" / str(ENTRENO[0])

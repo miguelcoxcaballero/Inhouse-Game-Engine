@@ -4,6 +4,23 @@ import numpy as np
 from comun import FILAS
 
 
+def eje_de_dos_sentidos(m):
+    """Comprueba la identidad de las marcas, aunque sus píxeles sean iguales.
+
+    En captura.js, -1 designa el borde de la calzada opuesta, 0 el eje
+    o el borde interior, 1 la divisoria de carriles y 2 el borde derecho.
+    No se puede deducir esta información de los tipos de pintura.
+    """
+    if (m.get("trafico", True) or m.get("cruce", True) or m.get("obstaculos")
+            or m.get("via") not in ("C", "S")):
+        return False
+    lineas = m.get("lineas", [])
+    return (len(lineas) == 4 and not lineas[3] and all(
+        bool(traza) and all(len(p) >= 7 and p[6] == marca and not p[4] for p in traza)
+        for traza, marca in zip(lineas[:3], (-1, 0, 2))
+    ))
+
+
 def quitar_eje(bgr, marcas):
     """Usar solo en vistas del simulador sin tráfico ni pasos peatonales.
 

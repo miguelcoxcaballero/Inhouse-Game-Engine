@@ -7,7 +7,7 @@ from comun import DATOS, ENTRENO, FILAS, leer
 from geometria import proyectar
 from firme import ASFALTO, PINTURA, envejecer
 from calzada import senalizar
-from sin_eje import quitar_eje
+from sin_eje import eje_de_dos_sentidos, quitar_eje
 from parabrisas import parabrisas
 
 cv2.setNumThreads(1)
@@ -178,7 +178,13 @@ def catalogo(ronda, limite=0):
         with tmp.open("wb") as fp:
             np.savez(fp, y=y, focal=focal)
         tmp.replace(cache)
-    muestras = [(f.with_suffix(".jpg"), y[i], 1.0, focal[i]) for i, f in enumerate(grupos)]
+    # La caché geométrica conserva su formato. La aptitud para quitar el eje
+    # exige además la identidad de las marcas, que se conserva en el JSON.
+    muestras = []
+    for i, f in enumerate(grupos):
+        eje = bool(focal[i]) and eje_de_dos_sentidos(leer(f))
+        muestras.append((f.with_suffix(".jpg"), y[i], 1.0, focal[i], eje))
+    firma = hashlib.sha256(("eje-fisico-v1:" + firma.hexdigest()).encode("ascii"))
     if not ronda:
         return muestras, firma.hexdigest()
     from video import es_reserva
@@ -213,7 +219,7 @@ def catalogo(ronda, limite=0):
             or not 0 < peso < 1
         ):
             raise ValueError(f"Autoetiqueta inválida en {n}")
-        muestras.append((foto, y, peso, 0.))
+        muestras.append((foto, y, peso, 0., False))
     if not raices:
         raise ValueError("Ningún candidato de vídeo superó las comprobaciones")
     return muestras, firma.hexdigest()
@@ -229,7 +235,9 @@ class Vistas:
         return len(self.muestras)
 
     def __getitem__(self, i):
-        f, y, peso, *focal = self.muestras[i]
+        f, y, peso, *extras = self.muestras[i]
+        focal = extras[0] if extras else 0.
+        eje = len(extras) > 1 and extras[1]
         rng = np.random.default_rng([self.semilla, self.epoca, i])
         img = imagen(f, True)
         if peso == 1:
@@ -237,7 +245,7 @@ class Vistas:
             # idénticos el encuadre, el color y los demás aumentos de la foto.
             suelo = np.random.default_rng([self.semilla, self.epoca, i, 537])
             limpio = False
-            if focal and focal[0] and np.random.default_rng([self.semilla, self.epoca, i, 25]).random() < 0.58:
+            if focal and eje and np.random.default_rng([self.semilla, self.epoca, i, 25]).random() < 0.58:
                 cambio = quitar_eje(img, y)
                 if cambio is not None:
                     img, y = cambio
@@ -246,8 +254,8 @@ class Vistas:
             asfalto = suelo.choice(ASFALTO) if suelo.random() < .35 else None
             if pintura or asfalto:
                 img = envejecer(img, y, suelo, pintura, asfalto)
-            if focal and focal[0] and not limpio and suelo.random() < .39:
-                img = senalizar(img, y, focal[0], suelo)
+            if focal and not limpio and suelo.random() < .39:
+                img = senalizar(img, y, focal, suelo)
         img, y = variar(img, y, rng, sintesis=peso == 1)
         if peso == 1:
             cristal = np.random.default_rng([self.semilla, self.epoca, i, 716])
