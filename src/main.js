@@ -39,9 +39,26 @@ async function arrancar() {
   if (q.has('paso') && !q.has('panel')) document.body.classList.add('sinp'); const conMovil = q.has('movil') || !q.has('paso') && localStorage.getItem('movil') === '1'; document.body.classList.toggle('conm', conMovil);
   const semilla = +(q.get('semilla') || 7), nivel = q.get('calidad') || localStorage.getItem('calidad') || 'alta', cal = { ...(CALIDAD[nivel] || CALIDAD.alta) }; if (q.has('textura')) cal.aTextura = tam(); for (const k of ['ao', 'brillo', 'msaa', 'sombras', 'hierba', 'expo', 'rayos', 'movim']) if (q.has(k)) cal[k] = +q.get(k); await carga('Iniciando gráficos', .02);
   let texListas, yoAntes = null; const pMapa = q.get('mapa') === 'es' ? import('./mapa/modo.js').then(m => m.crear(q, carga, errores, new Promise(r => { texListas = r; }), cal)) : null; pMapa?.catch(() => { }); /* el mapa se descarga y construye en su worker mientras cargan las texturas */ const render = S.render = T.render = await crearRender(q); const gpu = S.gpu = render.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2'; $('vista').append(render.domElement); const dpr = Math.min(q.has('dpr') ? +q.get('dpr') : Math.min(devicePixelRatio, cal.dpr), 2); render.setPixelRatio(dpr); render.setSize(...tam());
-  await cargarTexturas(f => { $('barra').style.width = 5 + f * 35 + '%'; }, false, q.has('aniso') ? +q.get('aniso') : cal.aniso, { render, lado: q.has('tex') ? +q.get('tex') : cal.tex || 2048 }); S.texturas = T.listas; texListas?.(); await carga('Trazando carretera', .42); if (pMapa) { await cargarLetra(); yoAntes = await sustituto('modelos/coche.glb') || new Megane({ tam: cal.dpr > 1 ? 4096 : 2048 }); await carga('Construyendo zona', .5); } const mapa = S.mapa = await pMapa; if (mapa?.casas?.M && LUZ.noche) mapa.casas.noche(LUZ.noche); const road = S.road = mapa ? mapa.red : new Road(semilla), escena = S.escena = new THREE.Scene(); const cielo = S.cielo = crearCielo(render, escena, cal);
+  await cargarTexturas(f => { $('barra').style.width = 5 + f * 35 + '%'; }, false, q.has('aniso') ? +q.get('aniso') : cal.aniso, { render, lado: q.has('tex') ? +q.get('tex') : cal.tex || 2048 }); S.texturas = T.listas; texListas?.();
+  // La carga del catálogo es independiente del terreno. Empezar con tiempo
+  // permite sembrar las aceras antes de mostrar la primera imagen.
+  const conObjetos = !(q.get('sin') || '').includes('objetos');
+  const nGe = pMapa && q.has('gente') ? Math.min(64, +q.get('gente')) : 0;
+  function preparaObjetos() {
+    const obj = new Objetos(null, cal);
+    obj.gente = nGe;
+    S.objListos = obj.carga().catch(e => errores.push('objetos: ' + (e.stack || e)));
+    return obj;
+  }
+  const anticipados = conObjetos && preparaObjetos();
+  await carga('Trazando carretera', .42); if (pMapa) { await cargarLetra(); yoAntes = await sustituto('modelos/coche.glb') || new Megane({ tam: cal.dpr > 1 ? 4096 : 2048 }); await carga('Construyendo zona', .5); } const mapa = S.mapa = await pMapa; if (mapa?.casas?.M && LUZ.noche) mapa.casas.noche(LUZ.noche); const road = S.road = mapa ? mapa.red : new Road(semilla), escena = S.escena = new THREE.Scene(); const cielo = S.cielo = crearCielo(render, escena, cal);
   await cargarLetra(); await carga('Levantando terreno', .5); const mundo = new THREE.Group(); escena.add(mundo); const sin = (mapa ? 'terreno,calzada,via,ciudad,veg,aparcados' : q.get('sin') || '').split(','); if (mapa) mapa.mundo(escena); if (!sin.includes('terreno')) S.nv = terreno(road, mundo, q.has('simple')); if (!sin.includes('calzada')) calzada(road, mundo); await carga('Señales y biondas', .66); if (!sin.includes('via')) equipar(road, escena); await carga('Construyendo ciudad', .72); if (!sin.includes('ciudad')) ciudad(road, escena, cal); await carga('Plantando', .84); const veg = S.veg = mapa && !(q.get('sin') || '').includes('veg') ? mapa.vegetacion(escena, cal) : sin.includes('veg') ? { actualizar() { } } : new Vegetacion(road, escena, cal);
-  if (!(q.get('sin') || '').includes('objetos')) { S.obj = new Objetos(escena, cal); const nGe = mapa ? q.has('gente') ? Math.min(64, +q.get('gente')) : 0 : 0; /* apagada hasta tener modelos realistas; ?gente=14 la enciende, solo en ciudad */ if (nGe) { S.obj.gente = nGe; S.gente = new Gente(mapa.red, nGe, { obst: (x, z, d) => S.obj.cerca(x, z, d) }); S.obj.and = S.gente.L; if (mapa.trafico) mapa.trafico.gente = S.gente.bloqueos; } if (mapa?.trafico?.sem) mapa.trafico.sem.obj = S.obj; S.siem = new Siembra(S.obj, mapa ? sitioMapa(mapa, S.obj, climaObj(mapa)) : sitioCircuito(road, S.obj), road.noise, climaObj(mapa)); S.objListos = S.obj.carga().catch(e => errores.push('objetos: ' + (e.stack || e))); }
+  if (conObjetos) {
+    S.obj = anticipados.montar(escena);
+    if (nGe) { S.gente = new Gente(mapa.red, nGe, { obst: (x, z, d) => S.obj.cerca(x, z, d) }); S.obj.and = S.gente.L; if (mapa.trafico) mapa.trafico.gente = S.gente.bloqueos; }
+    if (mapa?.trafico?.sem) mapa.trafico.sem.obj = S.obj;
+    S.siem = new Siembra(S.obj, mapa ? sitioMapa(mapa, S.obj, climaObj(mapa)) : sitioCircuito(road, S.obj), road.noise, climaObj(mapa));
+  }
   const s0 = (q.has('s') ? +q.get('s') : .009) * road.L, coche = S.coche = mapa ? new mapa.Coche(road) : new Coche(road, s0, +(q.get('carril') || 2)); if (q.has('v')) coche.vx = +q.get('v') / 3.6;
   await carga('Montando el Megane', .9); const yo = S.yo = yoAntes || await sustituto('modelos/coche.glb') || new Megane({ tam: cal.dpr > 1 ? 4096 : 2048 }); escena.add(yo.grupo); yo.capa(1); cielo.capas(1); const sens = S.sens = new Sensores(render, escena, cielo, { muestras: q.has('ms') ? +q.get('ms') : 4, semilla });
   await carga('Poniendo tráfico', .92); const tra = S.tra = mapa ? mapa.trafico : new Trafico(road, escena, { n: q.has('trafico') ? +q.get('trafico') : 46, aparcados: !sin.includes('aparcados'), semilla });
@@ -75,7 +92,73 @@ async function arrancar() {
     yo.luces(coche.freno > .02 || coche.mano > .5 ? 1 : 0, luces.faros, pr && luces.izq ? 1 : 0, pr && luces.der ? 1 : 0); mt.paso(dt); cam.actualizar(dt, coche, ent, S.Mc, road); uCam.value.copy(cam.c.position); cielo.esf.position.copy(cam.c.position); veg.mira?.(cam.c); veg.actualizar(cam.c.position, coche.info.s); S.objetos(); rec.mat = true; son.paso(coche, ent.k('KeyE'), cam.modo === 3); coche.choque = 0; img.coche = S.Mc;
     if (!soloMapa) { img.dibujar(dt); esp?.paso(cam.modo === 3, cam.c); }
   };
-  await carga('Colocando objetos', .925); if (S.obj) { await Promise.race([S.objListos, new Promise(r => setTimeout(r, q.has('paso') ? 60000 : 1500))]); /* si no llegan a tiempo, aparecen en marcha */ S.objIni = true; } if (mapa?.casas) { await mapa.casas.arranca(coche.x + mapa.red.ox, coche.z + mapa.red.oz); } await carga('Compilando sombreadores', .93); S.postura(); cam.c.position.setFromMatrixPosition(S.Mc); S.objetos(300, 60); S.mover(DT); S.pintar(DT); $('carga').remove(); S.listo = true; if (q.has('medir')) import('./medir.js').then(m => m.medir(S)).catch(e => errores.push('medir: ' + e.stack)); let ant = performance.now(), nf = 0, tf = ant;
+  await carga('Colocando objetos', .925);
+  if (S.obj) {
+    await Promise.race([S.objListos, new Promise(r => setTimeout(r, q.has('paso') ? 60000 : 1500))]);
+    S.objIni = true;
+  }
+  if (mapa?.casas) await mapa.casas.arranca(coche.x + mapa.red.ox, coche.z + mapa.red.oz);
+  await carga('Compilando sombreadores', .93);
+  // Solo durante la carga. En marcha se siguen repartiendo los trozos de
+  // suelo y las casillas de objetos entre fotogramas.
+  if (mapa) mapa.volcar(Infinity);
+  // En el circuito, la suspensión se calcula al dar el primer paso de
+  // física. Antes de ese instante la matriz del coche no es válida.
+  if (mapa) {
+    S.postura();
+    cam.c.position.setFromMatrixPosition(S.Mc);
+  } else cam.c.position.set(coche.x, coche.y, coche.z);
+  // Vaciar solo la cola de las 149 casillas iniciales. Las que aún no
+  // tienen suelo se recuperan cuando su tesela termine de montarse.
+  S.objetos(0, Infinity);
+  S.mover(DT);
+  S.pintar(DT);
+  // Mientras se compila la primera imagen pueden llegar la otra acera o
+  // las mallas. Dar un turno al navegador sin esperar nuevas descargas.
+  await carga('Preparando la calle', .97);
+  let suelo = false;
+  if (mapa) {
+    const x = coche.x + mapa.red.ox, z = coche.z + mapa.red.oz;
+    // Siete casillas de 24 m y la del centro. Una esquina puede caer en
+    // otra tesela aunque el coche siga en la que se cargó al principio.
+    for (const dx of [-192, 192]) for (const dz of [-192, 192]) {
+      const t = mapa.zonas.get(mapa.base.P.tesela(x + dx, z + dz).join('_'));
+      if (t && !t.lejana && (!t.puesto || t.falta)) suelo = true;
+    }
+    if (suelo) {
+      mapa.volcar(Infinity);
+      mapa.casas.paso(x, z);
+      veg.actualizar(cam.c.position, coche.info.s, true);
+    }
+  }
+  if (suelo || (S.obj?.listo && (!S.siem.H.size || S.siem.cola.length))) {
+    S.objetos(0, Infinity);
+    rec.mat = true;
+    img.dibujar(DT);
+  }
+  // Compilar las vistas antes de dar el control. Estos dibujos no se
+  // envían al piloto. El reloj y la posición GPS del coche quedan intactos.
+  if (!q.has('paso')) {
+    await carga('Preparando las cámaras', .99);
+    const centro = cielo.esf.position.clone(), destino = render.getRenderTarget();
+    try {
+      cielo.congelar(true);
+      cielo.esf.position.setFromMatrixPosition(S.Mc);
+      cielo.persona?.(false);
+      sens.del.dibujar(escena, S.Mc, S.t);
+      sens.tras.dibujar(escena, S.Mc, S.t);
+    } catch (e) {
+      // Un fallo de la preparación opcional no debe impedir la conducción.
+      console.warn('Se volverá a dibujar la cámara en marcha.', e);
+    } finally {
+      render.setRenderTarget(destino);
+      cielo.esf.position.copy(centro);
+      cielo.persona?.(true);
+      cielo.congelar(false);
+      rec.mat = true;
+    }
+  }
+  $('carga').remove(); S.listo = true; if (q.has('medir')) import('./medir.js').then(m => m.medir(S)).catch(e => errores.push('medir: ' + e.stack)); let ant = performance.now(), nf = 0, tf = ant;
   const graf = S.grafica = (() => { // qué gráfica dibuja de verdad: en portátiles el navegador puede coger la integrada
     const a = render.backend.device?.adapterInfo, g = render.backend.gl || ui.v.g; let t = ''; try { const e = g?.getExtension('WEBGL_debug_renderer_info'); t = e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; } catch { }
     const n = (/ANGLE \([^,]+, (.+?) \(0x/.exec(t)?.[1] || t).replace(/ Direct3D.*|NVIDIA |GeForce | GPU$/g, '').trim(), w = [a?.vendor, a?.architecture].filter(Boolean).join(' '), igual = !a?.vendor || t.toLowerCase().includes(a.vendor); // la vista 3D del panel es WebGL y puede ir por otra gráfica
