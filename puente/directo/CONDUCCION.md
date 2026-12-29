@@ -94,3 +94,7 @@ Se hicieron 40 mediciones en Chromium con la física real, un receptor de mensaj
 | 60 | 47,30 | 47,49 | 54,42 | 54,31 |
 
 Hay un límite importante. Con el dibujo 3D en marcha en el circuito, calidad baja, modo simple sin hierba y SwiftShader en la misma máquina, el juego dibujó 11 veces en 30,96 segundos en el control y 10 en 30,68 segundos con el cambio. Las posiciones distintas recibidas pasaron de 7 a 18. El tiempo de física fue de 0,985 y 1,000 segundos en esas dos pasadas. El planificador no resuelve un bloqueo prolongado del renderizado. Estas pruebas no miden los FPS de Waze ni el rendimiento de una RTX 3070.
+
+## Medición con las dos cámaras y Waze en primer plano
+
+La [prueba de las cámaras con WebGL por software](CAMARAS.md) muestra cómo distribuir los pasos al bajar la cadencia y qué se pierde al actualizar el cuadro de instrumentos entre imágenes de la carretera. Incluye la frecuencia de posiciones distintas que recibió un lector independiente dentro de Android.
