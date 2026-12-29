@@ -122,6 +122,14 @@ export class Plano {
     this.cambios = 0;
     this.fps = 0;
     this.norte = false;
+    this.fallos = 0;
+    this.intentos = 0;
+    const boton = this.$('reponerPlano');
+    if (boton) boton.onclick = () => {
+      if (!this.visible || this.worker) return;
+      this.fallos = 0;
+      this.iniciar();
+    };
     this.$('orientar').onclick = () => {
       this.norte = !this.norte;
       this.$('orientar').setAttribute('aria-label', this.norte ? 'Orientar en el sentido de la marcha' : 'Orientar al norte');
@@ -153,22 +161,61 @@ export class Plano {
     this.visible = si;
     if (!si) { clearInterval(this.reloj); return; }
     this.instante = null;
-    if (!this.worker) {
-      this.worker = new Worker(new URL('./pintar-plano.mjs',import.meta.url),{type:'module',name:'GPS del coche'});
-      const lienzo = this.lienzo.transferControlToOffscreen();
-      this.worker.onmessage = ({data:m}) => {
-        this.pendiente = false;
-        this.cambios += m.dibujado ? 1 : 0;
-        if (m.fps != null) this.fps = m.fps;
-      };
-      this.worker.postMessage({lienzo},[lienzo]);
-    }
+    if (!this.worker && this.fallos<2) this.iniciar();
     this.redimensionar();
     this.cuadro();
     this.reloj = setInterval(this.cuadro, 16);
   }
+  iniciar() {
+    const aviso = this.$('falloPlano');
+    if (aviso) aviso.hidden = true;
+    const url = new URL('./pintar-plano.mjs',import.meta.url);
+    if (this.intentos++) url.searchParams.set('v',String(this.intentos));
+    let trabajo;
+    try {
+      trabajo = this.worker = new Worker(url,{type:'module',name:'GPS del coche'});
+      const lienzo = this.lienzo.transferControlToOffscreen();
+      trabajo.onmessage = ({data:m}) => {
+        if (this.worker!==trabajo) return;
+        this.pendiente = false;
+        this.fallos = 0;
+        this.cambios += m.dibujado ? 1 : 0;
+        if (m.fps != null) this.fps = m.fps;
+      };
+      trabajo.onerror = trabajo.onmessageerror = e => {
+        e.preventDefault?.();
+        if (this.worker===trabajo) this.recuperar();
+      };
+      trabajo.postMessage({lienzo},[lienzo]);
+    } catch { this.recuperar(); }
+  }
+  recuperar() {
+    this.worker?.terminate();
+    this.worker = null;
+    this.pendiente = false;
+    this.fps = this.ahora = 0;
+    // Un lienzo transferido al hilo de dibujo no puede volver a usarse.
+    // Solo se reemplaza el del GPS, nunca el teléfono de Android.
+    const nuevo = this.lienzo.cloneNode(false);
+    this.observador.unobserve(this.lienzo);
+    this.lienzo.replaceWith(nuevo);
+    this.lienzo = nuevo;
+    this.observador.observe(nuevo);
+    this.redimensionar();
+    if (++this.fallos<2) {
+      if (this.visible) this.iniciar();
+    } else {
+      const aviso = this.$('falloPlano');
+      if (aviso) aviso.hidden = false;
+    }
+  }
   actualizar(t) {
-    if (!this.w || !this.h || this.pendiente || t-this.ahora<12) return;
+    if (this.pendiente) {
+      // Un worker detenido puede quedarse sin contestar ni enviar un error.
+      if (t-this.ahora>25000) this.recuperar();
+      return;
+    }
+    if (!this.w || !this.h || t-this.ahora<12) return;
     const sim = globalThis.sim, p = posicion(sim,this.donde());
     if (!p) return;
     this.ahora = t;
@@ -186,7 +233,7 @@ export class Plano {
       this.pulso = t;
     }
     const pausa = Number.isFinite(sim.t) && t-this.pulso>1000 && p.vel===0;
-    if (!a || pausa !== this.pausa || t-this.ultimoTexto>150) {
+    if (this.ultimoTexto==null || pausa !== this.pausa || t-this.ultimoTexto>150) {
       this.pausa = pausa;
       const texto = (k,v) => {const e=this.$(k); if (e.textContent!==v) e.textContent=v;};
       texto('zona', p.real ? 'Carreteras de España' : 'Circuito de pruebas');
@@ -199,7 +246,7 @@ export class Plano {
       this.$('orientar').lastElementChild.style.transform = 'rotate(' + (this.norte ? 0 : -p.rumbo) + 'deg)';
       this.ultimoTexto = t;
     }
-    if (a && !renovar && a.x===p.x && a.z===p.z && a.rumbo===p.rumbo) return;
+    if (!this.worker || (a && !renovar && a.x===p.x && a.z===p.z && a.rumbo===p.rumbo)) return;
     const mensaje = {x:p.x,z:p.z,angulo:(this.norte?0:p.rumbo)*rad,rumbo:p.rumbo*rad,real:p.real};
     const transferir = [];
     if (renovar) {
@@ -216,6 +263,7 @@ export class Plano {
     }
     this.vista = p;
     this.pendiente = true;
-    this.worker.postMessage(mensaje,transferir);
+    try { this.worker.postMessage(mensaje,transferir); }
+    catch { this.recuperar(); }
   }
 }
