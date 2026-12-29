@@ -112,6 +112,24 @@ export function entorno(sim,x,z,radio,mpp) {
   return {suelo,muros};
 }
 
+// Los vehículos en movimiento solo se dibujan en la vista 2D ampliada.
+// La pose que usa la escena se expresa con el mismo origen que el coche.
+export function vehiculos(sim,radio) {
+  const tra=sim.tra, yo=sim.coche;
+  if (!tra?.pose || !Array.isArray(tra.v)) return new Float32Array();
+  const lista=[];
+  for (const c of tra.v) {
+    if (c.s===null || c.fuera) continue;
+    const p=tra.pose(c);
+    if (!p) continue;
+    const x=p.x-yo.x, z=p.z-yo.z;
+    if (!Number.isFinite(x+z+p.yaw) || Math.hypot(x,z)>radio+16) continue;
+    if (Math.abs(p.y-yo.y)>3.5 && Math.hypot(x,z)<25) continue;
+    lista.push(x,z,p.yaw,c.L||4.5,c.W||1.8,c.a<-.5||c.v<.2?1:0);
+  }
+  return new Float32Array(lista);
+}
+
 export class Plano {
   constructor(raiz,donde) {
     this.donde = donde;
@@ -249,14 +267,16 @@ export class Plano {
       this.ultimoTexto = t;
     }
     this.guia?.paso(p,t);
-    if (!this.worker || (a && !renovar && !this.guia?.cambio &&
+    const trafico = this.grande && sim.t!==this.instanteTrafico && t-(this.ultimoTrafico||0)>=50;
+    if (!this.worker || (a && !renovar && !trafico && !this.guia?.cambio &&
         a.x===p.x && a.z===p.z && a.rumbo===p.rumbo)) return;
     const mensaje = {x:p.x,z:p.z,angulo:(this.norte?0:p.rumbo)*rad,rumbo:p.rumbo*rad,real:p.real};
     const transferir = [];
     if (renovar) {
       this.base = {x:p.x,z:p.z,t,total,zonas};
       const vias = segmentos(sim,p.x,p.z,radio*1.28);
-      mensaje.base = {vias,w:this.w,h:this.h,mpp,radio,dpr:Math.min(1.6,devicePixelRatio||1)};
+      const escala = this.grande ? Math.sqrt(2100000/(this.w*this.h)) : 1.6;
+      mensaje.base = {vias,w:this.w,h:this.h,mpp,radio,dpr:Math.min(1.6,devicePixelRatio||1,escala)};
       for (const v of vias) transferir.push(v.buffer);
       if (p.real) {
         const {suelo,muros} = entorno(sim,p.x,p.z,radio*1.28,mpp);
@@ -264,6 +284,12 @@ export class Plano {
         for (const f of suelo) transferir.push(f.pixeles.buffer);
         transferir.push(muros.buffer);
       }
+    }
+    if (this.grande) {
+      this.instanteTrafico = sim.t;
+      this.ultimoTrafico = t;
+      mensaje.trafico = vehiculos(sim,radio);
+      transferir.push(mensaje.trafico.buffer);
     }
     this.guia?.dibujar(mensaje,transferir);
     this.enviada = {x:p.x,z:p.z,angulo:mensaje.angulo,w:this.w,h:this.h,mpp};
