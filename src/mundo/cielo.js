@@ -1,6 +1,6 @@
 // Cielo fotografiado (CC0), sol, sombras en cascada centradas en el coche y niebla de distancia.
 import * as THREE from 'three';
-import { texture, uniform, vec2, vec3, vec4, float, positionLocal, positionWorld, cameraPosition, atan, asin, mix, smoothstep, exp, pow, dot, max, min, Fn, If, shadow, renderGroup, fog, shadowPositionWorld, length } from 'three/tsl';
+import { PCFShadowFilter, texture, uniform, vec2, vec3, vec4, float, positionLocal, positionWorld, cameraPosition, atan, asin, mix, smoothstep, exp, pow, dot, max, min, Fn, If, shadow, renderGroup, fog, shadowPositionWorld, length } from 'three/tsl';
 import { T } from './base.js';
 // Hora del día: se elige al cargar (?hora= o tecla O). «mediodia» usa la foto del cielo tal cual; las otras recolorean esa misma foto (aire calculado y nubes iluminadas por el sol bajo).
 // el: altura del sol en grados; sol/solV: luz directa para las cámaras del piloto y para la vista; amb: luz del cielo en la vista; aire/haz: color del velo lejos del sol y hacia él; vis: metros a los que el velo deja pasar un 37 %
@@ -14,6 +14,47 @@ const EL = H.el * Math.PI / 180, AZ = HORA === 'mediodia' ? (0.59497 - .5) * Mat
 export const SOL = new THREE.Vector3(Math.cos(EL) * Math.cos(AZ), Math.sin(EL), Math.cos(EL) * Math.sin(AZ));
 const colorCielo = d => { const u = atan(d.z, d.x).div(Math.PI * 2).add(.5), e = asin(d.y.clamp(-1, 1)), v = float(1).sub(float(Math.PI / 2).sub(e).div(Math.PI * 1060 / 2048)); return texture(T.cielo, vec2(u, v.clamp(.002, .998))).rgb.pow(2.2).mul(5); };
 
+// El filtro del conductor sigue los texeles de la sombra. Si la cámara se
+// desplaza, un mismo punto del suelo mantiene los mismos pesos y posiciones.
+const filtroSuelo = Fn(({ depthTexture, shadowCoord, shadow, depthLayer }) => {
+  const luz = float(1).toVar();
+  If(uVista.greaterThan(.5), () => {
+    const tam = vec2(shadow.mapSize.x, shadow.mapSize.y), uv = shadowCoord.xy.toVar();
+    const t = uv.mul(tam).sub(.5).fract().toVar();
+    function leer(x, y) {
+      let q = texture(depthTexture, vec2(x, y));
+      if (depthTexture.isArrayTexture) q = q.depth(depthLayer);
+      return q.compare(shadowCoord.z);
+    }
+    // El radio es fijo por cascada. Solo en la más próxima usamos cinco
+    // pesos por eje (1, 2, 3, 2, 1). Agrupar texeles consecutivos permite
+    // evaluar los 25 puntos con nueve lecturas bilineales de profundidad.
+    if (shadow.radius > 2) {
+      const x = t.mul(-2).add(3).toVar(), z = t.mul(2).add(1).toVar();
+      const a = uv.sub(t.oneMinus().div(x).add(1).add(t).div(tam)).toVar();
+      const b = uv.add(t.add(2).div(5).sub(t).div(tam)).toVar();
+      const d = uv.add(t.div(z).add(2).sub(t).div(tam)).toVar();
+      function fila(v) {
+        return leer(a.x, v).mul(x.x).add(leer(b.x, v).mul(5)).add(leer(d.x, v).mul(z.x));
+      }
+      luz.assign(fila(a.y).mul(x.y).add(fila(b.y).mul(5)).add(fila(d.y).mul(z.y)).mul(1 / 81));
+      return;
+    }
+    // Más lejos bastan tres pesos (p, 1−2p, p) y cuatro lecturas.
+    const p = shadow.radius > 1.5 ? .30 : .25;
+    const peso = t.mul(1 - 2 * p).add(p).toVar();
+    const a = uv.sub(t.oneMinus().mul(p).div(peso.oneMinus()).add(t).div(tam)).toVar();
+    const b = uv.add(t.mul(p).div(peso).add(t.oneMinus()).div(tam)).toVar();
+    const filaA = mix(leer(a.x, a.y), leer(b.x, a.y), peso.x);
+    const filaB = mix(leer(a.x, b.y), leer(b.x, b.y), peso.x);
+    luz.assign(mix(filaA, filaB, peso.y));
+  }).Else(() => {
+    // Las cámaras del piloto conservan el filtro de Three.
+    luz.assign(PCFShadowFilter({ depthTexture, shadowCoord, shadow, depthLayer }));
+  });
+  return luz;
+});
+
 class SombrasCascada extends THREE.ShadowBaseNode { // cada cascada es un cuadrado alrededor del foco: sirve para cualquier cámara
   constructor(luz, semis, tam) { super(luz); this.semis = semis; this.foco = new THREE.Vector3(); this.uFoco = uniform(this.foco); this.uFocoMovil = uniform(this.foco).setGroup(renderGroup); this.luces = []; this.nodos = []; this.tam = tam; this.listo = false; }
   _init() {
@@ -21,6 +62,7 @@ class SombrasCascada extends THREE.ShadowBaseNode { // cada cascada es un cuadra
     this.semis.forEach((h, i) => {
       const l = new THREE.Object3D(); l.target = new THREE.Object3D(); const s = this.light.shadow.clone(); s.mapSize.set(this.tam, this.tam);
       const c = s.camera; c.left = c.bottom = -h; c.right = c.top = h; c.near = 1; c.far = 900; c.updateProjectionMatrix(); s.bias = -.00006 - .00002 * i; s.normalBias = [.012, .05, .18, .5][i] * (H.el < 20 ? 1.8 : 1); s.radius = [2.2, 1.6, 1.2, 1][i];
+      s.filterNode = filtroSuelo;
       l.shadow = s; l.isDirectionalLight = true; if (this.capas) c.layers.enable(this.capas); this.luces.push(l); const n = shadow(l, s); this.nodos.push(n);
     });
   }
