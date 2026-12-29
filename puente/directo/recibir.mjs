@@ -130,6 +130,44 @@ async function pedir(nombre, llega) {
   finally { clearTimeout(reloj); }
 }
 
+// El trabajador solo recibe un límite de espacio redondeado en MiB.
+// Si ya se cerró o no tiene los grupos originales, el móvil sigue igual.
+export async function aprovecharEspacio(i, liberado) {
+  const mib = Math.min(96, 4*Math.floor(liberado/(4*1024*1024)));
+  if (!Number.isInteger(mib) || mib < 4) return 0;
+  const sw = navigator.serviceWorker?.controller;
+  if (sw?.scriptURL !== new URL('./publica.js', import.meta.url).href) return 0;
+  const canal = new MessageChannel();
+  try {
+    return await new Promise(fin => {
+      const t = setTimeout(()=>fin(0),4500);
+      canal.port1.onmessage = e => { clearTimeout(t); fin(e.data); };
+      try {
+        sw.postMessage({ k:'android.reusar', sha:i.sha, mib }, [canal.port2]);
+      } catch { clearTimeout(t); fin(0); }
+    });
+  } finally { canal.port1.close(); }
+}
+
+// Hay hasta cuatro descargas en curso cuando se agota el espacio del sitio.
+// Solo se ofrecen grupos de Android base ya verificados que no cupieron.
+async function ofrecerGrupos(i, grupos) {
+  if (!grupos.length) return;
+  const sw = navigator.serviceWorker?.controller;
+  if (sw?.scriptURL !== new URL('./publica.js', import.meta.url).href) return;
+  const canal = new MessageChannel();
+  try {
+    await new Promise(fin => {
+      const t = setTimeout(fin, 900);
+      const terminar = () => { clearTimeout(t); fin(); };
+      canal.port1.onmessage = canal.port1.onmessageerror = terminar;
+      try {
+        sw.postMessage({ k:'android.grupos', sha:i.sha, grupos }, [canal.port2]);
+      } catch { terminar(); }
+    });
+  } finally { canal.port1.close(); }
+}
+
 // GitHub contesta 503 a ratos en un trozo suelto: ese se aparta, siguen los demás y se vuelve a él más tarde.
 // Solo se rinde si en `limite` ms no ha entrado ningún trozo.
 // Guarda los trozos comprimidos (840 MB) y solo los que quepan; el hueco del teléfono se aparta antes (almacen.mjs).
@@ -143,7 +181,7 @@ export async function bajarAndroid(i, progreso, {pausas = [2000,5000,15000,30000
   for (const k of [marca(i), ...i.bloques.filter(Boolean).map(llave)]) if (hay.delete(k)) await cache.delete(k);
   const g = grupos(i), tam = i.grupos;
   let libre = await espacio() - reserva;
-  const plan = [];
+  const plan = [], pendientes = [];
   if (!hay.has(llave(i.nucleo[1])) && libre > i.nucleo[0]) {
     libre -= i.nucleo[0];
     plan.push({nombre:'nucleo.gz', cuenta:() => {}, fallos:0, desde:0});
@@ -168,7 +206,13 @@ export async function bajarAndroid(i, progreso, {pausas = [2000,5000,15000,30000
     for (const [k,h] of l.entries()) {
       if (!await verificarBytes(claro.slice(k*i.paso,(k+1)*i.paso),h)) throw new Error(DANO);
     }
-    await cache.put(llaveGrupo(p.grupo),new Response(b));
+    try {
+      await cache.put(llaveGrupo(p.grupo),new Response(b));
+    } catch (e) {
+      if (e?.name === 'QuotaExceededError' && pendientes.length < 4 &&
+          b.byteLength === i.grupos[p.grupo]) pendientes.push([p.grupo, new Blob([b])]);
+      throw e;
+    }
   }
   async function hilo() {
     while (quedan && !error && !lleno) {
@@ -190,6 +234,7 @@ export async function bajarAndroid(i, progreso, {pausas = [2000,5000,15000,30000
   }
   await Promise.all([hilo(),hilo(),hilo(),hilo()]);
   if (error) throw error;
+  await ofrecerGrupos(i, pendientes).catch(() => {});
   return !lleno && caben.length === faltan.length;
 }
 
