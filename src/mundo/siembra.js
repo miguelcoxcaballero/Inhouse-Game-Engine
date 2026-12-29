@@ -11,9 +11,19 @@ export class Siembra {
   // sitio: { borde(x, z) -> { d: metros al borde de la calzada o acera, med: en la mediana, urb } o null; suelo(x, z) -> altura o null; uso(x, z); calle(x0, z0, lado) -> tramos urbanos }
   constructor(obj, sitio, noise, clima = {}) { this.obj = obj; this.s = sitio; this.nz = noise; this.cl = clima; this.H = new Map(); this.cola = []; this.pi = 1e9; this.pj = 1e9; }
   olvida() { for (const k of this.H.keys()) this.obj.quita(k); this.H.clear(); this.pi = 1e9; }
-  paso(X, Z, ms = 1.2, min = 0) { if (!this.ini) { this.ini = true; this.s.empieza?.(); } // siembra lo más cercano primero sin pasarse de ms por fotograma
-    const i0 = Math.floor(X / CEL), j0 = Math.floor(Z / CEL); if (i0 !== this.pi || j0 !== this.pj) { this.pi = i0; this.pj = j0; this.cola = []; for (let j = -RADIO; j <= RADIO; j++) for (let i = -RADIO; i <= RADIO; i++) { const d = i * i + j * j; if (d <= RADIO * RADIO && !this.H.has('c' + (i0 + i) + '_' + (j0 + j))) this.cola.push([d, i0 + i, j0 + j]); } this.cola.sort((a, b) => b[0] - a[0]); for (const [k, [i, j]] of this.H) if (Math.max(Math.abs(i - i0), Math.abs(j - j0)) > FUERA) { this.obj.quita(k); this.H.delete(k); } }
-    if (!((this.nf = (this.nf || 0) + 1) % 30) || this.nf === 1) this.s.fijos?.(X, Z);
+  paso(X, Z, ms = 1.2, min = 0) {
+    if (!Number.isFinite(X) || !Number.isFinite(Z)) return;
+    if (!this.ini) { this.ini = true; this.s.empieza?.(); } // siembra lo más cercano primero sin pasarse de ms por fotograma
+    const i0 = Math.floor(X / CEL), j0 = Math.floor(Z / CEL);
+    // El suelo de otra tesela puede terminar de montarse sin que el coche
+    // se mueva. Rehacer la cola no repite las casillas ya sembradas en H.
+    const nueva = this.s.llegoSuelo?.();
+    if (i0 !== this.pi || j0 !== this.pj || nueva) {
+      this.s.reiniciaEspera?.();
+      this.pi = i0; this.pj = j0; this.cola = [];
+      for (let j = -RADIO; j <= RADIO; j++) for (let i = -RADIO; i <= RADIO; i++) { const d = i * i + j * j; if (d <= RADIO * RADIO && !this.H.has('c' + (i0 + i) + '_' + (j0 + j))) this.cola.push([d, i0 + i, j0 + j]); } this.cola.sort((a, b) => b[0] - a[0]); for (const [k, [i, j]] of this.H) if (Math.max(Math.abs(i - i0), Math.abs(j - j0)) > FUERA) { this.obj.quita(k); this.H.delete(k); } }
+    this.nf = (this.nf || 0) + 1;
+    if (nueva || this.nf === 1 || this.nf % 30 === 0) this.s.fijos?.(X, Z);
     const t = performance.now(); while (this.cola.length && (min-- > 0 || performance.now() - t < ms)) { const [, i, j] = this.cola.pop(), L = this.casilla(i, j); if (!L) continue; const k = 'c' + i + '_' + j; this.H.set(k, [i, j]); if (L.length) this.obj.siembra(k, L); }
   }
   casilla(i, j) { // null si ahí todavía no hay suelo
@@ -93,11 +103,40 @@ export function sitioMapa(M, obj, clima = {}) {
     if (hay('coto')) toca(380, n => { const d = mez(v.id + n * 3) < .5 ? -1 : 1, q = en(n * 380, d * 3.2); if (mez(v.id * 7 + n) < .6 && sirve(q, 1.5)) L.push({ p: 'coto', x: q.x, y: q.y - .05, z: q.z, g: Math.atan2(q.tz * d, -q.tx * d) + r.range(-.25, .25), e: 1, t: 1 }); });
     if (hay('paca')) toca(90, n => { if (mez(v.id * 11 + n * 5) > .3) return; const d = mez(n + v.id) < .5 ? -1 : 1; for (let k = 0, m = 3 + Math.floor(r() * 4); k < m; k++) { const q = en(n * 90 + r.range(-32, 32), d * r.range(13, 42)); if (sirve(q, 6) && (q.uso === 6 || q.uso === 0) && Math.abs((S.dibujo(q.x + 2, q.z) ?? q.y) - q.y) < .3) L.push({ p: 'paca', x: q.x, y: q.y - .06, z: q.z, g: r() * TAU, e: r.range(.95, 1.08), t: r.range(.9, 1.08) }); } });
     if (hay('caseta')) toca(700, n => { const d = mez(n * 9 + v.id) < .5 ? -1 : 1, q = en(n * 700, d * 24); if (mez(v.id * 3 + n * 13) < .45 && sirve(q, 8) && q.uso !== 3 && Math.abs((S.dibujo(q.x + 2.5, q.z + 2.5) ?? q.y) - q.y) < .5) L.push({ p: 'caseta', x: q.x, y: q.y - .22, z: q.z, g: Math.atan2(q.tz * d, -q.tx * d), e: 1, t: 1 }); }); };
+  // Un identificador por tesela pendiente, aunque falten muchas casillas.
+  // El relieve de la tesela ya puede estar en memoria mientras se dibuja el
+  // primer trozo. Esperar al último evita que el mobiliario flote en el aire.
+  const espera = new Set();
+  function montada(id) {
+    const z = M.zonas.get(id);
+    return z?.puesto && !z.falta;
+  }
   return {
-    hay: (x, z) => S.dibujo(x, z) !== null || !!M.zonas.get(M.base.P.tesela(x, z).join('_'))?.puesto, cerca: (x, z, m) => { for (const q of S.G.en(x, z)) if (q.v.br[q.i] !== 2) { const v = q.v, i = q.i, dx = v.x[i + 1] - v.x[i], dz = v.z[i + 1] - v.z[i], t = clamp(((x - v.x[i]) * dx + (z - v.z[i]) * dz) / (dx * dx + dz * dz || 1), 0, 1); if (Math.hypot(x - v.x[i] - dx * t, z - v.z[i] - dz * t) < m + v.pl[i] + v.al[i]) return true; } return false; },
+    hay(x, z) {
+      // Comprobar la casilla completa. Una calle puede atravesar la esquina
+      // de cuatro teselas y el centro solo describe una de ellas.
+      const r = CEL / 2 - 1e-4;
+      const [a, b] = M.base.P.tesela(x - r, z - r);
+      const [c, d] = M.base.P.tesela(x + r, z + r);
+      let lista = true;
+      for (let i = a; i <= c; i++) for (let j = b; j <= d; j++) {
+        const id = i + '_' + j;
+        if (!montada(id)) {
+          espera.add(id);
+          lista = false;
+        }
+      }
+      return lista;
+    },
+    llegoSuelo() {
+      for (const id of espera) if (montada(id)) return true;
+      return false;
+    },
+    reiniciaEspera() { espera.clear(); },
+    cerca: (x, z, m) => { for (const q of S.G.en(x, z)) if (q.v.br[q.i] !== 2) { const v = q.v, i = q.i, dx = v.x[i + 1] - v.x[i], dz = v.z[i + 1] - v.z[i], t = clamp(((x - v.x[i]) * dx + (z - v.z[i]) * dz) / (dx * dx + dz * dz || 1), 0, 1); if (Math.hypot(x - v.x[i] - dx * t, z - v.z[i] - dz * t) < m + v.pl[i] + v.al[i]) return true; } return false; },
     borde(x, z) { let d = 99, n = 0, urb = 0; S.cubre(x, z, (v, i, u, dd, W, A) => { if (v.br[i] === 2) return; const e = dd - W - A; if (v.br[i] === 1) { return; } if (e < d) { d = e; urb = v.urb[i]; } if (v.pr >= 80 && e < 7) n++; }, 17); if (d > 90) return null; R.d = d; R.urb = urb; R.med = n > 1 && d < 5; return R; },
     fijos(X, Z) { // piezas que coloca el worker (hitos, postes SOS, apoyos eléctricos): una zona por cuarto de tesela
-      for (const [id, z] of M.zonas) if (z.obj && z.puesto && !z.sembrado) { z.sembrado = []; const G = new Map(), c = M.base.L / 4; for (const [p, x, y, w, g] of z.obj) { const k = 'eq' + id + '_' + Math.floor(x / c) + '_' + Math.floor(w / c); if (!G.has(k)) G.set(k, []); G.get(k).push({ p, x, y, z: w, g, e: 1, t: 1 }); } for (const [k, l] of G) { obj.siembra(k, l); z.sembrado.push(k); } } else if (z.sembrado && !z.puesto) { for (const k of z.sembrado) obj.quita(k); z.sembrado = null; } },
+      for (const [id, z] of M.zonas) if (z.obj && montada(id) && !z.sembrado) { z.sembrado = []; const G = new Map(), c = M.base.L / 4; for (const [p, x, y, w, g] of z.obj) { const k = 'eq' + id + '_' + Math.floor(x / c) + '_' + Math.floor(w / c); if (!G.has(k)) G.set(k, []); G.get(k).push({ p, x, y, z: w, g, e: 1, t: 1 }); } for (const [k, l] of G) { obj.siembra(k, l); z.sembrado.push(k); } } else if (z.sembrado && !z.puesto) { for (const k of z.sembrado) obj.quita(k); z.sembrado = null; } },
     suelo: (x, z) => S.dibujo(x, z), uso: (x, z) => M.veg?.uso ? M.veg.uso(x, z) : 0,
     suelto(x0, z0, C, r, L, cl) { const ya = new Set(), t0 = M.base.T.get(M.base.P.tesela(x0 + C / 2, z0 + C / 2).join('_')), censo = reales(t0), real = p => (censo.n[p] || 0) >= (MINIMO[p] ?? 1e9), nL = L.length, puestos = verdad(x0, z0, C, r, L, censo); for (const [a, b] of [[.5, .5], [.02, .02], [.98, .02], [.02, .98], [.98, .98]]) for (const { v, i } of S.G.en(x0 + a * C, z0 + b * C)) { const k = v.id * 4096 + i; if (ya.has(k)) continue; ya.add(k); if (v.br[i] || v.mu[i] || v.br[i + 1]) continue; const l = v.s[i + 1] - v.s[i];
       if (v.urb[i]) { for (let n = Math.ceil(v.s[i] / PH); n * PH < v.s[i + 1]; n++) { const t = (n * PH - v.s[i]) / l, cx = lerp(v.x[i], v.x[i + 1], t), cz = lerp(v.z[i], v.z[i + 1], t); if (cx < x0 || cz < z0 || cx >= x0 + C || cz >= z0 + C) continue; let nudo = false; for (const e of [-9, 0, 9]) for (const o of S.D.en(cx + v.tx[i] * e, cz + v.tz[i] * e)) if (Math.hypot(o.x - cx, o.z - cz) < o.r + 5) nudo = true; if (nudo) continue;
