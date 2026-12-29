@@ -73,6 +73,36 @@ async function arrancar() {
     const n = (/ANGLE \([^,]+, (.+?) \(0x/.exec(t)?.[1] || t).replace(/ Direct3D.*|NVIDIA |GeForce | GPU$/g, '').trim(), w = [a?.vendor, a?.architecture].filter(Boolean).join(' '), igual = !a?.vendor || t.toLowerCase().includes(a.vendor); // la vista 3D del panel es WebGL y puede ir por otra gráfica
     return { n: igual ? n : w, lenta: /intel|llvmpipe|swiftshader|basic render|radeon\(tm\) graphics|radeon graphics/i.test(igual ? t : w) }; })();
   let js = 0; if (graf.lenta) di(`El navegador está usando ${graf.n || 'una gráfica lenta'}, no tu tarjeta dedicada. Cámbialo en Windows: Configuración, Pantalla, Gráficos, tu navegador, Alto rendimiento`, 14);
-  if (!q.has('paso')) render.setAnimationLoop(() => { const t = performance.now(), dt = Math.min((t - ant) / 1000, .1); ant = t; S.mover(dt); S.pintar(dt); esc.paso(dt); ui.paso(S, dt); c360?.paso(S.t, pue.est, luces.on && (luces.izq ? -1 : luces.der ? 1 : 0)); pue.camaras(S.Mc, S.t, S.auto ? 1 : esc.ms > 20 ? 3 : 2); js += performance.now() - t; nf++; if (t - tf > 500) { $('fps').textContent = `${Math.round(nf * 1000 / (t - tf))} FPS · ${gpu} · ${graf.n} · ${nivel} ${Math.round(render.domElement.width * img.esc)}×${Math.round(render.domElement.height * img.esc)} · JS ${(js / nf).toFixed(1)} ms`; nf = js = 0; tf = t; } });
+  if (!q.has('paso')) {
+    // Solo se detiene si el conductor lo elige. Un fallo al cargar el
+    // complemento del móvil no impide seguir usando la carretera.
+    let ceder;
+    import('../puente/directo/pausa-usuario.mjs').then(({ pausaParaWaze }) => {
+      ceder = pausaParaWaze(S, $('vista'), (_pausa, t) => {
+        ant = tf = t;
+        nf = js = 0;
+      });
+    }).catch(() => console.warn('La pausa de Waze no está disponible en esta sesión.'));
+
+    render.setAnimationLoop(() => {
+      const t = performance.now();
+      if (ceder?.(t)) return;
+      const dt = Math.min((t - ant) / 1000, .1);
+      ant = t;
+      S.mover(dt);
+      S.pintar(dt);
+      esc.paso(dt);
+      ui.paso(S, dt);
+      c360?.paso(S.t, pue.est, luces.on && (luces.izq ? -1 : luces.der ? 1 : 0));
+      pue.camaras(S.Mc, S.t, S.auto ? 1 : esc.ms > 20 ? 3 : 2);
+      js += performance.now() - t;
+      nf++;
+      if (t - tf > 500) {
+        $('fps').textContent = `${Math.round(nf * 1000 / (t - tf))} FPS · ${gpu} · ${graf.n} · ${nivel} ${Math.round(render.domElement.width * img.esc)}×${Math.round(render.domElement.height * img.esc)} · JS ${(js / nf).toFixed(1)} ms`;
+        nf = js = 0;
+        tf = t;
+      }
+    });
+  }
 }
 arrancar().catch(e => { errores.push(String(e.stack || e)); console.error(e); $('fase').textContent = 'Error: ' + e.message; });
