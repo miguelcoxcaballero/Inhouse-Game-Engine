@@ -109,6 +109,27 @@ function guia(x,z,tramo) {
   ctx.beginPath();ctx.arc(xFin,zFin,2.7,0,2*pi);ctx.fillStyle='#fff';ctx.fill();
 }
 
+function pintarCoches(a) {
+  ctx.lineWidth=1.2;
+  for (let i=0;i<a.length;i+=6) {
+    const largo=Math.max(9,a[i+3]/mpp), ancho=Math.max(5,a[i+4]/mpp);
+    ctx.save();
+    ctx.translate(a[i]/mpp,a[i+1]/mpp);
+    ctx.rotate(a[i+2]);
+    ctx.beginPath();
+    ctx.roundRect(-largo/2,-ancho/2,largo,ancho,Math.min(ancho*.4,2));
+    ctx.strokeStyle='#fff';ctx.stroke();
+    ctx.fillStyle='#416383';ctx.fill();
+    ctx.fillStyle='#c9dded';
+    ctx.fillRect(largo*.12,-ancho*.35,Math.max(1.4,largo*.14),ancho*.7);
+    if (a[i+5]) {
+      ctx.fillStyle='#f16654';
+      ctx.fillRect(-largo*.5,-ancho*.33,2,ancho*.66);
+    }
+    ctx.restore();
+  }
+}
+
 function pintar(m) {
   if (m.base) crearBase(m);
   const {x,z,angulo,rumbo} = m;
@@ -133,6 +154,7 @@ function pintar(m) {
   }
   if (m.ruta!==undefined) ruta=m.ruta;
   if (ruta && Number.isInteger(m.tramo)) guia(x,z,m.tramo);
+  if (m.trafico) pintarCoches(m.trafico);
   ctx.rotate(rumbo);
   ctx.beginPath();ctx.arc(0,0,28,0,pi*2);ctx.fillStyle='#377df025';ctx.fill();
   ctx.beginPath();ctx.moveTo(0,-18);ctx.lineTo(14,14);ctx.lineTo(0,8);ctx.lineTo(-14,14);ctx.closePath();
@@ -142,7 +164,7 @@ function pintar(m) {
   ctx.restore();
   // En un móvil corto la escala se sitúa a la altura de la flecha.
   // Acotarla a su izquierda para todas las combinaciones de zoom.
-  const x0=w<245?10:20, y=h-(h<395?91:123);
+  const x0=w<245?10:20, y=h-(m.trafico?(h<=490?112:145):h<395?91:123);
   const espacio=w/2-x0-32;
   const opciones=[5,10,20,50,100,200,500];
   const largo=Math.min(opciones.find(u=>u/mpp>=48)||500,
