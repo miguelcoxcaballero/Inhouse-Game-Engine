@@ -52,6 +52,21 @@ def exportar(red, destino):
     )
 
 
+def cargar_pesos(red, estado, nombre):
+    """Comprueba antes de copiar nada, también al partir de otra ronda."""
+    esperado = red.state_dict()
+    if not isinstance(estado, dict) or estado.keys() != esperado.keys() or any(
+        not torch.is_tensor(estado[k]) or estado[k].shape != tensor.shape
+        for k, tensor in esperado.items()
+    ):
+        raise SystemExit(
+            "El modelo guardado usa otra arquitectura. Conserva el archivo y "
+            "entrena desde la ronda cero con otra carpeta CARRIL_SALIDAS. "
+            f"Archivo {nombre}"
+        )
+    red.load_state_dict(estado)
+
+
 def ajustar(
     epocas=24,
     lote=64,
@@ -93,7 +108,7 @@ def ajustar(
             raise SystemExit(
                 f"Cambió el conjunto, las épocas o el lote. Conserva los pesos y configura otra carpeta CARRIL_SALIDAS. Archivo {nombre}"
             )
-        red.load_state_dict(p["red"])
+        cargar_pesos(red, p.get("red"), nombre)
         optim.load_state_dict(p["optim"])
         curva.load_state_dict(p["curva"])
         if cuda and p.get("amp"):
@@ -102,9 +117,8 @@ def ajustar(
         print("Reanudación en época", inicio + 1, flush=True)
     elif ronda or base:
         anterior = Path(base) if base else SALIDAS / f"ronda-{ronda - 1}.pt"
-        red.load_state_dict(
-            torch.load(anterior, map_location="cpu", weights_only=True)["red"]
-        )
+        partida = torch.load(anterior, map_location="cpu", weights_only=True)
+        cargar_pesos(red, partida.get("red"), anterior)
     print(f"{len(muestras)} imágenes, ronda {ronda}", flush=True)
     for e in range(inicio, epocas):
         torch.manual_seed(907 + e + 91 * ronda)

@@ -15,6 +15,24 @@ from comun import guardar, leer
 
 
 class Reanudacion(CasoTemporal):
+    def test_pesos_incompatibles_no_modifican_la_red(self):
+        red = torch.nn.Linear(3, 5)
+        copia = {k: v.clone() for k, v in red.state_dict().items()}
+        for rotos in (
+            None,
+            {"weight": torch.zeros(5, 3)},
+            {"weight": torch.zeros(5, 3), "bias": torch.zeros(4)},
+            {"weight": torch.zeros(5, 3), "bias": None},
+        ):
+            with self.subTest(pesos=rotos), self.assertRaisesRegex(SystemExit, "CARRIL_SALIDAS"):
+                ajustar.cargar_pesos(red, rotos, "viejo.pt")
+            for k, v in red.state_dict().items():
+                torch.testing.assert_close(v, copia[k], rtol=0, atol=0)
+        otros = torch.nn.Linear(3, 5).state_dict()
+        ajustar.cargar_pesos(red, otros, "compatible.pt")
+        for k, v in red.state_dict().items():
+            torch.testing.assert_close(v, otros[k], rtol=0, atol=0)
+
     def setUp(self):
         self.aislar(entrenar, evaluar, ajustar, video)
         self.destino = self.salidas / "modelo.onnx"
