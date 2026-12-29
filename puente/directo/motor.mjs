@@ -79,7 +79,7 @@ export async function arrancar({ canvas, gpu, ancho, disco, internet, integrado 
     const leerArranque = sondeoDeArranque(shell, integrado);
     while (!apagado && performance.now() < limite) {
       await esperar(4000);
-      if (!contesta) continue;
+      if (apagado || !contesta) continue;
       const estado = await leerArranque();
       if (/^2000$/m.test(estado) && /^1$/m.test(estado)) {
         const sistema = await shell('getprop ro.build.version.release; getprop ro.product.cpu.abilist');
@@ -157,8 +157,14 @@ export async function arrancar({ canvas, gpu, ancho, disco, internet, integrado 
     await abrir();
   }
 
-  async function apagar(guardar = true) {
-    if (apagado) return;
+  // El cierre puede coincidir con una excepción del arranque. Ambos
+  // caminos deben esperar al mismo stop antes de soltar el disco.
+  let cierre;
+  function apagar(guardar = true) {
+    return cierre ??= detener(guardar);
+  }
+
+  async function detener(guardar) {
     apagado = true;
     clearTimeout(vigilar);
     clearInterval(despertar);
@@ -171,13 +177,18 @@ export async function arrancar({ canvas, gpu, ancho, disco, internet, integrado 
   }
 
   try {
+    // Aunque WebGL o el arranque de Android sigan pendientes, ya existe un
+    // kernel que debe detenerse antes de confirmar el cierre al documento.
+    eventos.puedeParar?.(apagar);
     if (gpu) {
       eventos.fase('Iniciando la aceleración gráfica');
       await vm.gl.load();
+      if (apagado) throw new Error('Arranque cancelado.');
     }
     apagarPantalla = dibujar(vm, canvas, gpu, eventos.pintado, eventos.fallo);
     eventos.fase('Arrancando Android');
     await encendida();
+    if (apagado) throw new Error('Arranque cancelado.');
     eventos.fase('Preparando el teléfono');
     // Si los ajustes no respondieron durante el arranque, aún se puede
     // apagar la radio aquí. El GPS del móvil no necesita Bluetooth.
@@ -185,7 +196,9 @@ export async function arrancar({ canvas, gpu, ancho, disco, internet, integrado 
       await shell('if [ "$(settings get global bluetooth_on)" != 0 ]; then cmd bluetooth_manager disable; fi', 30000)
         .catch(() => eventos.aviso('Si Android muestra un error de Bluetooth, pulsa Atrás.'));
     }
+    if (apagado) throw new Error('Arranque cancelado.');
     await teclado.despertar();
+    if (apagado) throw new Error('Arranque cancelado.');
     despertar = setInterval(() => teclado.despertar(), 20000);
     // Ajustes de este Android virtual. No se cambian permisos de aplicaciones.
     await shell('cmd locale set-app-locales com.android.permissioncontroller --user 0 --locales es-ES; ' +

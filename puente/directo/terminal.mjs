@@ -12,8 +12,12 @@ let iniciado = 0, imagenes = 0, gps = false, escritos = 0, posiciones = 0;
 let inicioMuestra, antesImagenes = 0, antesGPS = 0, antesPosiciones = 0;
 let retraso = 0, pausa = 0, relojImagen = 0, enPausa = false;
 
+// Un único teléfono por worker. La función de cierre llega antes que
+// Android para poder apagar incluso en la espera de la gráfica.
+const cierre = Promise.withResolvers();
 const eventos = {
   fase, aviso, fallo,
+  puedeParar: cierre.resolve,
   falta: () => enviar('falta'),
   instalado: (version, nueva) => enviar('instalado', { version, nueva, guardado }),
   actividad: abierta => enviar('actividad', { abierta }),
@@ -95,9 +99,13 @@ async function iniciar(m) {
   intervalo = setInterval(medir, 30);
   try {
     movil = await arrancar(m, eventos);
-    if (terminando) return movil.apagar();
+    cierre.resolve(movil.apagar);
+    if (terminando) return;
     if (puesto) movil.gps.posicion(puesto);
     await movil.paquete(m.archivo);
+  } catch (e) {
+    cierre.resolve(null);
+    if (!terminando) throw e;
   } finally { preparando = false; }
 }
 
@@ -130,13 +138,16 @@ async function mensaje({ data: m, ports }) {
       if (typeof m.v === 'string' && m.v.length <= 180) movil?.teclado.entrada(m);
       break;
     case 'soltar': movil?.teclado.soltar('sim:'); break;
-    case 'apagar':
+    case 'apagar': {
       terminando = true;
       clearInterval(intervalo);
       recibir(null);
-      await movil?.apagar();
+      const parar = movil?.apagar ?? (preparando && await cierre.promise);
+      if (parar) await parar();
+      else guardado = false;
       enviar('apagado', { guardado });
       break;
+    }
   }
 }
 self.onmessage = e => mensaje(e).catch(error => {
