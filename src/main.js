@@ -131,13 +131,13 @@ async function arrancar() {
 
     render.setAnimationLoop(() => {
       if (visor?.revisar()) return dibujar();
-      if (!cargandoVisor && (S.movil?.dir?.gps || S.movil?.dir?.puerto)) {
+      if (!cargandoVisor && (S.movil?.dir?.gps || S.movil?.dir?.marco || S.movil?.dir?.puerto)) {
         cargandoVisor = true;
         import('../puente/directo/vista-mapa.mjs').then(({ vistaMapa }) => {
           visor = vistaMapa(S,t => {
             ritmo?.pausa(t);
             reiniciar(t);
-          });
+          }, () => pausa);
         }).catch(() => console.warn('Se mantiene el GPS lateral.'));
       }
       if (ritmo) return ritmo.cuadro();
