@@ -59,6 +59,10 @@ export class Publico {
         <button id="waze" type="button">Waze</button>
         <button id="gps" type="button">GPS del coche</button>
       </div>
+      <label id="preferencia" hidden title="Al conducir a mano, actualiza el GPS entre imágenes. El contador mide dibujos del mapa o envíos al móvil. No indica los FPS de Waze.">
+        <input id="ritmo" type="checkbox" aria-describedby="efecto">
+        <span><b id="turno">Priorizar el GPS</b><small id="efecto">El juego puede ir más lento.</small></span>
+      </label>
       <section id="android" aria-label="Waze en Android">
         <p id="aviso" role="status">Preparando el móvil…</p>
         <button id="retry" hidden>Reintentar</button>
@@ -92,6 +96,10 @@ export class Publico {
     const $ = id => raiz.getElementById(id);
     this.$ = $;
     this.plano = new Plano(raiz,donde);
+    $('ritmo').addEventListener('click',e => { if (e.detail) e.currentTarget.blur(); });
+    $('ritmo').addEventListener('keydown',e => {
+      if (e.code === 'Space') e.stopPropagation();
+    });
     $('gps').onclick = () => this.modo(true);
     // Preparar las indicaciones al ver el plano, incluso si se pierde la
     // conexión antes del primer toque. Waze no depende de este módulo.
