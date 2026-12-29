@@ -1,9 +1,9 @@
 // Vegetación mediterránea: árboles con ramas escaneadas, niveles de detalle e impostores dibujados al cargar.
 import * as THREE from 'three';
-import { texture, uv, vec2, vec3, vec4, float, attribute, fwidth, max, log2, normalMap, smoothstep, cameraPosition, cameraViewMatrix, positionLocal, positionWorld, sin, time, mix, normalWorldGeometry, dot, atan, cos, floor, fract, step, uniform, Fn, Discard, varyingProperty, normalLocal, normalGeometry, interleavedGradientNoise, screenCoordinate } from 'three/tsl';
+import { materialAlphaTest, texture, uv, vec2, vec3, vec4, float, attribute, fwidth, max, log2, normalMap, smoothstep, cameraPosition, cameraViewMatrix, positionLocal, positionWorld, sin, time, mix, normalWorldGeometry, dot, atan, cos, floor, fract, step, uniform, Fn, Discard, varyingProperty, normalLocal, normalGeometry, interleavedGradientNoise, screenCoordinate } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { T, capa, matNodo, mate, ruido, geo } from './base.js';
-import { SOL, H } from './cielo.js';
+import { SOL, H, uVista } from './cielo.js';
 import { uCam } from './suelo.js';
 import { rng, clamp, lerp, sstep, TAU } from '../util.js';
 export const A2C = { v: true };
@@ -148,6 +148,14 @@ function matHoja(tex, tam, rel) {
   // cada hoja con su inclinación: la copa deja de sombrearse como una bola lisa
   const V = positionWorld.sub(cameraPosition).normalize(), S = S3(), N = normalWorldGeometry.add(vec3(q.x.sub(.5), q.y.sub(.5).mul(.7), q.x.sub(q.y).mul(.7)).mul(1.5)).normalize(), r = ruido(positionWorld.xz.div(90)), r2 = ruido(positionWorld.xz.div(6.1).add(positionWorld.y.div(9)));
   m.opacityNode = recorte(t.a, tam, .15).mul(trama().sub(paso()).mul(4).add(.5).clamp(0, 1)); // cerca del límite se deshace en trama mientras aparece el impostor
+  // Con MSAA, Three añade al corte la variación de opacidad entre los
+  // píxeles vecinos. Al desplazar la cámara un píxel cambia ese grupo de
+  // vecinos. Centramos la transición para mantener el contorno de la hoja.
+  if (m.alphaToCoverage) m.alphaTestNode = Fn(({ renderer }) => {
+    if (!m.alphaToCoverage || renderer.currentSamples < 2) return materialAlphaTest;
+    const corte = float(0.74).sub(fwidth(m.opacityNode).mul(0.5)).max(.10);
+    return uVista.greaterThan(.5).select(corte, materialAlphaTest);
+  })();
   const col = t.rgb.mul(vec3(r2.r.sub(.5).mul(.55).add(1), r2.g.sub(.5).mul(.16).add(1), r2.b.sub(.5).mul(.30).add(1))); m.colorNode = col.mul(mix(.30, 1.22, h.x)).mul(h.y.mul(.42).add(.68)).mul(r.r.mul(.4).add(.80)); m.roughnessNode = float(.60);
   // luz que atraviesa la hoja: más amarilla, solo por fuera de la copa, y mucho más fuerte mirando hacia el sol
   const tras = dot(N, S).negate().max(0).mul(.34).add(dot(V, S).max(0).pow(5).mul(.30)); m.emissiveNode = col.mul(vec3(1.25, 1.28, .42)).mul(tras).mul(h.x.mul(h.x)).mul(q.z).mul(DIA).add(luzMin(col, h.x));
