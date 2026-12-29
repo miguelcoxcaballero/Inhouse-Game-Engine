@@ -95,7 +95,7 @@ function tramoSuave(road, sentido, azar) {
   return mejor;
 }
 
-export async function foto(indice, ampliar=false) {
+export async function foto(indice, ampliar=false, seleccionar=null) {
   const {road, coche, tra, sens, cielo, veg} = window.sim;
   const r = rng((indice+1)*65537+road.seed*98747);
   const a = rng((indice+7)*15551+road.seed*34769);
@@ -136,6 +136,7 @@ export async function foto(indice, ampliar=false) {
   const sol = cielo.H?.sol[1] ?? intensidad;
   if (!cielo.H) cielo.sol.intensity = sol;
   const cola = a()<.21, conTrafico = cola || r()<.69;
+  if (seleccionar && !seleccionar(road,{s,sentido,carril,conTrafico})) return null;
   const coches = [];
   let dist = cola ? a.range(3.9,10.8) : r.range(11,48);
   for (let i=0;i<tra.v.length;i++) {

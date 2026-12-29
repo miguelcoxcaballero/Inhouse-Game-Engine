@@ -37,6 +37,7 @@ class Estatico(SimpleHTTPRequestHandler):
             "estilo.css",
             "modelos/lista.json",
             "entrenar/captura.js",
+            "entrenar/contrastes.js",
             "entrenar/leer.js",
             "entrenar/banco.js",
         ):

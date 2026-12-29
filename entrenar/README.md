@@ -91,6 +91,20 @@ Dentro de la carpeta de resultados de cada evaluación, abre `comparar.html` jun
 - En `cruces_15` se cuenta en cuántas fotos aciertan ambos métodos, solo la red, solo el clásico o ninguno. Se informa también de las fotos sin referencia completa. Se aplica el mismo criterio de dos marcas a menos de 20 cm de error por lado a 15 m. La tabla separa las semillas del simulador y las distintas condiciones de circulación. Una mejora global puede coincidir con una pérdida de aciertos en un escenario concreto.
 - Cada detector incluye `decisiones_15` para el total y para los grupos `despejada_15` y `tapada_15`. Las dos últimas categorías solo se asignan con geometría completa y cajas de tráfico. Se calcula la intersección del rayo con esas cajas a la altura de imagen exacta para 15 m, entre filas si hace falta. Basta una marca propia oculta para pertenecer a `tapada_15`. Una respuesta exige las dos predicciones. La suma de abstenciones y respuestas con error de al menos 20 cm en alguna marca coincide con los fallos de la métrica principal. Los casos sin referencia suficiente siguen excluidos.
 
+### Prueba adicional de túnel, obras y señalización de salida
+
+Tras preparar el entorno, puedes repetir la prueba desde PowerShell.
+
+```powershell
+.\entrenar\.venv\Scripts\python.exe entrenar\contrastes.py
+```
+
+Usa `--software` en equipos sin aceleración y `--modelo` si el ONNX está en otra ruta. Con `--solo-captura` guarda las vistas y con `--solo-evaluar` las reutiliza. Puedes retomar una captura interrumpida con el mismo comando.
+
+El script recorre autovía sin tráfico en el carril izquierdo y conserva 20 cámaras por semilla. Usa la 193 al mediodía, la 197 por la tarde y la 199 al anochecer. Por cada posición conserva la toma original y repite el dibujo con tres cambios independientes en la escena. El túnel introduce bóveda, iluminación y sombra, las obras cierran el carril vecino con conos y barreras y la señal de salida incluye una divergencia pintada hacia el arcén. La salida representa la aproximación a la señal, sin ramal transitable. La cámara y las referencias de las marcas propias se mantienen fijas.
+
+Estas 240 capturas sintéticas se guardan en `entrenar/datos/contrastes/`. No se usan para entrenar y no se suman a las 600 de evaluación ni a las 300 del vídeo. Se verifica la integridad de cada grupo y se rechazan duplicados incluso al cambiar los metadatos de un JPEG. En `entrenar/salidas/contrastes/resumen.json`, `frente_a_control` cuenta qué decisiones a 15 m se pierden y se ganan en las mismas 60 cámaras. La primera de cada semilla se muestra en un JPEG comparativo. El grupo permite estudiar si la escena distrae al detector. No mide la conducción en túneles reales ni el seguimiento de desvíos con nuevas marcas.
+
 ### Pintura deteriorada y cambios de firme
 
 En las capturas del simulador, antes de la variación de encuadre, el entrenamiento solicita desgaste de pintura con probabilidad del 31 % y variaciones del asfalto con probabilidad del 35 %. Ambas pueden coincidir. Se elige un efecto de cada grupo al azar con una secuencia reproducible por época y muestra. El módulo firme.py trabaja sobre una copia de la imagen a 320 × 180. Si no encuentra suficiente calzada de referencia, devuelve la copia intacta. Mantiene las etiquetas y deja fuera el vídeo, el visor, el piloto y las semillas finales de prueba.
