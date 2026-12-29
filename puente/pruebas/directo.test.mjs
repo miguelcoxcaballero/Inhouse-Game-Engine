@@ -64,7 +64,7 @@ test('la ficha guarda únicamente la versión, el motor y la fecha', () => {
   } finally { Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: previo }); }
 });
 
-test('en CPU readFrame entrega RGBA, reutiliza memoria y omite imágenes repetidas', {timeout: 3000}, async () => {
+test('el modo guest del SDK npm mantiene los colores de WebGL sin repetir ni reservar otra imagen', {timeout: 3000}, async () => {
   const fotos = [];
   let secuencia = 0, previo, terminar;
   const listo = new Promise(ok => { terminar = ok; });
@@ -74,7 +74,9 @@ test('en CPU readFrame entrega RGBA, reutiliza memoria y omite imágenes repetid
       assert.equal(salida, previo);
       const data = salida ?? new Uint8ClampedArray(4);
       previo = data;
-      data.set([++secuencia > 2 ? 31 : 212,50,14,255]);
+      // Píxeles medidos en los dos modos del mismo teléfono, con el
+      // botón de continuar y el icono de ubicación visibles en Waze.
+      data.set(++secuencia > 2 ? [50,214,253,255] : [255,153,0,255]);
       return { data, width:1, height:1 };
     },
   };
@@ -87,7 +89,7 @@ test('en CPU readFrame entrega RGBA, reutiliza memoria y omite imágenes repetid
   }, assert.fail);
   try { await listo; } finally { cerrar(); }
   assert.equal(secuencia,3);
-  assert.deepEqual(fotos,[[212,50,14,255],[31,50,14,255]]);
+  assert.deepEqual(fotos,[[0,153,255,255],[253,214,50,255]]);
 });
 
 test('la lectura XRGB se interrumpe al cerrar antes de recibir otro fotograma', async () => {

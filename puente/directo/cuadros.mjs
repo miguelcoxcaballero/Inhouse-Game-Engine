@@ -3,8 +3,8 @@
 const pausa = ms => new Promise(ok => setTimeout(ok, ms));
 
 export function convertir(origen, destino) {
-  // El emulador escribe XRGB (B, G, R, X en memoria). Comparar en el mismo
-  // recorrido evita publicar como novedad una lectura del mismo fotograma.
+  // Orden de entrada B, G, R, X. Comparar durante la conversión evita
+  // publicar como novedad una lectura repetida del mismo fotograma.
   let cambios = 0;
   for (let i = 0; i < destino.length; i++) {
     const p = origen[i];
@@ -71,8 +71,9 @@ export function dibujar(vm, canvas, acelerado, presentar, fallo) {
         else await pausa(15);
       } else {
         const inicio = performance.now();
-        // La distribución de npm convierte a RGBA dentro de readFrame.
-        // Mantén ese búfer separado del último dibujo para comparar píxeles.
+        // En modo guest del disco 30fe613b, readFrame del SDK npm fijado
+        // entrega B, G, R y alfa. Se verificó contra el mismo Android en
+        // WebGL. Se puede reciclar su búfer, a diferencia de readRawFrame.
         const f = crudo ? await vm.readRawFrame() : await vm.readFrame(reutilizable);
         if (fin) return;
         if (!f) {
@@ -91,16 +92,8 @@ export function dibujar(vm, canvas, acelerado, presentar, fallo) {
           }
           // La vista compartida solo es válida hasta la siguiente lectura.
           const src = new Uint32Array(data.buffer, data.byteOffset, width * height);
-          let cambio;
-          if (crudo) cambio = convertir(src, salida);
-          else {
-            reutilizable = data;
-            let k = 0;
-            while (k < src.length && src[k] === salida[k]) k++;
-            cambio = k < src.length;
-            if (cambio) salida.set(src);
-          }
-          if (cambio) {
+          if (!crudo) reutilizable = data;
+          if (convertir(src, salida)) {
             ctx.putImageData(imagen, 0, 0);
             presentar();
           }
