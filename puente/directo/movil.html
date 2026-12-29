@@ -14,12 +14,14 @@
   <main>
     <section id="previo">
       <div id="pasos">
-        <svg class="icono" width="46" height="46" viewBox="0 0 48 48" aria-hidden="true">
-          <rect x="1" y="1" width="46" height="46" rx="15" fill="#204edb"/>
-          <path d="M25 9L38 37 25 31 11 37Z" stroke="#fff" stroke-width="2.8" stroke-linejoin="round" fill="none" transform="rotate(18 24 24)"/>
-        </svg>
-        <h1>Waze</h1>
-        <p id="descripcion">Elige tu APK y espera. Lo demás se hace solo.</p>
+        <div class="cabecera">
+          <svg class="icono" width="38" height="38" viewBox="0 0 48 48" aria-hidden="true">
+            <rect x="1" y="1" width="46" height="46" rx="15" fill="#204edb"/>
+            <path d="M25 9L38 37 25 31 11 37Z" stroke="#fff" stroke-width="2.8" stroke-linejoin="round" fill="none" transform="rotate(18 24 24)"/>
+          </svg>
+          <h1>Waze</h1>
+        </div>
+        <p id="descripcion">Elige tu APK, APKM o XAPK. Se lee en este navegador.</p>
         <p id="guardada" hidden></p>
         <input id="archivos" type="file" accept=".apk,.apkm,.xapk" hidden>
         <progress id="barra" max="100" hidden></progress>
@@ -27,16 +29,21 @@
         <p id="error" role="alert" hidden></p>
         <p id="caida" role="status" hidden></p>
         <button id="arrancar" class="principal" type="button" disabled>Cargar Waze</button>
-        <p id="conectado" hidden>Internet de Waze: conectado · <button id="quitar" class="enlace" type="button">Quitar</button></p>
-        <form id="limite" novalidate>
-          <strong>Falta el internet de Waze</strong>
-          <p>Sin él, Waze se abre sin mapa ni rutas. Se pone una sola vez y es gratis:</p>
-          <ol>
-            <li><a href="https://deploy.workers.cloudflare.com/?url=https://github.com/miguelcoxcaballero/Inhouse-Game-Engine/tree/simulador-conduccion/puente/rele" target="_blank" rel="noopener noreferrer">Crear mi conexión en Cloudflare</a></li>
-            <li>Pega aquí la dirección que te dé:</li>
-          </ol>
-          <div><input id="rele" type="text" inputmode="url" placeholder="https://….workers.dev" aria-label="Dirección de Cloudflare" maxlength="200" autocomplete="off" spellcheck="false"><button id="conectar">Conectar</button></div>
-          <p id="resultado" role="status" hidden></p>
+        <p id="sistema" hidden></p>
+        <p id="conectado" hidden>Conexión guardada · <button id="quitar" class="enlace" type="button">Quitar</button></p>
+        <form id="limite" novalidate aria-label="Internet dentro de Android">
+          <strong>Waze sin conexión</strong>
+          <p>La app se abre sin mapa ni rutas. Para usarlos, conecta Android a internet.</p>
+          <details id="red">
+            <summary>Configurar conexión</summary>
+            <p>Usa solo tu propia conexión de Cloudflare o una que sea de confianza. Su operador puede ver a qué servidores se conecta Android.</p>
+            <ol>
+              <li><a href="https://deploy.workers.cloudflare.com/?url=https://github.com/miguelcoxcaballero/Inhouse-Game-Engine/tree/simulador-conduccion/puente/rele" target="_blank" rel="noopener noreferrer">Crear mi conexión en Cloudflare</a></li>
+              <li>Pega la dirección que te dé.</li>
+            </ol>
+            <div><input id="rele" type="text" inputmode="url" placeholder="https://….workers.dev" aria-label="Dirección de Cloudflare" maxlength="200" autocomplete="off" spellcheck="false"><button id="conectar">Conectar</button></div>
+            <p id="resultado" role="status" hidden></p>
+          </details>
         </form>
         <button id="cambiar" class="texto" type="button" hidden>Actualizar Waze</button>
         <button id="reintentar" type="button" hidden>Volver a intentar</button>
@@ -48,7 +55,7 @@
           <label>Resolución
             <select id="ancho"><option value="360">360 × 780</option><option value="432">432 × 936</option><option value="540">540 × 1170</option></select>
           </label>
-          <p>El arranque puede tardar varios minutos. La primera vez se bajan unos 840 MB. Si no caben en este navegador, Android funciona igual sin guardarse. Usa Chrome o Edge de escritorio.</p>
+          <p>Usa Chrome o Edge de escritorio. Deja unos 5 GB libres en el disco. Waze se conserva en este perfil mientras el navegador mantenga los datos del sitio.</p>
           <button type="button" id="borrar" hidden>Borrar el Android guardado</button>
         </details>
       </div>
