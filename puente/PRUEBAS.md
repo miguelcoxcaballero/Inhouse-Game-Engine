@@ -26,11 +26,42 @@ El tiempo comienza al elegir el archivo con **Cargar Waze** o al pulsar **Abrir 
 - Con la cuota normal de Chromium en `b08edac` se descargaron 843.556.945 bytes de Android en 116,8 s. Se verificaron los 123 archivos y ninguno se pidió dos veces. Unos 438 s correspondieron al arranque de Android y 126 s al tramo de verificación e instalación final del paquete. Se vio el logo y un minuto después la explicación del permiso. El máximo de almacenamiento observado fue de 1323,2 MiB durante la descarga y tras apagar quedaron 995,1 MiB, incluidos 178,2 MiB en IndexedDB. Durante este ensayo también se estaban preparando datos del simulador y probando otra compresión en segundo plano.
 - **Fallo con poco espacio físico.** En la vuelta al perfil anterior, a los 299 s de la prueba el sitio ocupaba 1.043.872.286 bytes. Cinco segundos después Chromium indicaba cero bytes para la caché, IndexedDB y los registros de los service workers. Antes de desaparecer los datos quedaban unos 2 GB libres en la unidad. La cuota del navegador era de 20.262.115.737 bytes. La pérdida de los datos interrumpió el arranque. La cuota anunciada por la web y la reserva temporal no garantizan la conservación del teléfono cuando se llena el disco.
 
+### Volver con el juego abierto
+
+Se cargó [la URL pública del móvil](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/?movil=1) en una sola pestaña. Se usó el mismo perfil de escritorio con la instalación de Waze 1030763 en dos ocasiones. En ambas, la calidad guardada del juego era baja. El renderizador WebGL2 usó Mesa llvmpipe a 1240 × 770. Se pulsó **Abrir Waze** después del selector de ciudad.
+
+| Versión al entrar | Pausa del juego | Hasta la actividad | Pico PSS del navegador | De Apagar a la confirmación de Abrir Waze |
+| --- | --- | ---: | ---: | ---: |
+| `4f10b09` | Ninguna | 937,4 s | 6672,6 MiB | 17,4 s |
+| `184b7b0` | Desde los 9,9 s | 167,0 s | 6604,2 MiB | 10,9 s |
+
+En la primera visita, Android mostró «IU del sistema no responde». En la segunda se vio el logotipo al detectar la actividad y la explicación del permiso en la siguiente captura. Mientras se mantuvo la pausa voluntaria, el tiempo del coche marcó 4,0741 s antes y después de 232,3 s de reloj. Al **Reanudar**, avanzó hasta 6,0040 s durante los siguientes 13,6 s. El juego siguió por debajo de la velocidad normal en este equipo.
+
+En las dos visitas se abrió **GPS del coche** y se volvió a Waze. Al pulsar **M** dos veces siguió el mismo documento del teléfono. No aparecieron el selector de archivos ni el instalador de Windows. No hubo descargas de Android ni peticiones al PC. Se confirmó un solo disco guardado tras el primer clic en **Apagar**. Las versiones y la carga del equipo variaron entre visitas. Con estas dos muestras no se puede atribuir toda la diferencia a la pausa ni predecir la velocidad de una RTX 3070.
+
+### Recuperación de la primera instalación
+
+En una copia de la versión `184b7b0` servida en local, se cerró el navegador después de guardar el paquete y antes de descargar Android. El perfil de pruebas estaba vacío al empezar. Se usó el motor original. El código de la prueba registró la fase de cierre y el estado del almacenamiento. Se omitió la escena 3D para aislar el móvil.
+
+- Tras abrir el mismo perfil, **Continuar instalación** completó la instalación y la verificación sin volver a elegir el paquete. Apareció el logotipo a los 472,12 s. Se recibieron 123 recursos de Android, 804,48 MiB. La copia temporal se retiró al confirmar la instalación.
+- Tras volver a cerrar y abrir, **Abrir Waze** llegó al logotipo a los 240,93 s sin seleccionar archivo, instalar ni volver a descargar Android. Quedaba un solo disco.
+- Los dos tiempos van desde la selección del botón hasta la primera detección de Waze. No incluyen el tiempo de la visita interrumpida ni indican que la navegación funcione sin internet.
+
 ### Instalación conservada y pantalla táctil
 
 También se probó la [portada sin parámetros](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/) en `3085a83`, a 1250 × 770, con el bucle de conducción normal y calidad baja. En un perfil nuevo se cerró el selector de lugar y se pulsó **M**. El teléfono mostró **Cargar Waze**. Se observaron los cambios del panel desde la carga de la página. El instalador de Windows no llegó a ser visible y tampoco se abrieron otras pestañas, conexiones WebSocket o descargas de Android antes de elegir el APK.
 
 La prueba `pruebas/portada.py` se ejecutó en `4f10b09` con `--software` y perfiles vacíos independientes. En la portada sin parámetros se usó **M**. En la entrada con `?movil=1` se interrumpió la primera petición de `puente/directo/publico.mjs` y se pulsó **Reintentar**. Ambas visitas terminaron en **Cargar Waze** con el teléfono aislado dentro de la misma página. No aparecieron el botón de Windows, conexiones al PC, pestañas adicionales ni descargas de Android.
+
+En `e078b69` se repitieron la portada con **M** y el enlace con el móvil abierto. También se ensayó un marcador antiguo con puerto y fragmento `#juego`. Al elegir **Usar Waze en esta web** se eliminó solo el parámetro del puerto. Se provocó un fallo al descargar `plano.mjs`, y **Reintentar** recuperó el panel en la misma pestaña. Los tres perfiles, nuevos e independientes, llegaron a **Cargar Waze** sin mostrar el instalador de Windows ni abrir conexiones con el PC. Esta comprobación termina antes de pedir el APK.
+
+Para repetir los tres accesos con Playwright de Python y Chromium, ejecuta desde `puente` estos comandos. Se puede omitir `--software` en equipos con aceleración gráfica. Las capturas opcionales se guardan en la carpeta local `capturas`.
+
+```powershell
+python pruebas/portada.py --software --captura
+python pruebas/portada.py --software --movil --corte --captura
+python pruebas/portada.py --software --marcador --corte-plano --captura
+```
 
 En la primera visita de la serie `8470db7`, el navegador partía con 5,7 GiB libres en la unidad. Tardó 88,3 s en descargar y verificar 123 archivos de Android. Se vieron el logotipo y la explicación del permiso. Se apagó el teléfono y se cerró Chromium. Al volver se abrió **Waze** sin elegir archivos, instalar la app ni descargar bloques de Android. Los botones del marco respondían, pero al arrastrar dentro de Android se produjo `vm.evdev.touch is not a function`.
 
