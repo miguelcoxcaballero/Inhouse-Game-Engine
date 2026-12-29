@@ -59,11 +59,15 @@ export class Publico {
         <button id="waze" type="button">Waze</button>
         <button id="gps" type="button">GPS del coche</button>
       </div>
+      <div id="opcionesGPS">
       <label id="preferencia" hidden title="Al conducir a mano, actualiza el GPS entre imágenes. El contador mide dibujos del mapa o envíos al móvil. No indica los FPS de Waze.">
         <input id="ritmo" type="checkbox" aria-describedby="efecto">
         <span><b id="turno">Priorizar el GPS</b><small id="efecto">El juego puede ir más lento.</small></span>
       </label>
+      <button id="juntos" hidden type="button" title="Ver Waze y el GPS del coche a la vez. El dibujo 3D queda en pausa.">Waze + GPS</button>
+      </div>
       <section id="android" aria-label="Waze en Android">
+        <div id="conectado" role="status" hidden></div>
         <p id="aviso" role="status">Preparando el móvil…</p>
         <button id="retry" hidden>Reintentar</button>
       </section>
@@ -165,6 +169,9 @@ export class Publico {
         this.marco.onerror = this.esperar().fallo;
       } else if (m.k === 'android.foco') {
         window.focus();
+        // El móvil devuelve «ocultar» a false cuando se pulsa Escape.
+        // Los toques devuelven el foco sin enviar ese campo.
+        if (m.ocultar===false && this.plano.conAndroid) this.cerrarVista?.();
         if (m.ocultar) window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyM',key:'m'}));
       }
     });
@@ -250,7 +257,8 @@ export class Publico {
     const $ = this.$;
     $('gps').setAttribute('aria-pressed',String(gps));
     $('waze').setAttribute('aria-pressed',String(!gps));
-    $('android').hidden = gps; $('mapa').hidden = !gps;
+    $('android').hidden = gps && !this.plano.conAndroid;
+    $('mapa').hidden = !gps;
     this.plano.mostrar(this.activo && gps);
     if (this.activo && gps && !this.plano.guia) this.prepararGuia();
     if (!gps && this.activo && !this.marco && !this.cargando) this.cargar();
