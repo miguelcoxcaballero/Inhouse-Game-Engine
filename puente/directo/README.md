@@ -26,6 +26,14 @@ En la vista lateral puedes elegir **Priorizar el GPS** con la guía del juego o 
 5. Pulsa **Apagar** para guardar. Si el móvil indica **Guardado**, en visitas posteriores pulsa **Abrir Waze** en el mismo sitio y perfil del navegador. Se comprueba la instalación al iniciar y solo se usa el instalador si eliges otro paquete. **Poner otro APK** permite sustituirlo por una versión con la misma firma.
 6. Si necesitas liberar espacio, abre **Opciones de Android** y pulsa **Borrar el Android guardado**. Confirma solo si también quieres eliminar los datos de las aplicaciones de este móvil. Los datos pueden perderse al limpiar el sitio, usar modo privado, cambiar de dominio o por falta de espacio. No se sincronizan entre dispositivos.
 
+### Usar Waze y el GPS juntos
+
+1. Si pausaste el juego durante el arranque, pulsa **Reanudar**. Deja abierto el móvil, desactiva el piloto y cierra la cámara 360. La ventana debe tener al menos 920 × 500 píxeles disponibles para el juego. Si el botón no aparece, prueba a maximizar la ventana y a restablecer el zoom del navegador con **Ctrl + 0**.
+2. Pulsa **Waze + GPS**. A la izquierda puedes marcar un destino en el GPS del juego. A la derecha sigues viendo el mismo Android. Puedes tocar su pantalla. El destino de la guía del simulador se mantiene separado de las rutas de Waze.
+3. Pulsa **Volver al 3D** o **Esc** para recuperar la carretera y la pestaña del móvil que tenías abierta. Si estás eligiendo destino, el primer **Esc** cancela la selección. Al hacer la ventana más pequeña de lo necesario se recupera la vista lateral.
+
+Con el mapa y Android juntos se detiene el dibujo 3D y el de las cámaras. El coche se sigue moviendo. Si quieres quedarte parado, frena antes de cambiar de vista. El teléfono conserva su canal de GPS. [Resultados con la aplicación abierta](../PRUEBAS.md#waze-y-el-plano-en-la-misma-ventana).
+
 ### Si se interrumpe la primera instalación
 
 Abre de nuevo el móvil en el mismo perfil del navegador. La opción depende de lo que se haya podido guardar.
