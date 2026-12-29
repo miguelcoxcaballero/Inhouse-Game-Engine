@@ -28,13 +28,14 @@ El tiempo comienza al elegir el archivo con **Cargar Waze** o al pulsar **Abrir 
 
 ### Volver con el juego abierto
 
-Se cargó [la URL pública del móvil](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/?movil=1) en una sola pestaña. Se usó el mismo perfil de escritorio con la instalación de Waze 1030763 en tres ocasiones. En las tres, la calidad guardada del juego era baja. El renderizador WebGL2 usó Mesa llvmpipe a 1240 × 770. Se pulsó **Abrir Waze** después del selector de ciudad.
+Se cargó [la URL pública del móvil](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/?movil=1) en una sola pestaña. Se usó el mismo perfil de escritorio con la instalación de Waze 1030763 en cuatro ocasiones. En las cuatro, la calidad guardada del juego era baja. El renderizador WebGL2 usó Mesa llvmpipe a 1240 × 770. Se pulsó **Abrir Waze** después del selector de ciudad.
 
 | Versión al entrar | Pausa del juego | Hasta la actividad | Pico PSS del navegador | De Apagar a la confirmación de Abrir Waze |
 | --- | --- | ---: | ---: | ---: |
 | `4f10b09` | Ninguna | 937,4 s | 6672,6 MiB | 17,4 s |
 | `184b7b0` | Desde los 9,9 s | 167,0 s | 6604,2 MiB | 10,9 s |
 | `814dcfe` | Desde los 8,2 s | 160,3 s | 6543,2 MiB | 7,3 s |
+| `2d60609` | Desde los 5,0 s | 156,6 s | 6538,9 MiB | 11,9 s |
 
 En la primera visita, Android mostró «IU del sistema no responde». En la segunda se vio el logotipo al detectar la actividad y la explicación del permiso en la siguiente captura. Mientras se mantuvo la pausa voluntaria, el tiempo del coche marcó 4,0741 s antes y después de 232,3 s de reloj. Al **Reanudar**, avanzó hasta 6,0040 s durante los siguientes 13,6 s. El juego siguió por debajo de la velocidad normal en este equipo.
 
@@ -42,7 +43,7 @@ En la tercera visita se mantuvo el coche parado durante 227,3 s de reloj. Se vio
 
 Tras **Reanudar**, se seleccionó **Priorizar el GPS** y se pulsó W. El juego cambió de posición 420 veces en 18,512 segundos de reloj, 4,054 s del simulador. Se enviaron 428 mensajes al teléfono. El receptor virtual registró una mediana de 28,3 escrituras por segundo y llegó a 30 en cinco de 15 lecturas. El error absoluto mediano de la velocidad respecto a la lectura del juego más próxima fue 0,23 km/h. Estas escrituras no miden cuántas posiciones llegó a leer la app. Durante esas lecturas no cambió la pantalla de permisos.
 
-En las tres visitas se abrió **GPS del coche** y se volvió a Waze. Al pulsar **M** dos veces siguió el mismo documento del teléfono. No aparecieron el selector de archivos ni el instalador de Windows. No hubo descargas de Android ni peticiones al PC. Se confirmó un solo disco guardado tras el primer clic en **Apagar**. Las versiones y la carga del equipo variaron entre visitas. Con estas tres muestras no se puede atribuir toda la diferencia a la pausa ni predecir la velocidad de una RTX 3070.
+En las cuatro visitas se abrió **GPS del coche** y se volvió a Waze. Al pulsar **M** dos veces siguió el mismo documento del teléfono. No aparecieron el selector de archivos ni el instalador de Windows. No hubo descargas de Android ni peticiones al PC. Se confirmó un solo disco guardado tras el primer clic en **Apagar**. Las versiones y la carga del equipo variaron entre visitas. Con estas cuatro muestras no se puede atribuir toda la diferencia a la pausa ni predecir la velocidad de una RTX 3070.
 
 ### Conducir con el GPS del simulador
 
@@ -63,6 +64,24 @@ La ventana era de 1240 × 770. Se seleccionaron calidad baja, resolución 3D de 
 | Pausa más larga entre cambios | 366,7 ms |
 
 Se solicitó una captura de Chromium por imagen en JPEG con calidad 80. Se recortaron 0,4 s al principio y al final según los tiempos de recepción. Se comparó cada imagen con la anterior con las marcas de tiempo de Chromium. Se excluyeron los 155 píxeles superiores, los 152 inferiores y dos franjas laterales de 16 y 80 píxeles. Sobre la rejilla de un punto de cada dos por eje se contó un cambio cuando más del 0,1 % difería al menos tres niveles en algún canal RGB. El tráfico del juego también se ve en la zona medida. La grabación añade trabajo y puede perder imágenes. La prueba mide el GPS del juego en este equipo y en este recorrido. No indica los FPS de Waze.
+
+### Waze y el plano en la misma ventana
+
+En la cuarta visita, en `2d60609`, se mantuvo el coche parado durante 227,1 s. Tras reanudar, se pulsó **Waze + GPS** en el circuito de pruebas. El mapa de la izquierda mostró el tráfico del juego. Waze permaneció sin conexión en la explicación del permiso de ubicación, a la derecha. Se comprobó que seguían abiertos el mismo documento de Android y el mismo canal de GPS. El piloto, el dibujo 3D y el de las cámaras permanecieron inactivos. Se aceleró con W y se soltó al superar los 28 km/h.
+
+| Medición durante el avance | Resultado |
+| --- | ---: |
+| Tiempo real y tiempo simulado | 12,008 y 11,990 s |
+| Velocidad longitudinal | Entre 16,7 y 30,5 km/h |
+| Envíos al móvil con posición distinta | 656 de 656, 54,63 por segundo |
+| Mediana de escrituras del GPS virtual por segundo | 54,9 |
+| Lecturas con al menos 30 escrituras por segundo | 11 de 11 |
+| Error absoluto mediano de velocidad respecto al envío más próximo | 0,19 km/h |
+| Cambios en la grabación del plano | 620 en 11,350 s, 54,63 por segundo |
+| Cambios por segundo completo | 57, 52, 56, 52, 57, 56, 51, 58, 53, 56, 52 |
+| Pausa más larga entre cambios | 133,3 ms |
+
+Se usó el mismo método de comparación de imágenes que en Valencia, limitado al plano del simulador. Se excluyeron los indicadores y el rectángulo de Android. Se comprobaron los tiempos de las 621 imágenes exportadas. La pantalla de permisos permaneció quieta y el contador de Android marcó cero. No se midieron las lecturas internas ni las imágenes de la cartografía de Waze. Al pulsar **Esc** se recuperó la carretera y siguió abierta la misma aplicación. Al final se midieron 195,14 MiB en IndexedDB y 816,82 MiB en caché.
 
 ### Recuperación de la primera instalación
 
