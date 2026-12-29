@@ -114,3 +114,9 @@ py -3 herramientas/trafico/resumir.py "$HOME\Downloads\comparacion-juego-WebGL2.
 ```
 
 La columna `escenario` del CSV y la página empiezan en 1. El índice `caso` del JSON empieza en 0. Cada fila indica el tamaño en píxeles de la caja de referencia, el color efectivo, la clase de mayor solapamiento, su confianza `p`, la IoU y el resultado binario. Cuando no hay una caja de vehículo que solape la referencia, las celdas de clase y confianza quedan vacías.
+
+## Puntos en superficies lisas
+
+El material usa el blanco de la esquina del atlas en las caras de color plano. Cuando tres vértices comparten esa coordenada, el material aplica directamente el factor blanco. Se conserva el filtrado anisotrópico en el resto del atlas. Se usa el mismo ajuste que en la [corrección del simulador](https://github.com/miguelcoxcaballero/Inhouse-Game-Engine/blob/0da07468dbe27dd8acc6eb3d458c56b322a3f8fe/pruebas/pintura.md).
+
+Las medidas del detector en `MEDIDAS.md` se hicieron antes de esta corrección. La prueba de color usa los ocho vehículos y las dos familias de niveles de detalle. No mide la detección del piloto.

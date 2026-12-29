@@ -143,7 +143,12 @@ function material(tipo, cerca) {
     const pintura = attribute('fPintura', 'vec4'), estado = attribute('fLuces', 'vec4');
     const placa = floor(pintura.w.add(.5));
     const offset = vec2(mod(placa, 8).mul(256 / 2048), floor(placa.div(8)).mul(60 / 2048));
-    const superficie = texture(atlas, uv().add(offset.mul(es(5)))).rgb;
+    // La esquina blanca se usa como marcador en caras de color plano.
+    // Con las tres UV iguales, un filtro anisotrópico puede recibir dos
+    // derivadas nulas. No usar su resultado para estas superficies.
+    const plana = uv().x.greaterThan(.9).and(uv().y.greaterThan(.97));
+    const texel = texture(atlas, uv().add(offset.mul(es(5)))).rgb.toVar();
+    const superficie = plana.select(vec3(1), texel);
     const albedo = mix(base, pintura.rgb, es(1)).mul(superficie);
     m.colorNode = albedo.mul(ao);
     if (cerca) {
