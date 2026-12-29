@@ -2,6 +2,32 @@
 
 La prueba se hizo en Linux x86_64, con Chromium 156 y Python 3.12. El equipo de Cloud tenía una cuota de cuatro núcleos, 16 GiB de memoria y gráficos por software. Las cifras sirven para reproducir los ensayos. Falta medir el rendimiento en Windows 11 con la RTX 3070.
 
+## Instalar una vez y volver a abrir Waze
+
+Se abrió [la web pública](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/?movil=1) en `3428a78`, dos veces en el mismo perfil de Chromium. El navegador se cerró por completo entre visitas. La primera empezó con un perfil nuevo. Se eligió el circuito de pruebas y se utilizó una sola pestaña de 1240 × 770, con calidad baja y WebGL2 mediante Mesa llvmpipe.
+
+1. Se pulsó **Cargar Waze** y se eligió un paquete de prueba de Waze 5.30.5.0. El contenedor se preparó con los APK firmados de la versión 1030763. Se pulsó **Pausar juego** durante la descarga y se marcó **Pausar al abrir Waze si estoy parado**. El sistema estuvo disponible a los 76,7 s de elegir el paquete. La primera apertura tardó 391,9 s en total. Al pulsar **Apagar** se confirmó el guardado en 12,2 s.
+2. Al volver, el panel indicaba **Waze guardado · Versión 1030763**. Se frenó el coche hasta detenerlo, se soltó el freno y se pulsó **Abrir Waze**. La pausa se activó por sí sola. Se desmarcó la casilla para las siguientes aperturas. Android registró la actividad de Waze 153,4 s después de pulsar el botón.
+
+Se midió hasta que Android detectó la actividad de la aplicación. En las dos visitas se vio el logotipo y después la explicación del permiso. El Android de prueba seguía sin red. No se concedieron permisos, no se aceptaron condiciones ni se inició sesión.
+
+El navegador retiró la copia temporal del paquete después de instalar Waze. Al consultar la protección frente al borrado automático, Chromium devolvió `false` durante la primera instalación y `true` durante el segundo arranque. Limpiar los datos del sitio, usar otro perfil o cambiar de dispositivo puede requerir una nueva instalación.
+
+| Medida | Primera visita | Segunda visita |
+| --- | ---: | ---: |
+| Elecciones del APKM | 1 | 0 |
+| Partes descargadas de Android, incluido el núcleo | 123 | 0 |
+| Bytes descargados para esas partes | 843.556.945 | 0 |
+| Instalaciones de Waze | 1 | 0 |
+| Discos de Waze al apagar | 1 | 1 |
+| Memoria máxima de los procesos de la prueba, PSS | 8629 MiB | 6494,8 MiB |
+| IndexedDB tras el apagado | 178,67 MiB | 184,54 MiB |
+| Caché del sitio tras el apagado | 816,82 MiB | 816,82 MiB |
+
+En ambas sesiones se ocultó el móvil con **M** y se volvió a abrir sin cambiar el documento de Android. No apareció la descarga de Windows ni se intentó conectar con el programa local. Tras pulsar **Apagar** por segunda vez, se confirmó el guardado en 10,7 s.
+
+Al usar **Waze + GPS** en la segunda visita, se enviaron 591 posiciones distintas del coche en 12 s. En el vídeo se contaron 526 cambios en la zona del mapa del juego durante 11,333 s. La media fue de 46,4 por segundo, con entre 41 y 52 cambios en cada uno de los 11 segundos completos. El intervalo más largo fue de 150 ms. Estaban en pausa el 3D y sus cámaras. El indicador de Android marcaba 0 FPS en la pantalla estática del permiso. La mediana de 50,9 escrituras por segundo en el receptor virtual tampoco mide cuántas recibe la app.
+
 ## Cuánto tarda en abrirse Waze en la web pública
 
 Se hizo una serie de pruebas con la app real en el [móvil del simulador](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/?movil=1). Se usaron perfiles de Chromium desechables independientes, el mismo APKM de prueba de la versión 1030763 descrito debajo y el circuito WebGL2 por pasos con doce coches. Las cuotas son límites de almacenamiento del sitio establecidos con Chromium. El pico de RAM es la memoria proporcional (PSS) de los procesos de la prueba, incluido el escenario, muestreada cada diez segundos.
