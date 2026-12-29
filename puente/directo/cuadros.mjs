@@ -3,8 +3,8 @@
 const pausa = ms => new Promise(ok => setTimeout(ok, ms));
 
 export function convertir(origen, destino) {
-  // El emulador escribe XRGB (B, G, R, X en memoria). Comparar en el mismo
-  // recorrido evita publicar como novedad una lectura del mismo fotograma.
+  // Orden de entrada B, G, R, X. Comparar durante la conversión evita
+  // publicar como novedad una lectura repetida del mismo fotograma.
   let cambios = 0;
   for (let i = 0; i < destino.length; i++) {
     const p = origen[i];
@@ -15,18 +15,45 @@ export function convertir(origen, destino) {
   return cambios !== 0;
 }
 
-function copiar(origen, destino) {
-  if (destino.every((v, i) => v === origen[i])) return false;
-  destino.set(origen);
-  return true;
-}
-
 export function dibujar(vm, canvas, acelerado, presentar, fallo) {
   const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
   if (!ctx) throw new Error('No se pudo crear la pantalla.');
-  let fin = false, anterior = null, imagen, salida;
-  // La distribución de npm no publica readRawFrame: allí readFrame ya da los colores en el orden del lienzo.
+  let fin = false, anterior = null, imagen, salida, reutilizable;
+  const avisoFallo = e => {
+    console.warn('pantalla de Android', e?.name || 'Error');
+    fallo('Se ha perdido la pantalla de Android.');
+  };
   const crudo = typeof vm.readRawFrame === 'function';
+
+  // El SDK de npm expone onFrame. Reacciona a cada presentación, también
+  // cuando el primer búfer aparece después del arranque. Un cambio de
+  // pantalla sin imagen nueva no incrementa el contador.
+  const motor = acelerado && vm.gl?.gpu;
+  if (motor && 'onFrame' in motor && motor.onFrame == null && !motor.nextFrame) {
+    const previo = motor.onFrame;
+    let pendiente = false;
+    const cerrar = () => {
+      fin = true;
+      if (motor.onFrame === aviso) motor.onFrame = previo;
+    };
+    const aviso = () => {
+      if (fin || pendiente) return;
+      pendiente = true;
+      queueMicrotask(() => {
+        pendiente = false;
+        if (fin) return;
+        try {
+          if (motor.drawFrame(ctx)) presentar();
+        } catch (e) {
+          cerrar();
+          avisoFallo(e);
+        }
+      });
+    };
+    motor.onFrame = aviso;
+    aviso();
+    return cerrar;
+  }
 
   async function pintar() {
     while (!fin) {
@@ -39,13 +66,15 @@ export function dibujar(vm, canvas, acelerado, presentar, fallo) {
         // drawFrame devuelve true una vez por secuencia presentada. La
         // estructura anterior se sustituye, nunca se recorren imágenes viejas.
         if (gpu.drawFrame(ctx)) presentar();
-        // La distribución de npm no publica nextFrame. drawFrame comprueba
-        // la secuencia antes de tocar el lienzo, incluso si se consulta en reposo.
+        // Compatibilidad con versiones sin una notificación disponible.
         if (typeof gpu.nextFrame === 'function') await gpu.nextFrame();
         else await pausa(15);
       } else {
         const inicio = performance.now();
-        const f = await (crudo ? vm.readRawFrame() : vm.readFrame());
+        // En modo guest del disco 30fe613b, readFrame del SDK npm fijado
+        // entrega B, G, R y alfa. Se verificó contra el mismo Android en
+        // WebGL. Se puede reciclar su búfer, a diferencia de readRawFrame.
+        const f = crudo ? await vm.readRawFrame() : await vm.readFrame(reutilizable);
         if (fin) return;
         if (!f) {
           await pausa(80);
@@ -63,7 +92,8 @@ export function dibujar(vm, canvas, acelerado, presentar, fallo) {
           }
           // La vista compartida solo es válida hasta la siguiente lectura.
           const src = new Uint32Array(data.buffer, data.byteOffset, width * height);
-          if (crudo ? convertir(src, salida) : copiar(src, salida)) {
+          if (!crudo) reutilizable = data;
+          if (convertir(src, salida)) {
             ctx.putImageData(imagen, 0, 0);
             presentar();
           }
@@ -72,6 +102,6 @@ export function dibujar(vm, canvas, acelerado, presentar, fallo) {
       }
     }
   }
-  pintar().catch(e => { console.warn('pantalla:', e); if (!fin) fallo('Se ha perdido la pantalla de Android.'); });
+  pintar().catch(e => { if (!fin) avisoFallo(e); });
   return () => { fin = true; };
 }
