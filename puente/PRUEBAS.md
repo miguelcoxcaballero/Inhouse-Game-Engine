@@ -2,6 +2,15 @@
 
 La prueba se hizo en Linux x86_64, con Chromium 156 y Python 3.12. El equipo de Cloud tenía una cuota de cuatro núcleos, 16 GiB de memoria y gráficos por software. Las cifras sirven para reproducir los ensayos. Falta medir el rendimiento en Windows 11 con la RTX 3070.
 
+## Abrir Waze después de actualizar el lector del sitio
+
+Con `5af44b1` se volvió a probar [la misma web pública](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/?movil=1) en el perfil donde se había usado la vista conjunta de `2d60609`. Ya tenía instalado Waze 1030763. Se pulsaron **Abrir Waze** y **Pausar juego**, sin elegir archivos. La página seguía en una sola pestaña. Chromium indicó 16 GiB de RAM y el servicio de lectura utilizó sus 16 grupos. Se comprobaron las 36 rutas previstas del despliegue. [Detalle del lector y la comparación local](directo/LECTURA.md#lector-de-la-web-pública).
+
+- **Primera imagen.** Se vio el logo a los 137,3 s del clic. La captura de los 167,8 s todavía mostraba el logo y la de los 198,2 s ya mostraba el mensaje de ubicación con el botón **Continue**. Las capturas se espaciaron 30 s. La conexión de Android estaba desactivada y no se pulsó ese botón.
+- **Conducción.** Al reanudar y pulsar **Waze + GPS** se enviaron 627 posiciones diferentes en 12,011 s. La velocidad bajó de 30,8 a 17,2 km/h. El medidor de escrituras del GPS virtual indicó una mediana de 53,9 Hz. Las 11 lecturas superaron 30 Hz. Android marcaba 0 FPS en el mensaje estático de permisos.
+- **Mapa del juego.** Se midieron 564 cambios visibles en 11,350 s, una media de 49,7 por segundo. En cada segundo completo hubo entre 43 y 55. La pausa más larga fue de 217 ms. La carretera y las cámaras del juego estaban en pausa. Estas mediciones no describen el renderizado del mapa de Waze.
+- **Al volver al 3D.** Se comprobó que la app seguía abierta tras pulsar **Esc** y alternar el móvil con **M**. El guardado tardó 9,3 s. Solo había un disco, con 196,1 MiB en IndexedDB y 816,82 MiB en caché. No se descargó ninguna parte del sistema. El pico PSS fue de 6675,6 MiB.
+
 ## Instalar una vez y volver a abrir Waze
 
 Se abrió [la web pública](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/?movil=1) en `3428a78`, dos veces en el mismo perfil de Chromium. El navegador se cerró por completo entre visitas. La primera empezó con un perfil nuevo. Se eligió el circuito de pruebas y se utilizó una sola pestaña de 1240 × 770, con calidad baja y WebGL2 mediante Mesa llvmpipe.
