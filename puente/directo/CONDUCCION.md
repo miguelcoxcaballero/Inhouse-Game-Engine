@@ -12,6 +12,21 @@ No pide la pausa si hay una gráfica física, el piloto está activo o se muestr
 
 En una primera instalación de laboratorio con recursos locales, la pausa duró 6,82 segundos y la creación del contexto 5,11 segundos. El reloj de la física marcaba 2,232 s tanto al empezar como al finalizar la pausa. El entorno de ejecución se reinició antes de instalar Waze. Esta observación mide la creación de pantalla. No es una comparación de dos inicios completos con el mismo disco.
 
+## Dejar la pausa en manos del conductor
+
+Para evitar que la pausa breve termine cuando Android todavía está arrancando, `pausaParaWaze` ofrece **Pausar juego** en la vista de la carretera. La conducción continúa hasta que el usuario pulsa el botón. Funciona con cualquier gráfica. Se excluyen el GPS del coche y el piloto. La oferta se mantiene durante la descarga y las distintas etapas de la instalación, incluso cuando hay un porcentaje de progreso.
+
+Después de pausar, el usuario decide cuándo pulsar **Reanudar**. También puede usar Escape o los mandos de conducción si la carretera tiene el foco. Cambiar al GPS, cerrar el móvil o activar el piloto termina la pausa. El fin de la instalación, un error del teléfono o el inicio de la app mantienen la pausa. El mensaje y el botón se comprobaron en ocho tamaños entre 720 × 540 y 1920 × 1080.
+
+### Prueba de recuperación de una instalación
+
+El navegador ya conservaba el sistema Android y un disco con una instalación incompleta. Se abrió el juego y se eligió el paquete. Justo después de guardar una copia temporal como indica [la guía de carga](CARGA.md), se cerró el navegador antes de que arrancara Android. Al regresar, el usuario pulsó **Continuar instalación**. Esta versión de prueba combinaba la interfaz de `4f10b09` con los módulos de esta rama. Todos los componentes se sirvieron en local y se usó una sola pestaña, sin red para el Android.
+
+- Preparación de la base ya en caché en 3,61 s. Cero solicitudes de fragmentos de Android y cero peticiones al usuario de otro archivo.
+- **Pausar juego** durante el inicio de la aceleración gráfica. El logo de Waze apareció a los 277 s de continuar la instalación. Después se vio la explicación del permiso de ubicación. Desaparecieron los 91,48 MiB de la copia provisional y quedó el paquete instalado.
+- Al pulsar **Reanudar**, 341,44 s después de pausar, el reloj del juego aún indicaba 1,725 s, igual que al pausar.
+- En la siguiente medición con SwiftShader y el 3D activo, en 18,51 s de tiempo real el simulador avanzó 0,38 s. El observador registró solo 3 cambios de posición. De nueve lecturas del móvil, ocho indicaban pausa. En la otra, el panel y el coche coincidían en 37 km/h. La aplicación seguía en la pantalla de permisos. Ninguna de estas medidas permite deducir la fluidez de un mapa de Waze.
+
 ## Repartir los pasos del coche
 
 En el juego actual, la física usa pasos de 1/120 s y acumula como máximo 100 ms por imagen. El segundo módulo permite calcular una parte de ese mismo tiempo mientras se espera el siguiente dibujo, en conducción manual con el móvil abierto. Si no hay una imagen nueva, el coche no sigue recorriendo la carretera a ciegas. Se detiene en el mismo límite de 100 ms. La fracción de tiempo que el juego descartaría al saturarse el límite tampoco se arrastra al cuadro siguiente.
@@ -20,20 +35,25 @@ No hay extrapolación. Cada posición enviada procede de un avance real de la f�
 
 ## Conexión en el ciclo de renderizado
 
-Los dos imports son relativos a `src/main.js` de la revisión `4f10b09`. Crear los objetos una vez, después de calcular `S.grafica` y dentro de la condición que excluye `?paso`. Si se omite una opción, basta con dejar su variable en `null`.
+Las rutas de importación son relativas a `src/main.js` de la revisión `4f10b09`. Crear los objetos una vez, después de calcular `S.grafica` y dentro de la condición que excluye `?paso`. Si se omite una opción, basta con dejar su variable en `null`.
 
 ```js
-import { prioridadDeAndroid } from '../puente/directo/prioridad.mjs';
+import { pausaParaWaze } from '../puente/directo/pausa-usuario.mjs';
 import { conectarReloj } from '../puente/directo/reloj.mjs';
 ```
 
 ```js
-const ceder = prioridadDeAndroid(S, document.getElementById('vista'));
 const avanzar = conectarReloj(S, ant, {
   leer: () => acum,
   vaciar: () => { acum = 0; },
 });
+const ceder = pausaParaWaze(S, document.getElementById('vista'), (pausa, t) => {
+  ant = t;
+  avanzar?.(t, true);
+});
 ```
+
+Si se quiere ensayar en su lugar la breve pausa automática al iniciar la gráfica por software, hay que importar `prioridadDeAndroid` desde `../puente/directo/prioridad.mjs` y cambiar `pausaParaWaze` por `prioridadDeAndroid` al crear `ceder`. Se elige una sola modalidad de pausa.
 
 Dentro de la función de `render.setAnimationLoop`, conservar el cálculo de `t` y `dt`. El siguiente fragmento sustituye únicamente a `ant = t; S.mover(dt);` antes de `S.pintar(dt)`. El resto del dibujo y las cámaras se quedan como están.
 

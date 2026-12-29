@@ -118,7 +118,7 @@ Con la interfaz integrada de `4f10b09` y este cambio en local pasaron las cuatro
 
 ### Pruebas entre dos imágenes del juego
 
-El [informe de conducción](directo/CONDUCCION.md) recoge los ensayos del reparto de pasos, sus límites con render por software y la pausa voluntaria durante el inicio de la gráfica. Los dos módulos requieren integración en la escena.
+El [informe de conducción](directo/CONDUCCION.md) recoge los ensayos del reparto de pasos, sus límites con render por software, la pausa breve al crear la pantalla y el botón opcional para pausar el juego mientras se abre Waze. Estos módulos requieren integración en la escena.
 
 ### Movimiento del GPS del coche en esta rama
 
