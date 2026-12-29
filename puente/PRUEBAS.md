@@ -96,6 +96,16 @@ Con el cambio de esta rama, si se repiten la posición, la velocidad, la altura 
 
 Se reprodujeron los tiempos registrados en Node, con una latitud sintética por instante de física, un sondeo separado del anterior por al menos 20 ms y confirmación inmediata. Los 517 envíos del código de la web se redujeron a 35, conservando los cuatro instantes. En doce segundos con 15, 30, 45 y 60 posiciones distintas por segundo se enviaron respectivamente 15, 30, 45 y 50 por segundo. Es una prueba del canal. No acredita los FPS del mapa ni implica que Waze procese cada escritura.
 
+En esa ejecución Chromium pudo restaurar pestañas de otras pruebas del juego. En una repetición con **una sola pestaña**, la instalación guardada y el 3D en modo por pasos, el logo tardó 265 segundos en aparecer. No hubo descargas de Android ni peticiones del APK. Con la física en marcha se midieron 57,9 posiciones distintas por segundo y una mediana de 49 escrituras por segundo en el receptor. La pantalla de permisos permaneció quieta. Se confirmó el cierre en 2,4 segundos. Esta prueba aísla el coste de la escena, y no permite inferir una velocidad de navegación ni los FPS con el 3D activo.
+
+### Espera al crear los gráficos
+
+Con una sola pestaña, el mismo perfil y la escena 3D activa bajo SwiftShader, la sonda de WebGL tardó 23 segundos. El contador de Android se quedó en el segundo 26 al iniciar los gráficos. La interfaz del móvil aún contestaba después de quince minutos sin avanzar. Un equipo con GPU dedicada puede dar resultados muy distintos.
+
+Para el documento del móvil que usa el juego, la rama proporciona `vigilarArranque` en `directo/espera.mjs`. Justo después de asignar el manejador de mensajes del trabajador se llama a `const dejarEspera = vigilarArranque(worker, $('avance'), $('apagar'))`. Se llama a `dejarEspera()` al salir, antes de terminar el trabajador. Si el contador no se actualiza durante 90 segundos visibles, o lleva tres minutos iniciando los gráficos, aparece la opción de detener el arranque. Nunca se pulsa por temporizador. El aviso se retira al reanudarse el arranque. No se aplica al resto del inicio de Android, a la instalación ni a Waze.
+
+Se comprobó el aviso con el HTML del móvil, un reloj de prueba y mensajes simulados en cinco tamaños de 206 × 404 a 390 × 640. En Node se simularon también un kernel aún sin crear, una inicialización de WebGL bloqueada y un fallo al cerrar el disco. El trabajador espera al cierre antes de confirmarlo y conserva el fallo si el disco no se pudo cerrar. Si el propio hilo queda bloqueado sin procesar mensajes, sigue siendo necesario el límite de tiempo de apagado del documento.
+
 ### Movimiento del GPS del coche en esta rama
 
 Se reprodujeron doce segundos de movimiento con un recorte de las calles, fachadas y zonas de Valencia del simulador. Se usó un panel de 306 × 797 píxeles, a escala 1, con giro y rastro. El recorrido circular sintético sirvió para medir el dibujo sobre datos reales del mapa. El escenario 3D y el Android de esta pestaña estaban apagados. En la máquina se seguían generando otras escenas de prueba en segundo plano.

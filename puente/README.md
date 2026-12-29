@@ -183,7 +183,7 @@ Ejecuta la batería de pruebas desde esta carpeta. Si usas el modo web, instala 
 .\.venv\Scripts\python.exe -m unittest discover -s pruebas -v
 ```
 
-Las pruebas usan sockets reales de loopback y dispositivos de prueba. Para las pruebas del navegador, el lector del paquete, el mapa y el adaptador GPS ejecuta `node --test pruebas/arranque.test.mjs pruebas/gps.test.mjs pruebas/navegador.test.mjs pruebas/publico.test.mjs pruebas/directo.test.mjs` con Node 24. Node no es necesario para arrancar el puente.
+Las pruebas usan sockets reales de loopback y dispositivos de prueba. Para las pruebas del navegador, el lector del paquete, el mapa y el adaptador GPS ejecuta `node --test pruebas/arranque.test.mjs pruebas/espera.test.mjs pruebas/gps.test.mjs pruebas/navegador.test.mjs pruebas/publico.test.mjs pruebas/directo.test.mjs` con Node 24. Node no es necesario para arrancar el puente.
 
 **Comprobación de la portada pública para el equipo de desarrollo.** La prueba opcional abre Chromium con un perfil temporal vacío, cierra el selector inicial de ciudad y abre el móvil con **M** si hace falta. Se detiene en **Cargar Waze**. Falla si detecta el botón de Windows, la conexión al puente, otra pestaña o una descarga del sistema antes de elegir la app. Para repetirla desde esta carpeta en Windows con un entorno de Python de pruebas, ejecuta los siguientes comandos.
 
