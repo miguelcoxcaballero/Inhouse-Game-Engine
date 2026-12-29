@@ -2,6 +2,101 @@
 
 La prueba se hizo en Linux x86_64, con Chromium 156 y Python 3.12. El equipo de Cloud tenía una cuota de cuatro núcleos, 16 GiB de memoria y gráficos por software. Las cifras sirven para reproducir los ensayos. Falta medir el rendimiento en Windows 11 con la RTX 3070.
 
+## Cuánto tarda en abrirse Waze en la web pública
+
+Se hizo una serie de pruebas con la app real en el [móvil del simulador](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/?movil=1). Se usaron perfiles de Chromium desechables independientes, el mismo APKM de prueba de la versión 1030763 descrito debajo y el circuito WebGL2 por pasos con doce coches. Las cuotas son límites de almacenamiento del sitio establecidos con Chromium. El pico de RAM es la memoria proporcional (PSS) de los procesos de la prueba, incluido el escenario, muestreada cada diez segundos.
+
+El tiempo comienza al elegir el archivo con **Cargar Waze** o al pulsar **Abrir Waze**. Termina cuando Android registra la actividad de la app. Abrir la actividad y ver el mapa son cosas distintas. El Android de estas pruebas estaba sin conexión y no llegó a cargar un mapa de Waze.
+
+| Cuota del sitio y visita | Hasta la actividad | Pico de RAM | Resultado al apagar |
+| --- | ---: | ---: | --- |
+| 300 MiB, primera | 680 s | 8557 MiB | Temporal, ningún disco de Waze |
+| 768 MiB, primera | 707 s | 8323 MiB | Guardado, un disco de Waze |
+| 768 MiB, vuelta | 366 s | 8155 MiB | Se conservó el disco ya instalado |
+| Sin cuota forzada, primera en `b08edac` | 737 s | 7745 MiB | Guardado, un disco de Waze |
+| Sin cuota forzada, primera en `8470db7` | 736 s | 7841 MiB | Guardado, un disco de Waze |
+| Mismo perfil, segunda en `8470db7` | 336 s | 7589 MiB | Se conservó Waze 1030763 |
+| Mismo perfil tras actualizar a `3085a83` | 232 s | 7582 MiB | Se conservó Waze 1030763 |
+| Mismo perfil tras actualizar a `4f10b09` | 224 s | 7669 MiB | Se conservó Waze 1030763 |
+
+- Con **300 MiB** en `c6d03ce`, la página avisó de que el teléfono era temporal. Se vio el logo y luego la explicación del permiso. Las 124 respuestas correctas de Android sumaron 850,6 MB, con cuatro partes repetidas. El sistema reutilizó en memoria lo que no pudo guardar.
+- Con **768 MiB** en `4959831`, la reserva de espacio dejó sitio para el teléfono. La ocupación total llegó a 767,7 MiB al descargar, bajó a 257,9 MiB antes del arranque y terminó en 439,5 MiB, de los que 181,6 MiB eran datos de IndexedDB. Se recuperaron dos fallos HTTP 503 automáticamente. El logotipo ya se veía al detectar la actividad. Luego apareció sobre Waze un diálogo de error de la radio Bluetooth virtual.
+- Se cerró Chromium y se volvió a abrir con la misma cuota y perfil. Apareció **Abrir Waze** con la versión correcta. No se abrió el selector y no se ejecutó el instalador. Al detectar la actividad se veía el logo. Dos minutos después seguía visible la explicación del permiso, sin avisos de Bluetooth. Se descargaron 437,5 MB de Android, incluida una parte repetida. Tras apagar el móvil la ocupación final fue de 642,3 MiB. No hubo envíos HTTP de los archivos ni se abrieron ventanas o conexiones WebSocket.
+
+- Con la cuota normal de Chromium en `b08edac` se descargaron 843.556.945 bytes de Android en 116,8 s. Se verificaron los 123 archivos y ninguno se pidió dos veces. Unos 438 s correspondieron al arranque de Android y 126 s al tramo de verificación e instalación final del paquete. Se vio el logo y un minuto después la explicación del permiso. El máximo de almacenamiento observado fue de 1323,2 MiB durante la descarga y tras apagar quedaron 995,1 MiB, incluidos 178,2 MiB en IndexedDB. Durante este ensayo también se estaban preparando datos del simulador y probando otra compresión en segundo plano.
+- **Fallo con poco espacio físico.** En la vuelta al perfil anterior, a los 299 s de la prueba el sitio ocupaba 1.043.872.286 bytes. Cinco segundos después Chromium indicaba cero bytes para la caché, IndexedDB y los registros de los service workers. Antes de desaparecer los datos quedaban unos 2 GB libres en la unidad. La cuota del navegador era de 20.262.115.737 bytes. La pérdida de los datos interrumpió el arranque. La cuota anunciada por la web y la reserva temporal no garantizan la conservación del teléfono cuando se llena el disco.
+
+### Instalación conservada y pantalla táctil
+
+También se probó la [portada sin parámetros](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/) en `3085a83`, a 1250 × 770, con el bucle de conducción normal y calidad baja. En un perfil nuevo se cerró el selector de lugar y se pulsó **M**. El teléfono mostró **Cargar Waze**. Se observaron los cambios del panel desde la carga de la página. El instalador de Windows no llegó a ser visible y tampoco se abrieron otras pestañas, conexiones WebSocket o descargas de Android antes de elegir el APK.
+
+La prueba `pruebas/portada.py` se ejecutó en `4f10b09` con `--software` y perfiles vacíos independientes. En la portada sin parámetros se usó **M**. En la entrada con `?movil=1` se interrumpió la primera petición de `puente/directo/publico.mjs` y se pulsó **Reintentar**. Ambas visitas terminaron en **Cargar Waze** con el teléfono aislado dentro de la misma página. No aparecieron el botón de Windows, conexiones al PC, pestañas adicionales ni descargas de Android.
+
+En la primera visita de la serie `8470db7`, el navegador partía con 5,7 GiB libres en la unidad. Tardó 88,3 s en descargar y verificar 123 archivos de Android. Se vieron el logotipo y la explicación del permiso. Se apagó el teléfono y se cerró Chromium. Al volver se abrió **Waze** sin elegir archivos, instalar la app ni descargar bloques de Android. Los botones del marco respondían, pero al arrastrar dentro de Android se produjo `vm.evdev.touch is not a function`.
+
+Se repitió la apertura tras la actualización a `3085a83`. Se cotejaron 23 archivos de GitHub Pages con el código publicado. No apareció el panel del instalador de Windows. Se vio el logo a los 233 s desde el botón y la explicación del permiso a los 295 s. Se arrastró la cortina de notificaciones, se volvió a Waze con **Atrás** y se abrió el menú contextual del escritorio de Android. Una pulsación larga abrió ese menú en lugar de la lista de aplicaciones. Se volvió a la app con el botón **Waze** del marco. Al apagar seguía habiendo un solo disco y se habían pedido cero archivos de Android. Estos tiempos reflejan pruebas individuales con carga variable en el equipo.
+
+En el gesto de 33 s, el indicador de Android tuvo una mediana de 2 FPS y un máximo de 11,6 FPS en 32 muestras. El controlador de la prueba tardó 33 s en entregar 104 movimientos. Esta medición incluye esa limitación. No se verificaron 30 FPS, navegación por internet ni permisos de ubicación en esta ejecución. No hubo conexiones WebSocket ni envíos de archivos.
+
+Se comprobaron los 24 archivos del móvil de la versión `4f10b09` en la URL pública. Al pulsar **Abrir Waze** se vio el logo a los 224 s, hubo una espera con pantalla negra y luego se vio la explicación del permiso. Android ya mostraba los menús en español. La bienvenida de Waze seguía en inglés. Se desplegó la barra del sistema y se entró en **Lista de aplicaciones** desde el lanzador. Al tocar el icono de Waze se volvió al mismo diálogo. Se apagó el móvil y quedó un único disco de 187,4 MiB. No hubo descargas de Android, selección de archivo, pestañas adicionales ni ventanas del instalador de Windows.
+
+Con 356 muestras del puntero en seis segundos al bajar la barra de Android, su indicador marcó una mediana de 3,9 FPS en las seis lecturas de ese tramo. En otra prueba de siete segundos, con el escenario 3D quieto y la física del coche activa, se midieron 58,4 pasos de física, 45,7 mensajes de posición y 51,8 dibujos del plano por segundo. El compositor de Chromium registró 27,25 eventos `Display::DrawAndSwap` por segundo. Este último contador incluye composiciones de toda la pestaña. No equivale al número de imágenes distintas de Waze.
+
+### Bluetooth virtual y cierre de la pestaña
+
+Se compararon tres instalaciones nuevas de Waze 1030763 en un servidor de pruebas local con el motor de `4f10b09`, sin escena 3D, con 3072 MiB para Android, pantalla de 360 × 780, WebGL2 y la misma base sin comprimir. Se contaron los eventos `am_crash` de `com.android.bluetooth` antes de abrir Waze y justo antes de apagar el teléfono. También se comprobó la ventana activa y se revisaron las capturas del teléfono en los dos minutos siguientes a la aparición del logo.
+
+| Preparación del Bluetooth virtual | Fallos antes de abrir Waze | Fallos acumulados al apagar | Hasta el logo |
+| --- | ---: | ---: | ---: |
+| Apagar al completar el arranque | 3 | 6 | 479,7 s |
+| Apagar en cuanto responde el servicio de ajustes | 0 | 0 | 484,6 s |
+| Probar un controlador virtual con más respuestas | 0 | 0 | 473,8 s |
+
+En las tres pruebas Waze acabó mostrando la explicación del permiso. Ninguna de las capturas mostró un diálogo de Bluetooth. Los seis fallos del primer ensayo constan en el registro del sistema. Se eligió el cambio de orden porque evita esos reinicios sin necesitar un controlador nuevo. La orden anterior sigue disponible si los ajustes no responden a tiempo. El cambio no toca la radio del PC.
+
+**Cerrar sin pulsar Apagar.** Se probó también el ajuste de esta rama en una copia local del móvil con el lector experimental por bloques de 2 MiB y una cuota de 768 MiB. Se seleccionó una vez el APKM de prueba, se esperó hasta ver Waze y se cerró la pestaña mientras la app estaba en primer plano en la pantalla de ubicación. La siguiente pestaña reconoció la versión 1030763. Se cerró Chromium y se volvió a iniciar con el mismo perfil.
+
+| Visita | Tiempo hasta el logo | Pico PSS | Datos de Android recibidos | Ocupación del sitio |
+| --- | ---: | ---: | ---: | ---: |
+| Elegir archivo | 475,6 s | 6274,1 MiB | 850,8 MB | 449,4 MiB |
+| Abrir Waze | 237,2 s | 4395,3 MiB | 426,3 MB | 643,6 MiB |
+
+La segunda apertura volvió a la pantalla previa al permiso de ubicación. No se abrió el selector y no se ejecutó el instalador. Se conservó un solo disco. El registro del Bluetooth siguió a cero en ambas visitas. Parte de Android se descargó de nuevo por la cuota reducida. Estas dos observaciones no miden el beneficio de cambiar de compresión. Tampoco prueban que se conserve el móvil ante un corte durante la escritura del disco. Para terminar una sesión conviene pulsar **Apagar**.
+
+### Espera entre Android y el lienzo del teléfono
+
+Se ejecutó el SDK `unkernel@0.3.0-261211-8c60aa6` de la web pública en un servidor de pruebas local, con un perfil guardado, 360 × 780, cuatro CPU virtuales, 3072 MiB y gráficos por software. El ensayo incluyó el arranque, la pantalla de ubicación de Waze, el menú de Android y la vuelta a la aplicación. La posición del toque se actualizó cada 16 ms durante seis segundos en el menú superior. En este ensayo se reprodujo el gesto sin el escenario 3D del juego. En el equipo había otras tareas gráficas en marcha.
+
+Se contaron los incrementos de `gpu.stats.presents` al recibir la imagen y las veces que `drawFrame` confirmó un dibujo nuevo. La espera se mide desde la entrega de esa imagen al trabajador hasta que termina de copiarla en el lienzo. No incluye el tiempo que Android tarda en generarla ni la presentación final del navegador.
+
+| Modo en el SDK web | Imágenes de Android | Dibujos del lienzo | Espera mediana | Percentil 95 | Dibujos en los 6 s del gesto |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Aviso de imagen disponible, A | 328 | 328 | 0,075 ms | 0,140 ms | 18 |
+| Consulta cada 15 ms, A | 332 | 310 | 2,535 ms | 39,165 ms | 31 |
+| Consulta cada 15 ms, B | 324 | 301 | 2,480 ms | 25,700 ms | 16 |
+| Aviso de imagen disponible, B | 332 | 332 | 0,075 ms | 0,200 ms | 19 |
+
+Se repitió la comparación en orden inverso. En la primera pareja, el inicio del gesto se estimó con las marcas del registro. Un desplazamiento de 100 ms en la ventana de medida puede alterar en una unidad el primer recuento. En la segunda se usó el reloj de alta resolución de la página y el trabajador.
+
+En estas cuatro sesiones, las señales del dedo llegaron a entre 57,3 y 59,1 Hz. El aviso redujo la espera de las imágenes ya disponibles y se dibujaron 660 de 660, frente a 611 de 656 al consultar periódicamente. Durante el gesto, con el aviso se midieron 3,0 y 3,2 dibujos por segundo. Con la consulta se midieron 5,2 y 2,7. No se observó un aumento consistente de FPS y ninguna de las pruebas alcanzó 30 FPS de Android.
+
+### Movimiento del GPS del coche en esta rama
+
+Se reprodujeron doce segundos de movimiento con un recorte de las calles, fachadas y zonas de Valencia del simulador. Se usó un panel de 306 × 797 píxeles, a escala 1, con giro y rastro. El recorrido circular sintético sirvió para medir el dibujo sobre datos reales del mapa. El escenario 3D y el Android de esta pestaña estaban apagados. En la máquina se seguían generando otras escenas de prueba en segundo plano.
+
+| Dibujo del mapa | Dibujos del worker por segundo | Composiciones por segundo | Imágenes distintas por segundo |
+| --- | ---: | ---: | ---: |
+| Lienzo desincronizado, primer ensayo | 41,1 | 11,08 | 10,93 |
+| Mismo método al final de la serie | 52,7 | 21,25 | 22,05 |
+| Preferencia de lectura frecuente en los tres lienzos | 50,2 | 42,16 | 41,00 |
+
+La última columna cuenta cambios consecutivos en las imágenes JPEG que Chromium devuelve mediante `Page.startScreencast`, entre el primer y último fotograma del tramo central. El navegador puede omitir imágenes y la propia captura tiene coste. La columna de composiciones usa `Display::DrawAndSwap` en la traza de todo el recorrido. Los dos contadores cubren intervalos ligeramente diferentes. Son pruebas del instrumento del coche. Los FPS de la aplicación Waze se miden por separado.
+
+**Dentro del juego.** Se cargó el simulador de `4f10b09` en un servidor local con el móvil de esta rama. Se usó WebGL2 en Valencia, con el escenario preparado en modo por pasos, doce coches y el GPS en 255 × 657. Se hizo avanzar la física del juego sin volver a dibujar el escenario 3D. Android permaneció apagado.
+
+- Con captura de la ventana a 1240 × 770, en 12 s el plano dibujó 42,7 veces por segundo y se registraron 23,33 composiciones por segundo. En el recorte central del mapa, sin controles ni indicadores, se contaron 272 cambios en 11,45 s, unos 23,8 por segundo. Para contar un cambio se exigió una diferencia de tres niveles de color en más del 0,1 % de los puntos muestreados.
+- Al repetir sin capturar la ventana, en 15,2 s se registraron 41,7 dibujos por segundo y 33,54 composiciones por segundo. Con la captura a la mitad de resolución se midieron 253 cambios en 11,05 s, unos 22,9 por segundo. Las pruebas no demuestran una frecuencia mínima de 30 imágenes distintas por segundo durante la conducción normal.
+
 ## Botón único en la web pública del juego
 
 Se abrió el [móvil del simulador](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/?movil=1) en Chromium en un perfil de prueba. Se usó el circuito a 1460 × 916, con doce coches, calidad baja y avance por pasos. El juego permanece visible y no vuelve a dibujar el escenario 3D en cada paso. Hubo otras tareas activas en la máquina. Los tiempos dependen de la CPU, del almacenamiento y de la conexión.

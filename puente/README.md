@@ -1,15 +1,17 @@
 # Waze en el móvil del simulador
 
-Abre el [simulador con el móvil visible](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/?movil=1) en Chrome o Edge de escritorio actualizado. La tecla **M** muestra u oculta el móvil. Todo se maneja dentro de esa página y el modo web no necesita comandos ni una instalación en Windows.
+Abre el [simulador con el móvil visible](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/?movil=1) en Chrome o Edge de escritorio actualizado. Si aparece el selector de ciudad, elige primero dónde empezar. La tecla **M** muestra u oculta el móvil. Todo se maneja dentro de esa página y el modo web no necesita comandos ni una instalación en Windows.
 
-- **Waze** ejecuta la aplicación Android original ARM64. La primera vez pulsa **Cargar Waze** y elige solo tu APK, APKM o XAPK completo. El archivo se lee en tu navegador. La página descarga Android automáticamente, lo verifica e instala Waze dentro del móvil. Reserva unos 3 GB de almacenamiento. [Cómo se conserva el móvil](directo/README.md).
+- **Waze** ejecuta la aplicación Android original ARM64. La primera vez pulsa **Cargar Waze** y elige solo tu APK, APKM o XAPK completo. El archivo se lee en tu navegador. La página descarga Android automáticamente, lo verifica e instala Waze dentro del móvil. Deja varios GB de espacio físico libres después de la descarga. El navegador también debe permitir guardar datos del sitio y puede eliminarlos si se llena la unidad. [Cómo se conserva el móvil](directo/README.md).
 - **GPS del coche** muestra el trazado que ya tiene cargado el simulador, la posición, el rumbo, la altura y la velocidad. Se puede usar mientras arranca Android o sin preparar ningún archivo. Este instrumento es independiente de Waze.
 
-**Límite de GitHub Pages.** El Android de la web pública no tiene salida a internet. Puede abrir la aplicación y mostrar sus pantallas, pero no puede descargar los mapas, buscar destinos ni calcular rutas en línea de Waze. [Pruebas realizadas y límites](PRUEBAS.md).
+**Conexión de Waze.** El móvil de GitHub Pages arranca sin internet de forma predeterminada. Se puede abrir la aplicación y usar la pantalla táctil. El mapa de Waze, la búsqueda y el cálculo de rutas necesitan además conexión desde Android. La web admite una dirección de Cloudflare del propietario. El cuadro de conexión se puede dejar vacío para la prueba sin red. No introduzcas direcciones de terceros. [Pruebas realizadas y límites](PRUEBAS.md).
 
-Cuando termines, pulsa **Apagar** en el teléfono y espera a que diga **Guardado**. Al volver con el mismo perfil y los datos del sitio intactos, pulsa **Abrir Waze**. Android debe arrancar de nuevo, pero se conserva la instalación.
+Cuando termines, pulsa **Apagar** en el teléfono y espera a que diga **Guardado**. Al volver con el mismo perfil y los datos del sitio intactos, pulsa **Abrir Waze**. Se conserva la instalación. Android debe arrancar de nuevo y, si falta parte de la base, la web la descarga.
 
-Estas indicaciones corresponden al móvil integrado en GitHub Pages desde `1931056`, con las mejoras de descarga de `c5add13`. Si tenías el juego abierto en una versión anterior, recarga la página con **Ctrl + F5** sin borrar los datos del sitio. El modo local que se explica a continuación es opcional.
+Si ves el aviso rojo de que el navegador no permite guardar, el teléfono es temporal. En ese caso tendrás que elegir el paquete la próxima vez. Evita las ventanas privadas. Si falta espacio, libéralo fuera de los datos de este sitio para conservar las partidas y el teléfono.
+
+Estas indicaciones corresponden al móvil integrado en GitHub Pages desde `1931056`, con las mejoras de descarga, almacenamiento, control táctil e idioma de Android hasta `4f10b09`. Si tenías el juego abierto en una versión anterior, recarga la página con **Ctrl + F5** sin borrar los datos del sitio. El modo local que se explica a continuación es opcional.
 
 ## Opción local en Windows 11
 
@@ -181,7 +183,18 @@ Ejecuta la batería de pruebas desde esta carpeta. Si usas el modo web, instala 
 .\.venv\Scripts\python.exe -m unittest discover -s pruebas -v
 ```
 
-Las pruebas usan sockets reales de loopback y dispositivos de prueba. Para las pruebas del navegador y el adaptador GPS ejecuta `node --test pruebas/gps.test.mjs pruebas/navegador.test.mjs` con Node 24. Node no es necesario para arrancar el puente.
+Las pruebas usan sockets reales de loopback y dispositivos de prueba. Para las pruebas del navegador, el lector del paquete, el mapa y el adaptador GPS ejecuta `node --test pruebas/arranque.test.mjs pruebas/gps.test.mjs pruebas/navegador.test.mjs pruebas/publico.test.mjs pruebas/directo.test.mjs` con Node 24. Node no es necesario para arrancar el puente.
+
+**Comprobación de la portada pública para el equipo de desarrollo.** La prueba opcional abre Chromium con un perfil temporal vacío, cierra el selector inicial de ciudad y abre el móvil con **M** si hace falta. Se detiene en **Cargar Waze**. Falla si detecta el botón de Windows, la conexión al puente, otra pestaña o una descarga del sistema antes de elegir la app. Para repetirla desde esta carpeta en Windows con un entorno de Python de pruebas, ejecuta los siguientes comandos.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install "playwright>=1.48,<2"
+.\.venv\Scripts\python.exe -m playwright install chromium
+.\.venv\Scripts\python.exe pruebas\portada.py
+.\.venv\Scripts\python.exe pruebas\portada.py --movil --corte
+```
+
+`--movil` entra directamente con el móvil abierto y `--corte` interrumpe la primera petición del módulo y pulsa **Reintentar**. La opción `--captura` guarda una imagen de la pantalla en la carpeta local `capturas`. Para una máquina de pruebas sin GPU, `--software` activa SwiftShader y la calidad baja. La variable de entorno `CHROMIUM` permite usar un navegador ya instalado. Estas herramientas son para las pruebas de publicación. Para conducir basta con visitar la página.
 
 En el modo web usa **Comprobar GPS en Android**. Para comprobar el emulador oficial, deja la ruta en marcha con la pestaña visible y ejecuta en otra consola de PowerShell desde `puente` lo siguiente.
 

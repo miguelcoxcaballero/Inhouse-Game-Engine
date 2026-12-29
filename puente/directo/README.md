@@ -4,18 +4,28 @@
 
 ## GPS del coche
 
-Funciona sin instalar ni descargar Android. La posición proviene del coche del juego. En España, las calles corresponden a las que ha cargado el simulador con datos de OpenStreetMap. En el circuito se ve su trazado. El rastro azul representa el recorrido que se acaba de hacer. Los botones acercan y alejan el plano o fijan el norte. Es un instrumento del simulador, independiente de Waze y sin indicaciones de giro.
+Funciona sin instalar ni descargar Android. La posición proviene del coche del juego. En España se dibujan las calles cargadas con datos de OpenStreetMap. La versión de desarrollo de esta rama añade contornos de edificios al acercar el mapa y colores para el agua, los parques, los campos y las zonas urbanas cuando hay datos. El teléfono reutiliza el mapa del simulador y no solicita teselas adicionales. En el circuito se ve su trazado. El rastro azul representa el recorrido que se acaba de hacer. Los botones acercan y alejan el plano o fijan el norte. Es un instrumento del simulador, independiente de Waze y sin indicaciones de giro.
 
 ## Waze
 
 1. En la web pública, pulsa **Cargar Waze**. Elige solo tu APK universal con biblioteca ARM64, tu APKM o tu XAPK completo. El archivo `base.apk` suelto de un paquete dividido carece de piezas necesarias.
-2. El navegador descarga y verifica Android una vez. La base comprimida ronda 837 MB y el núcleo añade unos 6 MB. Se leen de la rama `android-base` de este repositorio. Reserva unos 3 GB libres para los datos del sitio. Si se corta una descarga, se reintenta automáticamente. Si aparece un error, vuelve a pulsar el botón. Los bloques verificados se conservan aunque cierres la página. Si cerraste antes de instalar, tendrás que volver a elegir el paquete de Waze.
-3. El móvil arranca, instala la app y la abre. Puede tardar varios minutos. Puedes seguir conduciendo. La pantalla predeterminada usa WebGL 2 a 360 × 780, con opciones a 432 × 936 o 540 × 1170.
+2. El navegador descarga y verifica las partes de Android que faltan. La base comprimida ronda 837 MB y el núcleo añade unos 6 MB. Se leen de la rama `android-base` de este repositorio. Durante la primera instalación se han medido hasta 1,3 GiB de almacenamiento del sitio. Deja varios GB libres en la unidad además de ese espacio. Si se corta una descarga, se reintenta automáticamente. Si aparece un error, vuelve a pulsar el botón. Los bloques verificados que quepan en el almacenamiento del sitio se conservan aunque cierres la página. Si cerraste antes de instalar, tendrás que volver a elegir el paquete de Waze.
+3. El móvil arranca, instala la app y la abre. Puede tardar varios minutos. Puedes seguir conduciendo. La pantalla predeterminada usa WebGL 2 a 360 × 780, con opciones a 432 × 936 o 540 × 1170. Para reducir la espera, deja **Con la gráfica** y 360 × 780. Si la pestaña se cerró inesperadamente, el siguiente intento utiliza un gigabyte menos de memoria para Android.
 4. Si Waze pide condiciones o permisos, decide personalmente. El móvil usa los datos simulados del coche. La web no solicita el GPS del PC. No uses cuentas personales en este entorno de pruebas.
-5. Pulsa **Apagar** para guardar. En visitas posteriores, en la misma URL y perfil del navegador, pulsa **Abrir Waze**. El instalador solo se invoca si eliges otro paquete. **Poner otro APK** permite sustituirlo por una versión con la misma firma.
+5. Pulsa **Apagar** para guardar. Si el móvil indica **Guardado**, en visitas posteriores pulsa **Abrir Waze** en el mismo sitio y perfil del navegador. Se comprueba la instalación al iniciar y solo se usa el instalador si eliges otro paquete. **Poner otro APK** permite sustituirlo por una versión con la misma firma.
 6. Si necesitas liberar espacio, abre **Opciones de Android** y pulsa **Borrar el Android guardado**. Confirma solo si también quieres eliminar los datos de las aplicaciones de este móvil. Los datos pueden perderse al limpiar el sitio, usar modo privado, cambiar de dominio o por falta de espacio. No se sincronizan entre dispositivos.
 
-**Red y rendimiento.** El Android de GitHub Pages funciona sin conexión de red. El sitio estático no proporciona un transporte de red para aplicaciones Android. No están disponibles el mapa de Waze en línea, las búsquedas ni el guiado en vivo. El programa no emplea servidores públicos de terceros para transportar tráfico de Waze. El indicador GPS cuenta escrituras en el receptor virtual. La imagen actual de Android limita la entrega a las aplicaciones a una posición por segundo. El contador de pantalla mide presentaciones del compositor de Android, que puede permanecer a cero con la imagen quieta. No hay garantía de 30 FPS.
+### Si falta espacio
+
+El teléfono tiene prioridad sobre los archivos de Android que se pueden volver a descargar. En la web pública, la primera vez se comprueba si el navegador permite escribir 512 MiB de datos. Se mantiene ese espacio reservado mientras se descargan las partes de Android y luego se libera para que el móvil lo use. Si ya hay teléfono, se intenta reservar 128 MiB adicionales. Las partes del sistema que no caben se piden según las necesita Android y se reutilizan en memoria durante la sesión. La siguiente visita puede requerir descargar esas partes aunque Waze ya esté instalado.
+
+Si ves un aviso rojo de que el navegador no permite guardar, el móvil está funcionando en memoria. Al cerrar perderás la instalación. Usa una ventana normal y comprueba el espacio disponible. Borrar los datos de este sitio elimina también cualquier teléfono anterior.
+
+### Red y rendimiento
+
+La página en GitHub Pages puede descargar Android. La aplicación que corre dentro de Android necesita una conexión propia para el mapa de Waze, las búsquedas y el guiado en vivo. Desde `3085a83` el panel admite una dirección optativa de Cloudflare del propietario. Solo configura una conexión de confianza. La dirección se conserva en tu navegador y el operador puede ver los destinos de las conexiones. Al activar la red y permitir la ubicación, Waze y Google pueden recibir las coordenadas del coche. La prueba de esta rama se hizo sin configurar esa conexión.
+
+El indicador de envío GPS cuenta escrituras en el receptor virtual. En la prueba de ubicación, la entrega de Android a las aplicaciones rondaba una posición por segundo. El contador de pantalla mide presentaciones del compositor de Android, que puede permanecer a cero con la imagen quieta. No hay garantía de 30 FPS.
 
 ### Para quien prueba la rama de desarrollo por separado
 
@@ -34,7 +44,7 @@ La sección siguiente describe el modo opcional con un servidor controlado por e
 
 ### Primera vez en servidor propio
 
-1. Abre el sitio en una ventana normal. Deja unos 3 GB de almacenamiento libres y memoria suficiente para Android y el juego. La primera descarga de Android puede superar 1,5 GiB y el arranque tarda varios minutos.
+1. Abre el sitio en una ventana normal. Deja varios GB libres en la unidad además del espacio para Android y memoria suficiente para el juego y el teléfono. La primera descarga de Android puede superar 1,5 GiB y el arranque tarda varios minutos.
 2. Elige un APK universal de Waze con bibliotecas ARM64, o el APKM o XAPK completo. El archivo se lee localmente. El único destino de los APK es el gestor de paquetes de tu Android virtual. Un `base.apk` suelto sin sus bibliotecas ARM64 no sirve.
 3. Pulsa **Iniciar Waze**. El modo automático elige WebGL 2 si detecta una GPU física. Si se queda en negro, prueba el modo **Procesador**. La pantalla predeterminada es de 360 × 780. Puedes elegir también 432 × 936 o 540 × 1170.
 4. Si Waze lo pide, acepta tú las condiciones y decide los permisos. Para seguir el coche, elige ubicación precisa mientras se usa la aplicación. La web no solicita el GPS del PC. Al usar la red, Waze y Google pueden recibir datos del GPS simulado. Evita usar cuentas personales y no publiques avisos ficticios.
