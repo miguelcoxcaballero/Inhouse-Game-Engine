@@ -26,6 +26,12 @@ En la vista lateral puedes elegir **Priorizar el GPS** con la guía del juego o 
 5. Pulsa **Apagar** para guardar. Si el móvil indica **Guardado**, en visitas posteriores pulsa **Abrir Waze** en el mismo sitio y perfil del navegador. Se comprueba la instalación al iniciar y solo se usa el instalador si eliges otro paquete. **Poner otro APK** permite sustituirlo por una versión con la misma firma.
 6. Si necesitas liberar espacio, abre **Opciones de Android** y pulsa **Borrar el Android guardado**. Confirma solo si también quieres eliminar los datos de las aplicaciones de este móvil. Los datos pueden perderse al limpiar el sitio, usar modo privado, cambiar de dominio o por falta de espacio. No se sincronizan entre dispositivos.
 
+### Recordar la pausa
+
+Pulsa **Pausar juego** mientras arranca Android y marca **Pausar al abrir Waze si estoy parado**. Para desactivarla, quita la marca desde el mismo aviso. El ajuste es voluntario y se guarda en el navegador cuando el sitio tiene permitido almacenar datos.
+
+La pausa automática comprueba una sola vez si el coche está detenido al abrir Waze. Deja el móvil visible, con el piloto y las cámaras de 360 grados desactivados. Suelta el acelerador, el freno de mano y las teclas de dirección antes de pulsar **Abrir Waze**. Si ya estás conduciendo, detenerte en el siguiente semáforo no activa la pausa. El botón **Reanudar** vuelve a poner en marcha el simulador y deja el teléfono abierto.
+
 ### Usar Waze y el GPS juntos
 
 1. Si pausaste el juego durante el arranque, pulsa **Reanudar**. Deja abierto el móvil, desactiva el piloto y cierra la cámara 360. La ventana debe tener al menos 920 × 500 píxeles disponibles para el juego. Si el botón no aparece, prueba a maximizar la ventana y a restablecer el zoom del navegador con **Ctrl + 0**.
