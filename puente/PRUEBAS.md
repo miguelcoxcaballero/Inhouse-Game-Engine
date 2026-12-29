@@ -42,6 +42,15 @@ Se comprobaron los 24 archivos del móvil de la versión `4f10b09` en la URL pú
 
 Con 356 muestras del puntero en seis segundos al bajar la barra de Android, su indicador marcó una mediana de 3,9 FPS en las seis lecturas de ese tramo. En otra prueba de siete segundos, con el escenario 3D quieto y la física del coche activa, se midieron 58,4 pasos de física, 45,7 mensajes de posición y 51,8 dibujos del plano por segundo. El compositor de Chromium registró 27,25 eventos `Display::DrawAndSwap` por segundo. Este último contador incluye composiciones de toda la pestaña. No equivale al número de imágenes distintas de Waze.
 
+### Conducción con Waze visible en la misma pestaña
+
+Se volvió a la versión pública `4f10b09` con un teléfono guardado, 360 × 780, y una sola pestaña de Chromium a 1240 × 770. Se mantuvo activo el circuito con tráfico, calidad baja y WebGL2 en Mesa llvmpipe. No se usó la opción de avance manual `paso`. Estas medidas corresponden a una ejecución y no predicen el rendimiento de una tarjeta dedicada.
+
+- La actividad de Waze apareció a los 609 s de pulsar **Abrir Waze**. La pantalla todavía estaba negra. La primera captura que mostró la explicación del permiso de ubicación llegó a los 715 s. No se concedió el permiso en esta ejecución.
+- Con la tecla de acelerar pulsada y Waze visible, pasaron 18,6 s y el juego avanzó 3,20 s. Se observaron 36 posiciones distintas en la salida del coche, unas 1,9 por segundo. El canal envió 13,1 mensajes por segundo, incluidas las repeticiones. La mediana de la diferencia absoluta de velocidad entre el coche y el dato del teléfono fue de 0,26 km/h. Esto mide la entrada al Android, sin confirmar lo que Waze leyó o representó.
+- Al mostrar **GPS del coche** en lugar de la app durante otros 26,5 s, el juego avanzó 3,67 s. Hubo 1,89 llamadas de animación y 1,51 actualizaciones del plano por segundo. Con la gráfica por software, las dos vistas quedaron lejos de 30 imágenes distintas por segundo.
+- El primer clic en **Apagar** devolvió el móvil a **Abrir Waze**. Se conservó una instalación. No se pidió el paquete, no se descargaron partes de Android y no se abrió otra pestaña ni el instalador de Windows.
+
 ### Bluetooth virtual y cierre de la pestaña
 
 Se compararon tres instalaciones nuevas de Waze 1030763 en un servidor de pruebas local con el motor de `4f10b09`, sin escena 3D, con 3072 MiB para Android, pantalla de 360 × 780, WebGL2 y la misma base sin comprimir. Se contaron los eventos `am_crash` de `com.android.bluetooth` antes de abrir Waze y justo antes de apagar el teléfono. También se comprobó la ventana activa y se revisaron las capturas del teléfono en los dos minutos siguientes a la aparición del logo.
@@ -105,6 +114,8 @@ Con una sola pestaña, el mismo perfil y la escena 3D activa bajo SwiftShader, l
 Para el documento del móvil que usa el juego, la rama proporciona `vigilarArranque` en `directo/espera.mjs`. Justo después de asignar el manejador de mensajes del trabajador se llama a `const dejarEspera = vigilarArranque(worker, $('avance'), $('apagar'))`. Se llama a `dejarEspera()` al salir, antes de terminar el trabajador. Si el contador no se actualiza durante 90 segundos visibles, o lleva tres minutos iniciando los gráficos, aparece la opción de detener el arranque. Nunca se pulsa por temporizador. El aviso se retira al reanudarse el arranque. Cubre también un bloqueo del contador durante **Arrancando Android**. Deja de vigilar cuando empieza la preparación del teléfono, antes de instalar Waze. Una captura de la pantalla reinicia el contador de silencio. El límite de tres minutos solo se aplica a la preparación de los gráficos.
 
 Se comprobó el aviso con el HTML del móvil, un reloj de prueba y mensajes simulados en cinco tamaños de 206 × 404 a 390 × 640. En Node se simularon también un kernel aún sin crear, una inicialización de WebGL bloqueada y un fallo al cerrar el disco. El trabajador espera al cierre antes de confirmarlo y conserva el fallo si el disco no se pudo cerrar. Si el propio hilo queda bloqueado sin procesar mensajes, sigue siendo necesario el límite de tiempo de apagado del documento.
+
+También se reprodujo el bloqueo real en una copia de la web con estos cambios y el circuito activo, usando SwiftShader. El contador visible se detuvo en 18 s. Mientras el trabajador de Android no respondía, continuaron las lecturas del sistema. Apareció **Detener y volver** y se pulsó. Venció la espera de 70 s sin confirmación de apagado. Tras pulsar **Volver a preparar**, la versión antes instalada, 1030763, y **Abrir Waze** volvieron en la misma pestaña. Transcurrieron 97 s desde el primer clic. No se pidieron archivos. En este caso se recuperó la entrada al móvil sin que se pudiera confirmar la escritura de los cambios de la sesión bloqueada.
 
 ### Recuperar un móvil que no llega a abrirse
 

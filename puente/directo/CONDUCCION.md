@@ -27,6 +27,16 @@ El navegador ya conservaba el sistema Android y un disco con una instalación in
 - Al pulsar **Reanudar**, 341,44 s después de pausar, el reloj del juego aún indicaba 1,725 s, igual que al pausar.
 - En la siguiente medición con SwiftShader y el 3D activo, en 18,51 s de tiempo real el simulador avanzó 0,38 s. El observador registró solo 3 cambios de posición. De nueve lecturas del móvil, ocho indicaban pausa. En la otra, el panel y el coche coincidían en 37 km/h. La aplicación seguía en la pantalla de permisos. Ninguna de estas medidas permite deducir la fluidez de un mapa de Waze.
 
+### Volver al mismo teléfono tras un bloqueo real
+
+En la misma máquina se probó la versión del circuito de `4f10b09` con los cambios de esta rama, SwiftShader, pantalla de 1240 × 770, una sola pestaña y una instalación anterior de Waze 1030763.
+
+1. Sin pausa, se detuvo el contador al iniciar la aceleración gráfica. Se probó la salida tras el aviso de espera.
+2. En la siguiente apertura la pausa de prioridad duró 7,99 s. El contexto gráfico se cargó en 0,26 s después de la sonda. Sin embargo, Android se quedó más tarde con el contador en 1 min 25 s. Se probó de nuevo la salida y el teléfono volvió a mostrar **Abrir Waze**. No basta con priorizar la creación del contexto.
+3. En la tercera apertura se eligió **Pausar juego** y se dejó la escena quieta. El logo de Waze apareció a los 200 s desde **Abrir Waze**. A los 30 s del logo se veía la explicación del permiso. El reloj del juego marcó 1,3544 s al pausar y conservó ese valor hasta **Reanudar**, 269,31 s después.
+
+Se trata de aperturas sucesivas en un perfil de prueba. Los dos primeros ensayos se interrumpieron al observar el bloqueo, por lo que no se conoce su tiempo total hasta el logo. No permiten calcular un porcentaje de mejora.
+
 ## Repartir los pasos del coche
 
 En el juego actual, la física usa pasos de 1/120 s y acumula como máximo 100 ms por imagen. El segundo módulo permite calcular una parte de ese mismo tiempo mientras se espera el siguiente dibujo, en conducción manual con el móvil abierto. Si no hay una imagen nueva, el coche no sigue recorriendo la carretera a ciegas. Se detiene en el mismo límite de 100 ms. La fracción de tiempo que el juego descartaría al saturarse el límite tampoco se arrastra al cuadro siguiente.
