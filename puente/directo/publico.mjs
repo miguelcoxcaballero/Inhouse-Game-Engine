@@ -1,6 +1,9 @@
 // Entrada de src/movil.js. El juego permanece en su URL y sin aislamiento.
 // Solo el documento del teléfono obtiene memoria compartida y los workers.
-import { Plano } from './plano.mjs';
+// Si un corte impidió importar el plano, el navegador también recuerda
+// el error de esa dependencia. El segundo intento le da una URL propia.
+const intento = new URL(import.meta.url).searchParams.get('v');
+const { Plano } = await import('./plano.mjs' + (/^\d{1,8}$/.test(intento) ? '?v=' + intento : ''));
 const carpeta = new URL('./',import.meta.url);
 const recurso = n => new URL(n,carpeta);
 export const enWeb = true;
