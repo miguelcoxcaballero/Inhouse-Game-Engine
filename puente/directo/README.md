@@ -55,6 +55,12 @@ El teléfono tiene prioridad sobre los archivos de Android que se pueden volver 
 
 Si ves un aviso rojo de que el navegador no permite guardar, el móvil está funcionando en memoria. Al cerrar perderás la instalación. Usa una ventana normal y comprueba el espacio disponible. Borrar los datos de este sitio elimina también cualquier teléfono anterior.
 
+### Velocidad al volver a abrir Waze
+
+Si el panel ya dice **Waze guardado**, pulsa **Abrir Waze**. No hace falta elegir la aplicación de nuevo para aprovechar las mejoras de lectura. Android aún tiene que arrancar, incluso cuando todos sus archivos están guardados.
+
+Desde `5af44b1` se verifican juntas las partes de cada grupo. Si el navegador comunica que dispone de al menos 16 GiB de RAM, conserva hasta 256 MiB de grupos ya descomprimidos. Si informa de una cifra menor o no facilita ese dato, mantiene el límite de 96 MiB. Es una caché en memoria que puede desaparecer al cerrar el navegador. El disco de la aplicación permanece en el almacenamiento del sitio. [Resultados y compatibilidad](LECTURA.md#lector-de-la-web-pública).
+
 ### Red y rendimiento
 
 La página en GitHub Pages puede descargar Android. La aplicación que corre dentro de Android necesita una conexión propia para el mapa de Waze, las búsquedas y el guiado en vivo. Desde `3085a83` el panel admite una dirección optativa de Cloudflare del propietario. Solo configura una conexión de confianza. La dirección se conserva en tu navegador y el operador puede ver los destinos de las conexiones. Al activar la red y permitir la ubicación, Waze y Google pueden recibir las coordenadas del coche. La prueba de esta rama se hizo sin configurar esa conexión.
