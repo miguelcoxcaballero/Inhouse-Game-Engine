@@ -88,6 +88,14 @@ Con el modo sin WebGL del disco `30fe613b` y la distribución de npm, el rojo y 
 
 En una prueba aislada de 110 lecturas a 360 × 780, el número de búferes de lectura asignados pasó de 110 a uno. La mediana del tiempo de comparación y copia de imágenes cambiantes pasó de 2,17–2,30 a 0,30 ms. La prueba usa datos sintéticos, omite las diez primeras mediciones y excluye la generación de la imagen y el dibujo real del navegador. La espera del sistema sigue dominando en modo sin WebGL. El primer arranque corregido tardó 905 segundos en mostrar el logotipo aun con el perfil guardado, y solo dibujó dos imágenes durante el gesto de seis segundos.
 
+### Posiciones repetidas con la escena 3D activa
+
+La frecuencia del pie del móvil cuenta escrituras al receptor virtual. Para comprobar si una escritura aporta una posición nueva se midió también el reloj de la física del juego. En una primera ejecución de Pages `4f10b09` con WebGL2 en SwiftShader, circuito, calidad baja y Waze visible, pasaron 18,5 segundos de reloj real y 0,3 de simulación. Se observaron cuatro instantes distintos. La mediana de 17 lecturas del receptor fue de 46,2 Hz. Esta ejecución tenía otras tareas activas. Al reabrir el perfil, Chromium restauró varias pestañas del simulador, por lo que estos tiempos ilustran el problema bajo carga y no son una medida de un equipo con una sola pestaña.
+
+Con el cambio de esta rama, si se repiten la posición, la velocidad, la altura y el rumbo se confirma la lectura cada medio segundo. Cuando el reloj del juego supera un segundo sin avanzar, el mensaje indica `enPausa` y la velocidad enviada pasa a cero. Si el canal deja de responder, el receptor se detiene igualmente a los 1,1 segundos. El primer cambio o reanudación se envía en el siguiente sondeo disponible. Se mantiene una sola muestra pendiente y se descarta la posición recibida con más de un segundo de retraso.
+
+Se reprodujeron los tiempos registrados en Node, con una latitud sintética por instante de física, un sondeo separado del anterior por al menos 20 ms y confirmación inmediata. Los 517 envíos del código de la web se redujeron a 35, conservando los cuatro instantes. En doce segundos con 15, 30, 45 y 60 posiciones distintas por segundo se enviaron respectivamente 15, 30, 45 y 50 por segundo. Es una prueba del canal. No acredita los FPS del mapa ni implica que Waze procese cada escritura.
+
 ### Movimiento del GPS del coche en esta rama
 
 Se reprodujeron doce segundos de movimiento con un recorte de las calles, fachadas y zonas de Valencia del simulador. Se usó un panel de 306 × 797 píxeles, a escala 1, con giro y rastro. El recorrido circular sintético sirvió para medir el dibujo sobre datos reales del mapa. El escenario 3D y el Android de esta pestaña estaban apagados. En la máquina se seguían generando otras escenas de prueba en segundo plano.
