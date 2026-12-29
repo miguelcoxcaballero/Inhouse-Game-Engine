@@ -69,10 +69,14 @@ export class Publico {
           <span>No se ha podido dibujar el mapa.</span>
           <button type="button" id="reponerPlano">Reintentar</button>
         </div>
+        <i id="cursorRuta" hidden aria-hidden="true"></i>
         <div class="datos">
-          <div class="estado"><span class="punto"></span> GPS del simulador</div>
+          <div class="estado"><span class="punto"></span><span id="nombreGps">GPS<span> del simulador</span></span><span id="local">Ruta local</span>
+            <button type="button" id="trazar" aria-pressed="false" title="Elige un destino en las vías cargadas del simulador">Destino</button>
+          </div>
           <strong id="zona"></strong>
           <div id="coords"></div>
+          <div id="instruccion"><strong id="maniobra" role="status"></strong><span id="trayecto"></span></div>
         </div>
         <button type="button" id="orientar" title="Cambiar orientación" aria-label="Cambiar orientación al norte"><span>N</span><i></i></button>
         <div class="zoom"><button type="button" id="mas" aria-label="Acercar">+</button><button type="button" id="menos" aria-label="Alejar">−</button></div>
@@ -89,6 +93,33 @@ export class Publico {
     this.$ = $;
     this.plano = new Plano(raiz,donde);
     $('gps').onclick = () => this.modo(true);
+    // Preparar las indicaciones al ver el plano, incluso si se pierde la
+    // conexión antes del primer toque. Waze no depende de este módulo.
+    let intentos = 0, carga;
+    this.prepararGuia = () => {
+      if (!carga) {
+        const consulta = intentos ? '?v=' + intentos : '';
+        carga = import('./guia-local.mjs' + consulta).then(({ GuiaLocal }) => {
+          this.plano.guia = new GuiaLocal(this.plano);
+          return this.plano.guia;
+        }).catch(() => {
+          intentos++;
+          carga = null;
+          return null;
+        });
+      }
+      return carga;
+    };
+    $('trazar').onclick = async e => {
+      const boton = $('trazar');
+      if (boton.disabled) return;
+      boton.disabled = true;
+      const guia = await this.prepararGuia();
+      boton.disabled = false;
+      if (!guia) { boton.textContent = 'Reintentar'; return; }
+      if (!guia.activa) boton.textContent = 'Destino';
+      if (this.gps && this.activo) guia.alternar(!e.detail);
+    };
     $('waze').onclick = () => this.modo(false);
     $('retry').onclick = () => this.cargar();
     for (const b of raiz.querySelectorAll('button')) {
@@ -213,6 +244,7 @@ export class Publico {
     $('waze').setAttribute('aria-pressed',String(!gps));
     $('android').hidden = gps; $('mapa').hidden = !gps;
     this.plano.mostrar(this.activo && gps);
+    if (this.activo && gps && !this.plano.guia) this.prepararGuia();
     if (!gps && this.activo && !this.marco && !this.cargando) this.cargar();
     this.informar();
   }
