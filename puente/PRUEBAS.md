@@ -2,6 +2,32 @@
 
 La prueba se hizo en Linux x86_64, con Chromium 156 y Python 3.12. El equipo de Cloud tenía una cuota de cuatro núcleos, 16 GiB de memoria y gráficos por software. Las cifras sirven para reproducir los ensayos. Falta medir el rendimiento en Windows 11 con la RTX 3070.
 
+## Conducir durante el arranque
+
+En la [página del simulador](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/?movil=1) con la versión `c6bff3b`, abrí Waze 1030763 en un perfil que ya lo tenía instalado. La prueba usó el circuito a 1240 × 770 en calidad baja y WebGL 2 por software. El navegador mantuvo una sola pestaña y un disco del móvil. Hubo cero selectores de archivo, cero descargas de Android y ninguna aparición del panel de instalación de Windows. Al volver al 3D se conservó el mismo teléfono. El apagado terminó sin recargar la página.
+
+Tomé el clic en **Abrir Waze** como origen. A los 8,30 s se detectó **Conducir con GPS** y a los 17,80 s ya se veían el plano y el móvil juntos. El arranque de la aplicación se detectó a los 124,20 s. Durante los 109,91 s de observación de la vista conjunta hasta la primera captura de la aplicación transcurrieron 106,89 s de simulación. El coche se controló manualmente, con las cámaras y el dibujo 3D en pausa.
+
+| Tramo | Tiempo | Posiciones distintas | Posiciones/s | Cambios visibles en vídeo | Media/s | Mínimo en 1 s | Segundos con 30 o más | Pausa máxima |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Durante el arranque | 12,00 s | 607 | 50,57 | 466 en 11,38 s | 40,94 | 28 | 10/11 | 216,66 ms |
+| Con Waze abierto | 12,01 s | 630 | 52,47 | 580 en 11,27 s | 51,48 | 38 | 11/11 | 133,33 ms |
+
+Los vídeos cubren parte de cada tramo. La media usa el tiempo entre el primer fotograma y el último. El mínimo y el recuento de segundos usan intervalos completos de un segundo desde el primero. Las posiciones se contaron antes de la entrega a Android. En el primer tramo el receptor aún no ofrecía lecturas. En el segundo, la mediana de las 11 lecturas del indicador fue de 52,90 escrituras por segundo.
+
+El plano medido pertenece al simulador. Waze permaneció sin conexión en la pantalla de permisos. La prueba no mide los fotogramas de su mapa ni demuestra que la aplicación procesara todas las posiciones. Las pausas del vídeo impiden garantizar una cadencia continua de 30 imágenes por segundo.
+
+## Reutilizar la instalación con el lector de páginas
+
+Probé la [web pública](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/?movil=1) en `3cc680a` con el perfil usado en `5af44b1`. Chromium 156 usó WebGL 2 sobre Mesa llvmpipe y calidad baja. En la nueva visita se reconoció Waze 1030763. No se repitió la descarga de Android ni apareció el selector del paquete. El navegador comunicó 16 GiB de RAM. Se observaron dos grupos completos y hasta 770 páginas en las muestras del lector.
+
+1. Pulsé **Abrir Waze** y **Pausar juego**. La aplicación apareció con su logotipo a los 110,3 segundos del primer clic. En la captura de los 140,8 segundos ya se veía el aviso de ubicación y el botón para continuar. Dejé el aviso sin confirmar. Android estaba sin conexión y sin cuenta.
+2. Pulsé **Reanudar** y **Waze + GPS**. El coche se movió durante 11,97 segundos de simulación en 12,01 segundos reales. Hubo 673 posiciones diferentes enviadas, 56,1 por segundo. El medidor de escrituras del receptor virtual marcó una mediana de 56,6 por segundo y una diferencia mediana de 0,25 km/h respecto al envío más próximo. Los diez intervalos medidos superaron las 30 escrituras por segundo.
+3. En los 11,35 segundos centrales del vídeo del mapa del juego hubo 626 cambios visibles, 55,16 por segundo. Los once segundos completos tuvieron entre 47 y 59 cambios. La mayor pausa fue de 150 ms. El juego no pidió dibujos en 3D ni imágenes de las cámaras durante la medida. El indicador de Android en el aviso estático marcó entre 0 y 1 FPS. No se midió la frecuencia del mapa interno de Waze.
+4. Volví al 3D con **Esc** y oculté y mostré el teléfono con **M**. La app seguía abierta. Tras pulsar **Apagar**, la vuelta a la pantalla de apertura se confirmó en 12,1 segundos. Quedó un solo disco en el navegador. Hubo una única pestaña del juego y cero conexiones al equipo local.
+
+La [comparación de doce visitas](directo/LECTURA.md#lectura-al-volver-a-abrir-waze) recoge la variación entre arranques independientes del móvil. Los 110,3 segundos de la visita pública son una observación individual.
+
 ## Abrir Waze después de actualizar el lector del sitio
 
 Con `5af44b1` se volvió a probar [la misma web pública](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/?movil=1) en el perfil donde se había usado la vista conjunta de `2d60609`. Ya tenía instalado Waze 1030763. Se pulsaron **Abrir Waze** y **Pausar juego**, sin elegir archivos. La página seguía en una sola pestaña. Chromium indicó 16 GiB de RAM y el servicio de lectura utilizó sus 16 grupos. Se comprobaron las 36 rutas previstas del despliegue. [Detalle del lector y la comparación local](directo/LECTURA.md#lector-de-la-web-pública).
