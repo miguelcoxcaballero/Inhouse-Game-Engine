@@ -62,10 +62,11 @@ async function arrancar() {
   S.postura = () => { eu.set(-coche.pit0, Math.PI / 2 - coche.yaw, -coche.rol0, 'YXZ'); M.makeRotationFromEuler(eu).setPosition(coche.x, coche.y0, coche.z); eu.set(-(coche.pit - coche.pit0), 0, -(coche.rol - coche.rol0)); susp.makeRotationFromEuler(eu); susp.setPosition(0, coche.y - coche.y0, 0); S.Mc = M.clone().multiply(susp); yo.actualizar(M, susp, coche.rueda, -coche.dir); foco.set(coche.x, coche.y, coche.z); cielo.seguir(foco); rec.mat = true; }; const foco = new THREE.Vector3();
   const cruce = LUZ.noche ? new THREE.SpotLight('#ffe2b8', 420, 90, .55, .75, 2) : null, _f = new THREE.Vector3(); if (cruce) escena.add(cruce, cruce.target); // luz de cruce propia: solo existe si se elige el anochecer
   let tGe = null, tCi = -9; const yoG = {}, MG = { yo: yoG, coches: null, semaforo: (v, s, T) => mapa.trafico?.sem?.peaton(v, s, T) ?? null }, zanG = k => S.obj.piezas[k]?.anda?.zancada || 1.29; S.objetos = (ms = 1.2, min = 0) => { if (!S.obj?.listo) return; const ox = mapa ? mapa.red.ox : 0, oz = mapa ? mapa.red.oz : 0, p = cam.c.position; try { S.siem.paso(p.x + ox, p.z + oz, ms, min); if (S.gente && S.obj.Pe) { const X = coche.x + ox, Z = coche.z + oz; if (!S.obj.hayGente) { if (!S.obj.trayendo && Math.abs(S.t - tCi) > 2) { tCi = S.t; if (S.gente.ciudad(X, Z)) S.obj.trae().catch(e => console.warn('objetos: sin gente', e.message)); } } else { const dt = tGe === null ? 0 : S.t - tGe; if (tGe === null) S.gente.ini = Math.abs(coche.vx) < 1 || S.t < 8; tGe = S.t; Object.assign(yoG, { X, Z, ux: Math.cos(coche.yaw), uz: Math.sin(coche.yaw), v: coche.vx }); MG.coches = mapa.trafico?.v; if (S.siem.lista !== false && S.gente.paso(Math.max(0, dt), X, Z, zanG, MG)) S.obj.sucio = true; } } S.obj.actualizar(p, ox, oz); S.obj.camina(p); } catch (e) { errores.push('objetos: ' + e.stack); S.siem.paso = () => { }; } /* un fallo aquí no puede parar el juego */ };
-  S.pintar = dt => {
+  S.pintar = (dt, soloMapa = false) => {
     S.postura(); tra.dibujar(coche, luces.faros, S.t); luces.t += dt; const pr = (luces.izq || luces.der) && luces.t % .72 < .38; if (pr !== luces.on) { luces.on = pr; son.tic(pr); }
     if (cruce) { cruce.intensity = luces.faros ? 420 : 0; cruce.position.set(0, .68, 2.05).applyMatrix4(S.Mc); cruce.target.position.copy(_f.set(-.4, -.55, 22).applyMatrix4(S.Mc)); }
-    yo.luces(coche.freno > .02 || coche.mano > .5 ? 1 : 0, luces.faros, pr && luces.izq ? 1 : 0, pr && luces.der ? 1 : 0); mt.paso(dt); cam.actualizar(dt, coche, ent, S.Mc, road); uCam.value.copy(cam.c.position); cielo.esf.position.copy(cam.c.position); veg.mira?.(cam.c); veg.actualizar(cam.c.position, coche.info.s); S.objetos(); rec.mat = true; son.paso(coche, ent.k('KeyE'), cam.modo === 3); coche.choque = 0; img.coche = S.Mc; img.dibujar(dt); esp?.paso(cam.modo === 3, cam.c);
+    yo.luces(coche.freno > .02 || coche.mano > .5 ? 1 : 0, luces.faros, pr && luces.izq ? 1 : 0, pr && luces.der ? 1 : 0); mt.paso(dt); cam.actualizar(dt, coche, ent, S.Mc, road); uCam.value.copy(cam.c.position); cielo.esf.position.copy(cam.c.position); veg.mira?.(cam.c); veg.actualizar(cam.c.position, coche.info.s); S.objetos(); rec.mat = true; son.paso(coche, ent.k('KeyE'), cam.modo === 3); coche.choque = 0; img.coche = S.Mc;
+    if (!soloMapa) { img.dibujar(dt); esp?.paso(cam.modo === 3, cam.c); }
   };
   await carga('Colocando objetos', .925); if (S.obj) { await Promise.race([S.objListos, new Promise(r => setTimeout(r, q.has('paso') ? 60000 : 1500))]); /* si no llegan a tiempo, aparecen en marcha */ S.objIni = true; } if (mapa?.casas) { await mapa.casas.arranca(coche.x + mapa.red.ox, coche.z + mapa.red.oz); } await carga('Compilando sombreadores', .93); S.postura(); cam.c.position.setFromMatrixPosition(S.Mc); S.objetos(300, 60); S.mover(DT); S.pintar(DT); $('carga').remove(); S.listo = true; if (q.has('medir')) import('./medir.js').then(m => m.medir(S)).catch(e => errores.push('medir: ' + e.stack)); let ant = performance.now(), nf = 0, tf = ant;
   const graf = S.grafica = (() => { // qué gráfica dibuja de verdad: en portátiles el navegador puede coger la integrada
@@ -77,6 +78,7 @@ async function arrancar() {
     // Solo se detiene si el conductor lo elige. Un fallo al cargar el
     // complemento del móvil no impide seguir usando la carretera.
     let ceder, ritmo, pausa = false, cargandoRitmo = false;
+    let visor, cargandoVisor = false;
     function reiniciar(t) {
       ant = tf = t;
       nf = js = 0;
@@ -96,6 +98,13 @@ async function arrancar() {
       ant = t;
       if (ritmo) ritmo.mover(t, dt);
       else S.mover(dt);
+      // En la vista 2D siguen activos los mandos, la física, el tráfico,
+      // las colisiones y el sonido. Al salir se dibuja de nuevo en el acto.
+      if (visor?.revisar()) {
+        S.pintar(dt,true);
+        S.movil.dir.plano.cuadro();
+        return;
+      }
       S.pintar(dt);
       esc.paso(dt);
       ui.paso(S, dt);
@@ -112,12 +121,22 @@ async function arrancar() {
     }
 
     render.setAnimationLoop(() => {
+      if (visor?.revisar()) return dibujar();
+      if (!cargandoVisor && S.movil?.dir?.gps) {
+        cargandoVisor = true;
+        import('../puente/directo/vista-mapa.mjs').then(({ vistaMapa }) => {
+          visor = vistaMapa(S,t => {
+            ritmo?.pausa(t);
+            reiniciar(t);
+          });
+        }).catch(() => console.warn('Se mantiene el GPS lateral.'));
+      }
       if (ritmo) return ritmo.cuadro();
       if (!cargandoRitmo && S.movil?.dir) {
         cargandoRitmo = true;
         import('../puente/directo/ritmo.mjs').then(({ ritmoDelMovil }) => {
           ritmo = ritmoDelMovil(S, dibujar, {
-            reiniciar, enPausa: () => pausa,
+            reiniciar, enPausa: () => pausa || !!S.movil?.dir?.plano?.grande,
             resto: { leer: () => acum, vaciar: () => { acum = 0; } },
           });
         }).catch(() => console.warn('Se mantiene el ritmo normal del GPS.'));
