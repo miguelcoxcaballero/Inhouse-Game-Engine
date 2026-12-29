@@ -2,10 +2,11 @@
 // emitir incluso su contador de segundos durante una llamada a WebGL.
 const GRAFICOS = 'Iniciando la aceleración gráfica';
 const ENCENDIENDO = 'Encendiendo Android';
+const ARRANCANDO = 'Arrancando Android';
 
 function finDeEspera(m) {
-  if (m?.k === 'fase') return m.texto !== ENCENDIENDO && m.texto !== GRAFICOS;
-  return ['apagado','fallo','actividad','instalado','pantalla'].includes(m?.k);
+  if (m?.k === 'fase') return ![ENCENDIENDO, GRAFICOS, ARRANCANDO].includes(m.texto);
+  return ['apagado','fallo','actividad','instalado'].includes(m?.k);
 }
 
 export function medirEspera(inicio) {
@@ -28,7 +29,7 @@ export function medirEspera(inicio) {
         fase = mensaje.texto;
         silencio = enFase = 0;
       }
-    } else if (mensaje?.k === 'medida') silencio = 0;
+    } else if (mensaje?.k === 'medida' || mensaje?.k === 'pantalla') silencio = 0;
     return visible && (silencio >= 90000 || (fase === GRAFICOS && enFase >= 180000));
   };
 }

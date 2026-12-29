@@ -15,7 +15,9 @@ test('ofrece volver tras 90 s sin contador y retira el aviso si responde', () =>
   assert.equal(leer(90000),true);
   assert.equal(leer(92000,pulso),false);
   assert.equal(leer(93000,{k:'fase',texto:'Arrancando Android'}),false);
-  for (let i=94;i<700;i++) assert.equal(leer(i*1000),false);
+  for (let i=94;i<700;i++) assert.equal(leer(i*1000, pulso),false);
+  assert.equal(leer(700000,{k:'fase',texto:'Preparando el teléfono'}),false);
+  for (let i=701;i<900;i++) assert.equal(leer(i*1000),false);
 });
 
 test('solo limita el tiempo total de la fase de gráficos, no la carga normal', () => {
@@ -25,12 +27,26 @@ test('solo limita el tiempo total de la fase de gráficos, no la carga normal', 
   leer(200000,graficos);
   for (let i=201;i<380;i++) assert.equal(leer(i*1000,pulso),false);
   assert.equal(leer(380000,pulso),true);
-  for (const k of ['fallo','apagado','pantalla','instalado','actividad']) {
+  for (const k of ['fallo','apagado','instalado','actividad']) {
     const medir = medirEspera(0);
     medir(0,graficos);
     medir(1000,{k});
     for (let i=2;i<200;i++) assert.equal(medir(i*1000),false);
   }
+});
+
+test('detecta el contador detenido al arrancar incluso tras presentar una imagen', () => {
+  const leer = medirEspera(0);
+  leer(0, {k:'fase',texto:'Arrancando Android'});
+  for (let i=1;i<=88;i++) assert.equal(leer(i*1000),false);
+  assert.equal(leer(89000,{k:'pantalla'}),false);
+  for (let i=90;i<179;i++) assert.equal(leer(i*1000),false);
+  assert.equal(leer(179000),true);
+  assert.equal(leer(180000,pulso),false);
+  for (let i=181;i<270;i++) assert.equal(leer(i*1000),false);
+  assert.equal(leer(270000),true);
+  assert.equal(leer(271000,{k:'fase',texto:'Instalando Waze'}),false);
+  for (let i=272;i<480;i++) assert.equal(leer(i*1000),false);
 });
 
 test('no contabiliza el tiempo congelado ni el que se pasa en otra pestaña', () => {
