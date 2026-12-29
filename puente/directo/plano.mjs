@@ -179,6 +179,7 @@ export class Plano {
         if (this.worker!==trabajo) return;
         this.pendiente = false;
         this.fallos = 0;
+        if (m.dibujado) this.dibujada = this.enviada;
         this.cambios += m.dibujado ? 1 : 0;
         if (m.fps != null) this.fps = m.fps;
       };
@@ -194,6 +195,7 @@ export class Plano {
     this.worker = null;
     this.pendiente = false;
     this.fps = this.ahora = 0;
+    this.enviada = this.dibujada = null;
     // Un lienzo transferido al hilo de dibujo no puede volver a usarse.
     // Solo se reemplaza el del GPS, nunca el teléfono de Android.
     const nuevo = this.lienzo.cloneNode(false);
@@ -246,7 +248,9 @@ export class Plano {
       this.$('orientar').lastElementChild.style.transform = 'rotate(' + (this.norte ? 0 : -p.rumbo) + 'deg)';
       this.ultimoTexto = t;
     }
-    if (!this.worker || (a && !renovar && a.x===p.x && a.z===p.z && a.rumbo===p.rumbo)) return;
+    this.guia?.paso(p,t);
+    if (!this.worker || (a && !renovar && !this.guia?.cambio &&
+        a.x===p.x && a.z===p.z && a.rumbo===p.rumbo)) return;
     const mensaje = {x:p.x,z:p.z,angulo:(this.norte?0:p.rumbo)*rad,rumbo:p.rumbo*rad,real:p.real};
     const transferir = [];
     if (renovar) {
@@ -261,6 +265,8 @@ export class Plano {
         transferir.push(muros.buffer);
       }
     }
+    this.guia?.dibujar(mensaje,transferir);
+    this.enviada = {x:p.x,z:p.z,angulo:mensaje.angulo,w:this.w,h:this.h,mpp};
     this.vista = p;
     this.pendiente = true;
     try { this.worker.postMessage(mensaje,transferir); }
