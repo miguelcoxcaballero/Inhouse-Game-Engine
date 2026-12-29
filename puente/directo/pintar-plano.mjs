@@ -2,6 +2,46 @@ let canvas, ctx, plano, cuadro, w, h, dpr, mpp, cx, cz;
 let muestras = [], inicio = 0, pintados = 0;
 const pi = Math.PI;
 
+// El recorte de calles se lee en cada giro. Mantener los tres lienzos en
+// 2D con la misma preferencia evita transferir su contenido hacia y desde
+// la GPU que ya comparten el juego y Android.
+const opciones = { alpha:false, willReadFrequently:true };
+
+// Los índices corresponden a USO de mapa/plantas.js. La misma capa que
+// reparte la vegetación del escenario explica ríos, parques y manzanas.
+const colorUso = [
+  0xe9efe3, 0xeff2f3, 0xb5dcf5, 0xb2d9be, 0xd5e7cc, 0xbfe5c7, 0xe1eac9,
+  0xdde8c4, 0xd4eccc, 0xeee9db, 0xe0e7eb, 0xeeeae5, 0xd1ebce,
+];
+
+function fondo(g,{suelo,muros}) {
+  for (const {x,z,w,h,paso,pixeles} of suelo || []) {
+    const raster = new OffscreenCanvas(w,h);
+    const capa = raster.getContext('2d',opciones);
+    const datos = capa.createImageData(w,h);
+    for (let i=0;i<pixeles.length;i++) {
+      const c = colorUso[pixeles[i]] ?? 0xe1e9e9;
+      const j = i*4;
+      datos.data[j] = c>>16;
+      datos.data[j+1] = (c>>8)&255;
+      datos.data[j+2] = c&255;
+      datos.data[j+3] = 255;
+    }
+    capa.putImageData(datos,0,0);
+    g.drawImage(raster,x,z,w*paso,h*paso);
+  }
+  if (muros?.length) {
+    g.beginPath();
+    for (let j=0;j<muros.length;j+=4) {
+      g.moveTo(muros[j],muros[j+1]);
+      g.lineTo(muros[j+2],muros[j+3]);
+    }
+    g.strokeStyle='#c8d3db';
+    g.lineWidth=1.1*mpp;
+    g.stroke();
+  }
+}
+
 function crearBase({x,z,base,real}) {
   ({w,h,dpr,mpp} = base);
   const a = Math.round(w*dpr), b = Math.round(h*dpr);
@@ -10,16 +50,17 @@ function crearBase({x,z,base,real}) {
   const lado = Math.ceil(2.5*base.radio/mpp*dpr);
   if (!plano || plano.width!==lado) plano = new OffscreenCanvas(lado,lado);
   cuadro = lado/2;
-  const g = plano.getContext('2d',{alpha:false});
+  const g = plano.getContext('2d',opciones);
   g.setTransform(1,0,0,1,0,0);
   g.fillStyle = real ? '#e1e9e9' : '#dfe9df';
   g.fillRect(0,0,lado,lado);
   const s = dpr/mpp;
   g.setTransform(s,0,0,s,cuadro,cuadro);
+  if (real) fondo(g,base);
   // Marcas de escala en metros fijas al terreno.
   const salto = mpp>.9 ? 100 : 50, borde = cuadro/s;
   g.fillStyle = real ? '#c1d0d6' : '#bccfbf';
-  for(let px=Math.floor((x-borde)/salto)*salto-x;px<borde;px+=salto) {
+  if (!base.suelo?.length) for(let px=Math.floor((x-borde)/salto)*salto-x;px<borde;px+=salto) {
     for(let pz=Math.floor((z-borde)/salto)*salto-z;pz<borde;pz+=salto) {
       g.fillRect(px-mpp,pz-mpp,2*mpp,2*mpp);
     }
@@ -39,7 +80,7 @@ function crearBase({x,z,base,real}) {
     g.stroke(capas[i]);
   };
   const ancho = [Math.max(3*mpp,5),Math.max(5*mpp,8),Math.max(7*mpp,12)];
-  capas.forEach((v,i)=>pintar(i,real?'#bdced4':'#acc4b8',ancho[i]+mpp*2.6));
+  capas.forEach((v,i)=>pintar(i,real?'#c5d3d9':'#acc4b8',ancho[i]+mpp*2.6));
   capas.forEach((v,i)=>pintar(i,['#f7fafb','#fff',real?'#ffe5ab':'#fff'][i],ancho[i]));
   if (!real) {
     g.setLineDash([4.5*mpp,6*mpp]);
@@ -88,7 +129,7 @@ function pintar(m) {
 self.onmessage = ({data:m}) => {
   if (m.lienzo) {
     canvas = m.lienzo;
-    ctx = canvas.getContext('2d',{ alpha:false,desynchronized:true });
+    ctx = canvas.getContext('2d',opciones);
     return;
   }
   pintar(m);
