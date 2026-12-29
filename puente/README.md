@@ -7,6 +7,8 @@ Abre el [simulador con el móvil visible](https://miguelcoxcaballero.github.io/I
 
 En conducción manual, el botón de las cuatro esquinas amplía el GPS del coche. Sigues moviéndote con **W**, **A**, **S** y **D**. El dibujo de la carretera y las cámaras se detienen mientras ves el plano a pantalla completa. **Esc** o **Volver al 3D** recuperan la carretera. Si prefieres ver a la vez el juego y el móvil, puedes probar **Priorizar el GPS**. El 3D puede ir más lento con esta opción.
 
+Para conducir con la aplicación a la vista, pulsa **Waze + GPS** cuando Android haya arrancado. El mapa del simulador ocupa la parte izquierda y el teléfono sigue abierto a la derecha. Se necesita una ventana de al menos 920 × 500, con el piloto y la cámara 360 desactivados. [Cómo volver a la carretera y conservar la sesión](directo/README.md#usar-waze-y-el-gps-juntos).
+
 **Conexión de Waze.** El móvil de GitHub Pages arranca sin internet de forma predeterminada. Se puede abrir la aplicación y usar la pantalla táctil. El mapa de Waze, la búsqueda y el cálculo de rutas necesitan además conexión desde Android. La web admite una dirección de Cloudflare del propietario. El cuadro de conexión se puede dejar vacío para la prueba sin red. No introduzcas direcciones de terceros. [Pruebas realizadas y límites](PRUEBAS.md).
 
 Si aparece **Continuar instalación**, el navegador aún conserva la copia temporal del paquete. **Comprobar teléfono** busca la app cuando quedó un disco sin confirmar. Mientras arranca Android puedes pulsar **Pausar juego** y después **Reanudar** en la vista de la carretera.
