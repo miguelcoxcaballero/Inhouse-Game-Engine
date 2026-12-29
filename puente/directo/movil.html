@@ -21,14 +21,14 @@
           </svg>
           <h1>Waze</h1>
         </div>
-        <p id="descripcion">Elige tu APK, APKM o XAPK. Se lee en este navegador.</p>
+        <p id="descripcion" hidden></p>
         <p id="guardada" hidden></p>
         <input id="archivos" type="file" accept=".apk,.apkm,.xapk" hidden>
         <progress id="barra" max="100" hidden></progress>
-        <p id="lectura" role="status">Comprobando el navegador…</p>
+        <p id="lectura" role="status">Comprobando el teléfono guardado…</p>
         <p id="error" role="alert" hidden></p>
         <p id="caida" role="status" hidden></p>
-        <button id="arrancar" class="principal" type="button" disabled>Cargar Waze</button>
+        <button id="arrancar" class="principal" type="button" disabled>Preparando…</button>
         <p id="sistema" hidden></p>
         <p id="conectado" hidden>Conexión guardada · <button id="quitar" class="enlace" type="button">Quitar</button></p>
         <form id="limite" novalidate aria-label="Internet dentro de Android">
