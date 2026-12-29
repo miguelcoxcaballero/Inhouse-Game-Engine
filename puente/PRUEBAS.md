@@ -106,6 +106,10 @@ Para el documento del móvil que usa el juego, la rama proporciona `vigilarArran
 
 Se comprobó el aviso con el HTML del móvil, un reloj de prueba y mensajes simulados en cinco tamaños de 206 × 404 a 390 × 640. En Node se simularon también un kernel aún sin crear, una inicialización de WebGL bloqueada y un fallo al cerrar el disco. El trabajador espera al cierre antes de confirmarlo y conserva el fallo si el disco no se pudo cerrar. Si el propio hilo queda bloqueado sin procesar mensajes, sigue siendo necesario el límite de tiempo de apagado del documento.
 
+### Pruebas entre dos imágenes del juego
+
+El [informe de conducción](directo/CONDUCCION.md) recoge los ensayos del reparto de pasos, sus límites con render por software y la pausa voluntaria durante el inicio de la gráfica. Los dos módulos requieren integración en la escena.
+
 ### Movimiento del GPS del coche en esta rama
 
 Se reprodujeron doce segundos de movimiento con un recorte de las calles, fachadas y zonas de Valencia del simulador. Se usó un panel de 306 × 797 píxeles, a escala 1, con giro y rastro. El recorrido circular sintético sirvió para medir el dibujo sobre datos reales del mapa. El escenario 3D y el Android de esta pestaña estaban apagados. En la máquina se seguían generando otras escenas de prueba en segundo plano.
