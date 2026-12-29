@@ -195,7 +195,7 @@ button:disabled{opacity:.42}
 #opcionesGPS:has(#juntos:not([hidden])){display:flex;align-items:center;gap:6px;justify-content:space-between}
 #opcionesGPS:has(#juntos:not([hidden])) #preferencia{padding:0 2px;gap:5px;font-size:12px}
 #opcionesGPS:has(#juntos:not([hidden])) #preferencia small{font-size:10px}
-#juntos{color:#174abe;background:#e4ecff;font-size:12px;flex-shrink:0;padding:10px 9px;border-radius:10px;white-space:nowrap}
+#juntos{color:#174abe;background:#e4ecff;font-size:12px;flex-shrink:0;padding:10px 9px;border-radius:10px;max-width:48%;white-space:normal;text-wrap:balance}
 #juntos:hover{background:#d9e3ff}
 #juntos:disabled{opacity:.7;cursor:progress}
 #mapa.grande.conAndroid{right:var(--ancho-android)}
