@@ -8,8 +8,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 from auditar import huella
-from comun import DATOS, SALIDAS, MODELO, ENTRENO, PRUEBA, DESARROLLO, leer, guardar
-from evaluar import Motor, Clasico, correcta, errores, resumir, por_distancia, panel
+from comun import DATOS, SALIDAS, MODELO, ENTRENO, PRUEBA, DESARROLLO, DISTANCIAS, leer, guardar
+from evaluar import Motor, Clasico, correcta, errores, estimar, resumir, por_distancia, panel
 from geometria import proyectar
 from lote import imagen
 from simulador import navegador
@@ -36,6 +36,35 @@ def transiciones(datos, variante, metodo):
         else:
             cuenta["ganadas" if b else "ninguna"] += 1
     return cuenta
+
+
+def desplazamientos(salida, ref):
+    """Error lateral a 15 m en metros, positivo hacia la derecha de la imagen."""
+    i = DISTANCIAS.index(15)
+    par = []
+    for lado in (1, 2):
+        x, v = ref["control"][lado, i]
+        if not (np.isfinite(x) and np.isfinite(v)):
+            par.append(None)
+            continue
+        medida = estimar(salida[lado], v)
+        par.append([] if medida is None else [float(medida - x) * 15 / ref["f"]])
+    return par
+
+
+def sesgo(pares):
+    resultado = {}
+    for lado, nombre in enumerate(("izquierda", "derecha")):
+        valores = [p[lado][0] for p in pares if p[lado]]
+        resultado[nombre] = dict(
+            sin_referencia=sum(p[lado] is None for p in pares),
+            omitidas=sum(p[lado] == [] for p in pares),
+            dentro=sum(abs(x) < .20 for x in valores),
+            hacia_izquierda=sum(x <= -.20 for x in valores),
+            hacia_derecha=sum(x >= .20 for x in valores),
+            mediana_m=round(float(np.median(valores)), 5) if valores else None,
+        )
+    return resultado
 
 
 def directorio(semilla):
@@ -146,6 +175,7 @@ def evaluar(modelo):
                     ref = dict(control=control, f=m["f"])
                     r, c = errores(a, ref), errores(b, ref)
                     fila[caso] = dict(red=r, clasico=c, red_ms=ta, clasico_ms=tb, etiquetas=[caso])
+                    fila[caso]["desvio"] = dict(red=desplazamientos(a, ref), clasico=desplazamientos(b, ref))
                     if j == 0:
                         pares.append(np.hstack((
                             panel(img, y, a, (27, 150, 255), caso + " / Red", r),
@@ -168,6 +198,7 @@ def evaluar(modelo):
                 **med["total"], decisiones=med["decisiones_15"]["total"],
                 tiempos_ms_p50_p95=med["tiempo_ms_p50_p95"],
                 frente_a_control=transiciones(datos, caso, metodo),
+                sesgo_15=sesgo([fila["desvio"][metodo] for fila in conjunto]),
             )
         print(caso, g["red"]["aciertos_pct"], g["clasico"]["aciertos_pct"], flush=True)
     guardar(destino / "resumen.json", informe)

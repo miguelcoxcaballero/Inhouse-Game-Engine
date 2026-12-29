@@ -68,6 +68,29 @@ class Contrastes(CasoTemporal):
         with self.assertRaisesRegex(ValueError, "dañado"):
             co.comprobar(self.f, self.semilla, self.hora)
 
+    def test_sentido_de_los_fallos_de_salida(self):
+        # 6 píxeles a 15 m y f=450 equivalen justo a 20 cm.
+        salida = np.zeros((4, 36, 6), dtype=np.float32)
+        salida[:, :, 1] = 1
+        salida[1:3, :, 0] = np.array([[194], [406]])
+        control = np.full((4, 4, 2), np.nan, dtype=np.float32)
+        control[1:3, co.DISTANCIAS.index(15)] = [[200, 200], [400, 200]]
+        ref = dict(control=control, f=450)
+        par = co.desplazamientos(salida, ref)
+        self.assertEqual(par, [[-.2], [.2]])
+        control[1:3, co.DISTANCIAS.index(15), 1] = 201
+        np.testing.assert_allclose(co.desplazamientos(salida, ref), par, atol=.000002)
+        salida[1, :, 1] = 0
+        control[2, :, :] = np.nan
+        otro = co.desplazamientos(salida, ref)
+        self.assertEqual(otro, [[], None])
+        informe = co.sesgo([par, otro, [[.19], [-.19]]])
+        self.assertEqual(informe["izquierda"], dict(
+            sin_referencia=0, omitidas=1, dentro=1, hacia_izquierda=1, hacia_derecha=0, mediana_m=-.005))
+        self.assertEqual(informe["derecha"], dict(
+            sin_referencia=1, omitidas=0, dentro=1, hacia_izquierda=0, hacia_derecha=1, mediana_m=.005))
+        self.assertIsNone(co.sesgo([otro])["derecha"]["mediana_m"])
+
     def test_mismos_aciertos_totales_pueden_ocultar_perdidas(self):
         si = {15: [[1, .1], [1, .1]]}
         no = {15: [[], [3, .2]]}
