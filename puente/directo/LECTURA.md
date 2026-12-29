@@ -1,4 +1,98 @@
-# Prueba de lectura por bloques de 2 MiB
+# Lectura de Android en el navegador
+
+## Lector de la web pública
+
+El cambio publicado en `5af44b1` conserva el catálogo, los archivos de la rama `android-base` y los datos del teléfono. Cuando la imagen necesita una parte, se verifican en paralelo las huellas SHA-256 de los bloques del grupo que la contiene. Cada comprobación recibe una vista del mismo búfer de datos. Para utilizar el grupo tienen que ser correctos todos sus bloques.
+
+Cada grupo completo ocupa 16 MiB descomprimido y contiene ocho bloques de 2 MiB. Si el navegador comunica 16 GiB de RAM o más, se conservan los 16 grupos más recientes. En los demás casos se conservan seis. Una lectura que sigue en marcha se comparte aunque deje de figurar entre las más recientes. El límite se refiere a los grupos retenidos. A la memoria del navegador hay que sumar las lecturas en curso, el Android, el juego y las texturas.
+
+### Compatibilidad con una instalación anterior
+
+En un navegador desechable se descargaron las 123 partes de Android con el lector de `3428a78`. Se cerró el navegador y se actualizó el servicio de lectura del móvil al de `5af44b1`. Chromium comunicó 16 GiB de RAM. El servicio mantuvo 16 grupos recientes y no necesitó volver a descargar ninguno. Se verificaron tanto los rangos devueltos como el contenido de cada respuesta.
+
+| Prueba | Lecturas | Tiempo |
+| --- | ---: | ---: |
+| Rangos de varios tamaños, incluidos los que atraviesan límites | 155 | 3,15 s |
+| Una lectura dentro de cada bloque con datos | 976 | 14,66 s |
+| Repetición de una apertura real, en lotes de ocho | 1785 | 45,77 s |
+
+Después se alteraron dos grupos solo en ese perfil de prueba. En el primero se sustituyó el comprimido por una cadena corta. El segundo recibió el comprimido válido de otro grupo. Al reiniciar y hacer 28 lecturas se recuperaron esos dos grupos una vez cada uno. Las 28 respuestas coincidieron con los originales. Las pruebas no modificaron ningún APK ni la base del servidor.
+
+## Cuánto tarda Waze en abrirse dentro del navegador
+
+Se eligió una sola vez el APKM de prueba de Waze 1030763 en cada perfil. En cada pareja se apagó Android, se cerró Chromium y se volvió a abrir con el mismo perfil. Se confirmó una sola instalación, sin pedir el archivo ni descargar Android en la segunda visita. En la primera se descargaron 123 partes distintas para cada una de las variantes.
+
+### Medianas de tres perfiles nuevos por variante
+
+En la tabla, `actual` identifica al lector de referencia de `4f10b09` y `paralelo16` al elegido para la web de `5af44b1` cuando hay suficiente RAM. Los tiempos se midieron en el laboratorio, con la escena 3D del juego desactivada. El tiempo en el PC del conductor puede variar.
+
+| Serie | Hasta el logo al instalar | Hasta el logo al volver | Ahorro al volver | Pico de memoria proporcional al volver | Ocupación tras el segundo apagado |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| actual | 374,38 s | 191,79 s | — | 4154,7 MiB | 1001,0 MiB |
+| local | 439,25 s | 145,89 s | 23,9 % | 4252,6 MiB | 1003,0 MiB |
+| amplio | 349,76 s | 152,31 s | 20,6 % | 4339,5 MiB | 999,5 MiB |
+| paralelo16 | 351,18 s | 149,84 s | 21,9 % | 4263,2 MiB | 1001,2 MiB |
+| paralelo24 | 358,47 s | 145,61 s | 24,1 % | 4410,8 MiB | 999,9 MiB |
+| plano | 363,53 s | 124,49 s | 35,1 % | 4116,0 MiB | 2153,3 MiB |
+
+- **actual** usa seis grupos en memoria, 96 MiB.
+- **local** usa compresión local de las partes de dos MiB.
+- **amplio** usa dieciséis grupos en memoria, 256 MiB.
+- **paralelo16** usa dieciséis grupos, verificación en paralelo sin copiar.
+- **paralelo24** usa veinticuatro grupos, verificación en paralelo sin copiar.
+- **plano** usa grupos de datos sin comprimir en el perfil, lectura a trozos.
+
+Recomprimir en el navegador añadió 64,87 s al hacer la primera instalación. En los arranques posteriores ahorró 45,90 s de mediana. Se mantuvo el formato del servidor.
+
+Con dieciséis grupos se conservaron el catálogo y los paquetes ya descargados. El límite de memoria para grupos descomprimidos aumentó de 96 a 256 MiB. El pico de memoria de la segunda sesión subió 184,8 MiB de mediana.
+
+En la web del simulador, la versión `5af44b1` usa dieciséis grupos y comprobaciones en paralelo si el navegador informa de al menos 16 GiB de RAM. En el ensayo `paralelo16`, la mediana al volver bajó 41,95 s frente a la versión de referencia y el pico de memoria subió 108,5 MiB. Ampliar a veinticuatro grupos ahorró otros 4,23 s al volver y añadió 147,6 MiB al pico de RAM. En el resto de equipos se mantuvo el límite de seis grupos. Las ocho partes de cada grupo se verifican en paralelo también en ellos.
+
+Guardar los grupos sin comprimir ocupó 1152,3 MiB adicionales en el perfil frente a la referencia `actual`. Al reabrir, la mediana hasta el logotipo fue de 25,35 s menos que con `paralelo16`. La velocidad de lectura y escritura en un disco físico puede variar respecto a la memoria compartida de esta prueba.
+
+Se usó una copia de la versión `4f10b09` del móvil con cuatro núcleos virtuales, 16 GiB de RAM y Chromium 156. El Android 16 ARM64 tenía 3072 MiB de memoria y una pantalla de 360 × 780. El teléfono se ejecutó en una página sin la escena 3D del juego. El perfil temporal y las partes servidas desde el equipo del ensayo estaban en memoria compartida. Las mediciones no describen la velocidad de internet del usuario. La transferencia, la verificación y la instalación sí se incluyen en el tiempo de la primera visita.
+
+En la primera sesión el contador comienza justo antes de entregar el paquete al selector. Al volver, comienza justo antes del clic en **Abrir Waze**. Se detiene en la primera captura donde se identifica el logotipo. El tiempo de apertura de la actividad de Android se registra aparte. El pico de memoria proporcional de los procesos de Chromium se mide hasta el apagado. El teléfono se mantuvo abierto un minuto tras detectar el logotipo. Las series se ejecutaron en distintos momentos, no se alternaron todas las parejas. Hay variaciones en la carga del equipo. Las diferencias de medianas corresponden a este ensayo.
+
+El APKM se preparó con los APK firmados de la misma versión en formato XAPK. La aplicación permaneció sin conexión. No se concedieron permisos, no se aceptaron condiciones y no se inició sesión. Las capturas muestran la aplicación sin cuenta antes de que pueda verse el mapa. Este ensayo no mide los FPS de Waze, el tráfico de la red ni la navegación.
+
+### Cuándo se ve el primer botón de la app
+
+Se guardaron imágenes al aparecer el logotipo y unos 20, 40 y 60 segundos más tarde. Se comprobó en cuántas de las tres visitas ya se veían la explicación del permiso y el botón azul de continuar con su texto. Las pantallas a medio dibujar se contaron como espera. No se pulsó ese botón.
+
+| Serie | Visita | A los 20 s | A los 40 s | A los 60 s | Intervalo de la mediana desde el clic |
+| --- | --- | ---: | ---: | ---: | ---: |
+| actual | primera | 2/3 | 3/3 | 3/3 | 374,4 a 394,5 s |
+| actual | regreso | 0/3 | 3/3 | 3/3 | 212,0 a 232,1 s |
+| local | primera | 1/3 | 3/3 | 3/3 | 459,5 a 479,6 s |
+| local | regreso | 0/3 | 3/3 | 3/3 | 166,1 a 186,2 s |
+| amplio | primera | 3/3 | 3/3 | 3/3 | 349,8 a 369,9 s |
+| amplio | regreso | 0/3 | 3/3 | 3/3 | 172,6 a 192,7 s |
+| paralelo16 | primera | 3/3 | 3/3 | 3/3 | 351,2 a 371,3 s |
+| paralelo16 | regreso | 0/3 | 3/3 | 3/3 | 170,1 a 190,2 s |
+| paralelo24 | primera | 2/3 | 3/3 | 3/3 | 358,5 a 378,6 s |
+| paralelo24 | regreso | 0/3 | 3/3 | 3/3 | 165,9 a 186,0 s |
+| plano | primera | 2/3 | 3/3 | 3/3 | 363,5 a 383,7 s |
+| plano | regreso | 0/3 | 3/3 | 3/3 | 144,7 a 164,9 s |
+
+El intervalo va de la mediana de la última captura de espera a la mediana de la primera con el aviso completo. Se usaron los tiempos de escritura de los PNG relativos al del logotipo. El tiempo exacto de transición entre capturas es desconocido. En la primera visita el origen de tiempo es la selección del paquete.
+
+### Lecturas de la imagen de Android
+
+Se reprodujeron 1.780 peticiones de una apertura real del simulador, en lotes de cinco. Se comprobaron los rangos devueltos y sus huellas contra la base de Android, incluidos los ajustes de idioma del lector. Cada serie leyó los mismos 999.817.216 bytes con el sistema ya en caché, sin ejecutar Android. Las cifras son la media de dos pasadas en orden directo e inverso.
+
+| Grupos de 16 MiB | Comprobación | Tiempo de las 1.780 lecturas | Descompresiones | Percentil 95 por lote de cinco |
+| ---: | --- | ---: | ---: | ---: |
+| 6 | serie | 67,94 s | 597 | 535,0 ms |
+| 16 | serie | 40,70 s | 348 | 406,8 ms |
+| 16 | vista | 37,92 s | 348 | 369,9 ms |
+| 16 | paralelo | 36,30 s | 348 | 336,2 ms |
+| 24 | paralelo | 29,81 s | 276 | 329,9 ms |
+| 32 | paralelo | 27,34 s | 238 | 306,1 ms |
+
+En **serie** se verifica una copia de cada bloque por turno. En **vista** se comprueban los mismos datos sin hacer la copia explícita. En **paralelo** se esperan juntas las verificaciones de los ocho bloques. En todos los casos se aplica la misma comprobación SHA-256. El percentil por lote incluye el trabajo de comparar cada respuesta con su referencia. Los tiempos de esta tabla no se deben sumar a los de apertura de la aplicación.
+
+## Prueba de lectura por bloques de 2 MiB
 
 Herramienta para quien mantiene Android base. El conductor no tiene que ejecutarla.
 
