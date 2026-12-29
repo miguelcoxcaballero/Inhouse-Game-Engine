@@ -8,6 +8,22 @@ import { dibujar } from './cuadros.mjs';
 const esperar = ms => new Promise(ok => setTimeout(ok, ms));
 const compositor = './assets/virgl-5a655ceba950b72c/virgl.mjs';
 
+// Android lee este ajuste antes de anunciar que ha terminado de arrancar.
+// Solo afecta al dispositivo virtual del juego. En cuanto el servicio de
+// ajustes confirma el valor, los siguientes sondeos vuelven a ser normales.
+export function sondeoDeArranque(shell, integrado) {
+  const arranque = 'id -u; getprop sys.boot_completed';
+  const radio = '; if service check settings | grep -q ": found"; then ' +
+    'if [ "$(settings get global bluetooth_on)" = 0 ] || settings put global bluetooth_on 0; ' +
+    'then echo RADIO_LISTA; fi; fi';
+  let pendiente = integrado;
+  return async () => {
+    const estado = await shell(pendiente ? arranque + radio : arranque, 25000).catch(() => '');
+    if (/^RADIO_LISTA$/m.test(estado)) pendiente = false;
+    return estado;
+  };
+}
+
 // Configuración de arranque de la imagen android-wasm con el compositor
 // kwdrm en WebGL2 o el framebuffer de Android en modo de compatibilidad.
 // Se arranca el disco privado, sin restaurar una imagen de RAM ajena.
@@ -60,10 +76,11 @@ export async function arrancar({ canvas, gpu, ancho, disco, internet, integrado 
   };
   const encendida = async () => {
     const limite = performance.now() + 2100000;
+    const leerArranque = sondeoDeArranque(shell, integrado);
     while (!apagado && performance.now() < limite) {
       await esperar(4000);
       if (!contesta) continue;
-      const estado = await shell('id -u; getprop sys.boot_completed', 25000).catch(() => '');
+      const estado = await leerArranque();
       if (/^2000$/m.test(estado) && /^1$/m.test(estado)) {
         const sistema = await shell('getprop ro.build.version.release; getprop ro.product.cpu.abilist');
         if (/^16$/m.test(sistema) && /^arm64-v8a(?:,.*)?$/m.test(sistema)) return;
@@ -162,9 +179,8 @@ export async function arrancar({ canvas, gpu, ancho, disco, internet, integrado 
     eventos.fase('Arrancando Android');
     await encendida();
     eventos.fase('Preparando el teléfono');
-    // El receptor virtual no necesita la radio Bluetooth. Algunos inicios
-    // de esta imagen intentan activar un perfil no implementado por el
-    // controlador virtual y muestran un diálogo de error sobre Waze.
+    // Si los ajustes no respondieron durante el arranque, aún se puede
+    // apagar la radio aquí. El GPS del móvil no necesita Bluetooth.
     if (integrado) {
       await shell('if [ "$(settings get global bluetooth_on)" != 0 ]; then cmd bluetooth_manager disable; fi', 30000)
         .catch(() => eventos.aviso('Si Android muestra un error de Bluetooth, pulsa Atrás.'));
