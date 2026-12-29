@@ -61,3 +61,17 @@ button:disabled{opacity:.42}
 #reponerPlano{display:block;background:#204edb;color:white;min-height:42px;width:100%;margin-top:10px}
 #reponerPlano:hover{background:#173fae}
 @container (height < 390px){#falloPlano{padding:9px;font-size:13px}}
+#trazar{margin-left:auto;font-size:12px;padding:7px 10px;line-height:1.2;color:#1b45ad;background:#e8efff}
+#trazar:hover,#trazar:focus-visible{background:#d6e3ff}
+#trazar[aria-pressed=true]{background:#e8efff;color:#163d9b}
+.datos{padding:10px 14px 13px}
+#instruccion,#local,.guiando #nombreGps,.guiando #zona,.guiando #coords{display:none}
+.guiando #instruccion,.guiando #local{display:block}
+#maniobra{display:block;font-size:clamp(15px,6.6cqw,20px);letter-spacing:-.03em;line-height:1.18;margin:5px 0}
+#trayecto{font-size:13px;font-variant-numeric:tabular-nums;color:#4a6078}
+.elige canvas{cursor:crosshair;outline:none}
+#cursorRuta{position:absolute;width:18px;height:18px;pointer-events:none;border:3px solid #1844c0;background:#fff9;border-radius:50%;box-shadow:0 0 0 2px #fff;transform:translate(-50%,-50%)}
+#cursorRuta:before{content:'';position:absolute;inset:4px;background:#1a3e98;border-radius:50%}
+@container (width < 287px){#nombreGps span{display:none}#trayecto{font-size:12px}.datos{padding:9px 10px}.estado{gap:5px}}
+@container (height < 495px){.datos{padding:7px 10px}#maniobra{margin:2px 0;font-size:15px}#trazar{padding:6px 9px}#zona{margin:1px 0}#orientar{top:111px}}
+@container (height < 350px){.datos{right:60px}#orientar{top:10px;right:9px}#nombreGps span,.estado .punto{display:none}#local{font-size:11px}#trayecto{font-size:11px}#trazar{font-size:11px;padding:5px 6px}}
