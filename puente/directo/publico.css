@@ -117,3 +117,73 @@ button:disabled{opacity:.42}
   .zoom button{width:32px;height:32px}
   .zoom{bottom:81px}
 }
+/* La misma superficie de mapa y la misma ruta pasan al primer plano. */
+#ampliar{position:absolute;top:128px;left:12px;display:grid;place-items:center;width:42px;height:42px;padding:0;border-radius:50%;background:white;color:#1f3b61;box-shadow:0 2px 8px #132f4d24}
+#ampliar:hover{background:#edf4ff}
+#ampliar span,#ampliar kbd{display:none}
+@container (height < 495px){#ampliar{top:111px;width:38px;height:38px}}
+@container (height < 395px){#ampliar{top:92px;left:auto;right:8px;width:35px;height:35px}}
+@container (height < 320px){#ampliar{top:86px;width:32px;height:32px}}
+#mapa.grande{position:fixed;z-index:24;inset:0;border:none;border-radius:0}
+.grande .datos{top:22px;left:22px;right:auto;width:clamp(298px,28vw,380px);padding:16px 19px;border-radius:20px}
+.grande .estado{font-size:14px;gap:8px}
+.grande .punto{width:9px;height:9px}
+.grande #trazar{font-size:14px;padding:9px 16px}
+.grande #zona,.grande #maniobra{font-size:24px;letter-spacing:-.035em;margin:4px 0}
+.grande #trayecto,.grande #coords{font-size:15px}
+.grande #ampliar{left:auto;top:22px;right:22px;border-radius:15px;width:auto;height:48px;display:flex;align-items:center;gap:12px;color:white;background:#193354;padding:0 14px 0 18px;font-size:15px}
+.grande #ampliar:hover{background:#254573}
+.grande #ampliar span,.grande #ampliar kbd{display:inline}
+.grande #ampliar svg{display:none}
+.grande kbd{display:inline-flex;font:600 13px/1.1 system-ui;align-items:center;justify-content:center;min-width:24px;padding:4px 6px;box-sizing:border-box;border-radius:6px;border:1px solid #d5deeb;background:#f3f6fa;color:#192f4a}
+.grande #ampliar kbd{background:#ffffff20;border-color:#ffffff30;color:#fff;font-size:12px}
+.grande #orientar{top:91px;right:22px;left:auto;width:48px;height:48px}
+.grande .zoom{right:22px;bottom:40px}
+.grande .zoom button{font-size:26px;width:48px;height:48px}
+.grande .pie{bottom:40px;left:22px;right:auto;gap:17px;padding:14px 20px}
+.grande #vel{font-size:42px}
+.grande .info{font-size:15px}
+.grande #credito{bottom:8px;left:auto;right:22px;transform:none;padding:2px 8px;font-size:12px}
+#manejo{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);display:flex;align-items:center;white-space:nowrap;gap:14px;border:1px solid #e6edf4;border-radius:18px;padding:12px 18px;background:#fff;color:#405675;font-size:13px;box-shadow:0 4px 14px #172f491c}
+#manejo strong{color:#193354;font-size:14px}
+#manejo .teclas{display:inline-flex;gap:5px;align-items:center}
+#manejo .teclas:first-of-type{margin-left:4px}
+@media(max-width:1150px){
+  #manejo .teclas{display:none}
+}
+@media(max-width:800px){
+  #manejo{bottom:9px;left:14px;transform:none;gap:5px;padding:1px 5px;background:#ffffffd9;border:0;border-radius:5px;font-size:11px}
+  #manejo strong{font-size:11px}
+  .grande .datos{top:14px;left:14px;width:min(310px,calc(100vw - 176px));padding:10px 13px}
+  .grande #zona,.grande #maniobra{font-size:19px}
+  .grande #trayecto,.grande #coords{font-size:13px}
+  .grande #trazar{font-size:12px;padding:6px 9px}
+  .grande #ampliar{top:14px;right:14px;font-size:14px;gap:7px;height:42px;padding:0 12px}
+  .grande #orientar{top:74px;right:14px}
+  .grande .zoom{right:14px}
+  .grande .pie{left:14px;padding:11px 15px}
+  .grande #vel{font-size:32px}
+  .grande .info{font-size:13px}
+  .grande #credito{right:14px;font-size:10px}
+}
+@media(max-width:516px){
+  #manejo strong,.grande #ampliar kbd{display:none}
+  .grande .datos{width:calc(100vw - 134px)}
+  .grande .estado{font-size:11px;gap:4px}
+  .grande .punto,.grande #nombreGps span{display:none}
+  .grande #orientar{top:76px}
+  .grande #ampliar{font-size:13px}
+  .grande .zoom button{width:40px;height:40px}
+}
+@media(max-height:490px) {
+  .grande .datos{top:12px;left:14px;padding:8px 14px}
+  .grande #trayecto,.grande #coords{font-size:13px}
+  .grande #zona,.grande #maniobra{font-size:17px;margin:2px 0}
+  .grande #trazar{font-size:12px;padding:6px 9px}
+  .grande #vel{font-size:28px}
+  .grande .pie{left:14px;bottom:30px;padding:8px 16px}
+  .grande #ampliar{top:12px;right:14px;height:38px}
+  .grande #orientar{top:64px;right:14px;width:40px;height:40px}
+  .grande .zoom{right:14px;bottom:30px}
+  .grande .zoom button{width:38px;height:38px}
+}
