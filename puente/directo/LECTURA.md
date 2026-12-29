@@ -1,6 +1,55 @@
 # Lectura de Android en el navegador
 
-## Lector de la web pública
+## Lectura al volver a abrir Waze
+
+El [lector de la página pública](https://github.com/miguelcoxcaballero/Inhouse-Game-Engine/blob/3cc680a5059446d651da27f95cfb96e7810ad606/puente/directo/aislar.js) cambió en `3cc680a`. La instalación se conserva. Al volver al mismo navegador sigue bastando con pulsar **Abrir Waze**.
+
+Al reabrir, la mediana hasta el logotipo bajó de 153,13 a 141,68 segundos y el pico de memoria proporcional del navegador bajó 226,6 MiB. La instalación inicial resultó 4,19 segundos más lenta en la mediana. Se hicieron tres comparaciones por visita. La variación entre arranques es grande. El lector nuevo fue más rápido en dos de las tres reaperturas.
+
+El disco virtual recibe los datos en páginas de 256 KiB y ya mantiene en su memoria las que ha leído. Para evitar guardar lo mismo dos veces, se retienen en la caché del navegador las páginas que probablemente se pidan después. Esta reserva usa memoria temporal. El límite conjunto de grupos y páginas sigue siendo de 256 MiB cuando el navegador declara 16 GiB de RAM o más, y de 96 MiB en los demás casos. Se descartan primero los grupos que llevan más tiempo sin usarse. Los datos personales de la app y las posiciones del coche quedan fuera de la previsión.
+
+Se comparan dos formas de leer los mismos 122 grupos del sistema. Ambos lectores verifican por SHA-256 los ocho bloques de cada grupo tras descomprimirlo. El formato de la instalación y las comprobaciones de integridad se conservan.
+
+- **grupos** corresponde al lector de la web del simulador en la revisión `5af44b1`. Conserva los grupos completos más recientes.
+- **páginas** conserva dos grupos completos y aprovecha la memoria restante para páginas de 256 KiB aún pendientes de leer. La lista orientativa se calculó a partir de dos aperturas anteriores sin cuenta. Solo describe zonas de la imagen de Android de solo lectura `30fe613b`. Cuando falta una página, se vuelve a leer y comprobar el grupo completo desde la caché.
+
+### Medianas de tres perfiles nuevos por lector
+
+| Visita | Lector | Hasta el logotipo | Hasta el aviso de permiso | Tiempo descomprimiendo en la lectura | CPU hasta el logo | Pico proporcional | Al apagar |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| primera | grupos | 359,00 s | 359,0 a 379,1 s | 68,30 s | 1327,7 s | 6044,4 MiB | 996,2 MiB |
+| primera | páginas | 363,19 s | 363,2 a 383,4 s | 54,32 s | 1344,0 s | 5881,3 MiB | 996,4 MiB |
+| regreso | grupos | 153,13 s | 173,3 a 193,4 s | 53,27 s | 578,2 s | 4298,9 MiB | 1000,0 MiB |
+| regreso | páginas | 141,68 s | 161,9 a 182,0 s | 27,00 s | 536,5 s | 4072,3 MiB | 999,2 MiB |
+
+Se usaron seis perfiles temporales de Chromium 156 y se alternó el orden de las parejas entre rondas. Cada perfil recibió el APKM de prueba de Waze 1030763 en la primera visita. Se apagó el Android, se cerró Chromium y se volvió a abrir con el mismo perfil. Las seis segundas visitas conservaron un solo teléfono sin volver a elegir el paquete, reinstalar Waze ni descargar ninguna parte del sistema. En cada visita inicial se descargaron 123 partes distintas que suman 843.556.945 bytes.
+
+El móvil de prueba se basó en la revisión `4f10b09`, con cada uno de los dos lectores y contadores de tiempo. El equipo tenía cuatro núcleos virtuales y 16 GiB de RAM. Se configuró Android 16 ARM64 con 3072 MiB de memoria y una pantalla de 360 × 780. El móvil se ejecutó sin la escena 3D del juego. El perfil del navegador y los archivos servidos localmente se guardaron en memoria compartida. En otro equipo o con las descargas por internet, los tiempos pueden variar.
+
+En la primera visita se cuenta desde la entrega del paquete. En la segunda se cuenta desde el clic en **Abrir Waze**. Se detectó visualmente el logotipo y se guardaron tres capturas más, a intervalos aproximados de 20 segundos. Los límites para el primer aviso completo se obtienen de las medianas de la última captura de espera y de la primera con el botón y su texto. Las capturas no dan el momento exacto en que termina de aparecer el texto. El tiempo de descompresión cuenta intervalos solapados solo una vez dentro de cada trabajador y excluye la descarga inicial. El pico de memoria proporcional de Chromium incluye la espera tras el logotipo y el apagado. La ocupación al apagar recoge los datos guardados por el sitio.
+
+El paquete de prueba se preparó con los APK firmados de la misma versión en formato XAPK. La app permaneció sin conexión y sin cuenta. Se dejó el aviso de permisos sin tocar y no se aceptaron las condiciones de uso. La prueba se limita a la puesta en marcha y la conservación de los datos. El mapa de Waze y la navegación quedan fuera del ensayo.
+
+### Lectura aislada de la imagen del sistema
+
+| Visita de origen | Lector | Presupuesto | Peticiones | Grupos abiertos | Tiempo | P95 por lote | Pico proporcional |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Primera | grupos | 256 MiB | 2152 | 429,0 | 47,89 s | 335,6 ms | 1068,8 MiB |
+| Primera | páginas | 256 MiB | 2152 | 301,5 | 37,63 s | 299,2 ms | 1073,2 MiB |
+| Regreso | grupos | 96 MiB | 1772 | 600,0 | 64,42 s | 474,2 ms | 958,4 MiB |
+| Regreso | páginas | 96 MiB | 1772 | 372,5 | 44,12 s | 402,8 ms | 928,0 MiB |
+| Regreso | grupos | 256 MiB | 1772 | 346,0 | 36,45 s | 343,4 ms | 1075,5 MiB |
+| Regreso | páginas | 256 MiB | 1772 | 167,0 | 22,29 s | 271,8 ms | 979,8 MiB |
+
+Se reprodujeron en Chromium las peticiones de disco de otras dos visitas a la web pública, distintas de las dos usadas para elegir las páginas. En cada pasada se reinició Chromium con la misma instalación en caché, se procesaron hasta cinco peticiones a la vez y se comprobaron el estado HTTP 206, el intervalo y la huella SHA-256 de cada respuesta. Se recorrieron las variantes en orden directo e inverso. La tabla resume las dos pasadas. En la columna P95 figura la media de los percentiles 95 de los lotes de cada pasada.
+
+El presupuesto cubre los bytes mantenidos en caché después de entregar las respuestas. El pico proporcional incluye el navegador, los grupos que se están abriendo, las copias temporales y otros datos del proceso. En esta prueba aislada Android está apagado y el tiempo incluye el cálculo de las huellas de comparación. Sirve para separar el coste de lectura del tiempo de ejecución de la aplicación.
+
+### Compatibilidad y exactitud
+
+El navegador de prueba empezó con 123 descargas del lector anterior. Tras actualizar el lector y reiniciar se comprobó la respuesta de 155 intervalos de distintos tamaños y dos series de 976 y 1772 peticiones. Se volvieron a descargar exclusivamente los dos grupos dañados al probar la recuperación ante archivos corruptos. En las comparaciones de lectura aislada se verificaron 22.784 respuestas. Los [controles automáticos de las páginas](https://github.com/miguelcoxcaballero/Inhouse-Game-Engine/blob/3cc680a5059446d651da27f95cfb96e7810ad606/puente/pruebas/paginas.test.mjs) cubren también los intervalos parciales y el reintento tras un fallo.
+
+## Lector anterior con grupos completos
 
 El cambio publicado en `5af44b1` conserva el catálogo, los archivos de la rama `android-base` y los datos del teléfono. Cuando la imagen necesita una parte, se verifican en paralelo las huellas SHA-256 de los bloques del grupo que la contiene. Cada comprobación recibe una vista del mismo búfer de datos. Para utilizar el grupo tienen que ser correctos todos sus bloques.
 
