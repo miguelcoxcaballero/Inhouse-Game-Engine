@@ -91,6 +91,15 @@ export class Publico {
     addEventListener('message',e => {
       if (!this.marco || e.origin !== location.origin || e.source !== this.marco.contentWindow || !e.data) return;
       const m = e.data;
+      if (this.inicio && (m.k === 'android.listo' ||
+          (m.k === 'android.estado' && typeof m.texto === 'string') ||
+          (m.k === 'android.coche' && e.ports.length === 1))) {
+        clearTimeout(this.inicio.plazo);
+        this.inicio = null;
+        this.cargando = false;
+        this.$('aviso').hidden = this.$('retry').hidden = true;
+        this.marco.hidden = false;
+      }
       if (m.k === 'android.coche' && e.ports.length === 1) {
         this.cerrarPuerto();
         this.puerto = e.ports[0];
@@ -116,6 +125,16 @@ export class Publico {
     addEventListener('pageshow',e => { if (e.persisted) this.plano.mostrar(this.activo && this.gps); });
   }
   async cargar() {
+    // Un iframe puede disparar load aunque haya fallado el HTML o falte el
+    // módulo que activa los botones. Esperar una señal del propio móvil.
+    // Nunca se sustituye un Android que haya contestado.
+    if (this.puerto || (this.marco && !this.inicio) ||
+        (this.inicio && this.$('retry').hidden)) return;
+    if (this.inicio) clearTimeout(this.inicio.plazo);
+    this.inicio = null;
+    this.marco?.remove();
+    this.marco = null;
+    this.cargando = false;
     this.$('retry').hidden = true;
     const texto = this.$('aviso');
     texto.hidden = false;
@@ -127,21 +146,40 @@ export class Publico {
     }
     texto.textContent = 'Preparando el móvil…';
     this.cargando = true;
+    this.estado = ['Preparando','medio'];
+    this.informar();
+    const intento = this.inicio = {};
+    const reintentar = () => {
+      if (this.inicio !== intento) return;
+      this.estado = ['Sin respuesta','medio'];
+      this.informar();
+      texto.textContent = 'El móvil tarda en responder. Puedes esperar o volver a intentarlo sin salir del juego.';
+      this.$('retry').hidden = false;
+    };
+    intento.plazo = setTimeout(reintentar,25000);
     try {
       await activar();
+      if (this.inicio !== intento) return;
       const f = this.marco = document.createElement('iframe');
+      f.hidden = true;
       f.allow = 'cross-origin-isolated';
       f.title = 'Waze en Android';
       f.src = recurso('movil.html').href;
       f.referrerPolicy = 'no-referrer';
-      f.onload = () => { texto.hidden = true; };
+      f.onerror = reintentar;
       this.$('android').appendChild(f);
     } catch (e) {
+      if (this.inicio !== intento) return;
+      clearTimeout(intento.plazo);
+      this.inicio = null;
+      this.marco?.remove();
+      this.marco = null;
+      this.cargando = false;
       this.estado = ['No disponible','mal'];
       this.informar();
       texto.textContent = 'No se pudo preparar Android. Usa Chrome o Edge actualizado con los datos del sitio activados.';
       this.$('retry').hidden = false;
-    } finally { this.cargando = false; }
+    }
   }
   informar() {
     if (!this.activo) return;

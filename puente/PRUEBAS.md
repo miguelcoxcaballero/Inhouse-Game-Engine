@@ -106,6 +106,16 @@ Para el documento del móvil que usa el juego, la rama proporciona `vigilarArran
 
 Se comprobó el aviso con el HTML del móvil, un reloj de prueba y mensajes simulados en cinco tamaños de 206 × 404 a 390 × 640. En Node se simularon también un kernel aún sin crear, una inicialización de WebGL bloqueada y un fallo al cerrar el disco. El trabajador espera al cierre antes de confirmarlo y conserva el fallo si el disco no se pudo cerrar. Si el propio hilo queda bloqueado sin procesar mensajes, sigue siendo necesario el límite de tiempo de apagado del documento.
 
+### Recuperar un móvil que no llega a abrirse
+
+El navegador puede avisar de que ha cargado el marco del móvil aunque el servidor no haya entregado la página o su programa. En una copia de `4f10b09`, un error 503 al servir `movil.html` dejaba la pantalla blanca. El mismo error al servir `movil.mjs` dejaba **Cargar Waze** desactivado.
+
+En esta rama, `directo/publico.mjs` muestra el teléfono al recibir una señal de la página incorporada. Si a los 25 segundos sigue esperando, ofrece **Reintentar**. La carga original sigue en curso hasta que se pulse el botón. Si contesta por sí sola, el aviso se retira automáticamente. Cuando el móvil ya ha respondido, este botón no puede sustituirlo.
+
+Para comprobarlo, instala Playwright para Python y Chromium y ejecuta `python pruebas/marco.py` desde `puente`. Por defecto usa Chromium de Playwright. La variable de entorno `CHROMIUM` permite indicar otro ejecutable. El programa solo sirve la interfaz de la rama en un puerto temporal de la propia máquina. Comprueba el arranque normal, los dos fallos, una respuesta tardía y que los mensajes de la página principal no se confundan con los del móvil.
+
+Con la interfaz integrada de `4f10b09` y este cambio en local pasaron las cuatro situaciones en Chromium. Después de cada fallo se pudo pulsar **Cargar Waze** en la misma pestaña. En la prueba lenta se recuperó la única página del móvil sin volver a solicitar el documento. No se seleccionaron APK ni se descargó Android en estas pruebas.
+
 ### Pruebas entre dos imágenes del juego
 
 El [informe de conducción](directo/CONDUCCION.md) recoge los ensayos del reparto de pasos, sus límites con render por software y la pausa voluntaria durante el inicio de la gráfica. Los dos módulos requieren integración en la escena.
