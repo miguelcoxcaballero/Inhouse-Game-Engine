@@ -2,6 +2,16 @@
 
 La prueba mantiene el juego y el móvil en una sola página. Es una opción de integración para [la conducción manual](CONDUCCION.md) con WebGL por software. El usuario de la web no instala nada. Estos archivos solo cambian la conducción cuando se conectan al bucle. La frecuencia que llega a Android depende también del [receptor del sistema](RECEPTOR.md).
 
+## En la web pública
+
+En [el móvil del juego](https://miguelcoxcaballero.github.io/Inhouse-Game-Engine/?movil=1) se puede marcar **Priorizar el GPS** al conducir a mano. De inicio está desactivado. La prueba original de esta rama y la versión de la web tienen ajustes distintos.
+
+- La web reparte los pasos en conducción manual cuando el móvil está visible, con el GPS del coche o el canal de Android activos. Con gráfica física el plazo de reparto se queda en 100 ms y se mantienen las cámaras normales. Solo en WebGL por software reconocido se usa el reparto de hasta 335 ms y un turno de tablero a los 285 ms. El ejemplo de laboratorio de esta rama usaba 200 ms.
+- Al ocultar el móvil, parar el juego, activar el piloto o cambiar de pestaña del navegador, se detiene el intervalo extra. En la vista de mapa ampliado también se detiene. Esa vista dibuja el GPS y deja la carretera 3D y sus cámaras en pausa hasta volver.
+- En la pestaña Waze el contador muestra envíos del simulador al móvil. En la pestaña GPS cuenta dibujos completados por el mapa. El compositor del navegador puede mostrar menos imágenes y la aplicación puede leer menos posiciones.
+
+En cuatro recorridos de 15 segundos con el GPS lateral y el circuito, la mediana de posiciones distintas por segundo pasó de 1,87 a 26,14. La mediana de dibujos de la carretera pasó de 1,87 a 1,33 por segundo. El compositor de Chromium pasó de 2,40 a 3,96 presentaciones por segundo. El experimento usó WebGL por software con las cámaras originales. [Pruebas con Waze en la página pública](../PRUEBAS.md).
+
 ## Por qué esperar puede ayudar
 
 Una lectura asíncrona de una cámara acaba copiando los píxeles desde WebGL. Si ya hay trabajo nuevo en la cola, `getBufferSubData` puede detener JavaScript mucho tiempo. En una pasada del circuito de 17 s, 28 copias ocuparon 10.888 ms del hilo de la página en total. La más larga duró 673 ms. Durante esos huecos la página tampoco puede enviar posiciones del GPS.
@@ -17,7 +27,7 @@ El plazo para esperar a la gráfica es 1,2 s. Un error de la marca devuelve el c
 
 Recomiendo probar primero el reparto de 335 ms sin tablero. La opción de tablero es para comparar la entrega de posiciones con el avance del coche y la respuesta a los mandos. No conviene encenderla automáticamente.
 
-## Conexión en el simulador
+## Conexión en el prototipo original
 
 El ejemplo usa los nombres de `src/main.js` en la revisión `4f10b09`. Añadir las importaciones al principio del módulo.
 
