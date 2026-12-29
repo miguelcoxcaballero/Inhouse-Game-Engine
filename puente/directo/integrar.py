@@ -35,6 +35,7 @@ HUELLAS = {
 SUSTITUIR = ("publico.mjs", "publico.css", "cuadros.mjs", "plano.mjs",
              "pintar-plano.mjs", "terminal.mjs")
 INCORPORAR = ("espera.mjs", "pendiente.mjs")
+DESCARGAS = ("recibir.mjs", "aislar.js", "pendiente.mjs", "movil.mjs")
 
 
 def texto(ruta: Path) -> str:
@@ -59,8 +60,31 @@ def aplicar_carga(movil: str, guia: str) -> str:
     bloque, cierre, _ = guia.split(marca)[1].partition("\n```")
     if not cierre:
         raise ValueError("Ejemplo incompleto")
+    return aplicar_lineas(movil, bloque)
+
+
+def aplicar_descargas(original: dict[str, str], guia: str) -> dict[str, str]:
+    """Solo acepta las cuatro rutas del cambio opcional, en el orden previsto."""
+    inicio = "```diff\n"
+    if guia.count(inicio) != 1:
+        raise ValueError("Se necesita un ejemplo de descarga")
+    bloque, cierre, _ = guia.split(inicio)[1].partition("\n```")
+    partes = re.split(r"^--- a/", bloque, flags=re.MULTILINE)
+    if not cierre or partes[0] or len(partes) != 1 + len(DESCARGAS):
+        raise ValueError("Falta alguno de los cambios de descarga")
+    salida = {}
+    for nombre, parte in zip(DESCARGAS, partes[1:]):
+        ruta = CARPETA + "/" + nombre
+        cabecera = ruta + "\n+++ b/" + ruta + "\n"
+        if not parte.startswith(cabecera):
+            raise ValueError(f"Se esperaba el cambio de {nombre}")
+        salida[nombre] = aplicar_lineas(original[nombre], parte[len(cabecera):])
+    return salida
+
+
+def aplicar_lineas(texto_original: str, bloque: str) -> str:
     lineas = bloque.splitlines()
-    fuente = movil.splitlines()
+    fuente = texto_original.splitlines()
     resultado = []
     pos = i = 0
     while i < len(lineas):
@@ -86,7 +110,7 @@ def aplicar_carga(movil: str, guia: str) -> str:
         pos = inicio - 1 + n
         if (len(antes) != n or len(despues) != m or destino != len(resultado)+1
                 or fuente[inicio-1:pos] != antes):
-            raise ValueError("El cambio de carga no coincide con la versión del móvil")
+            raise ValueError("El cambio no coincide con la versión del móvil")
         resultado.extend(despues)
     if not pos:
         raise ValueError("Ejemplo vacío")
@@ -119,7 +143,7 @@ def motor(publicado: str, candidato: str) -> str:
     return cambiar(nuevo, despertar, conectar + "\n" + despertar)
 
 
-def preparar(juego: Path) -> tuple[dict[str, str], dict[str, str]]:
+def preparar(juego: Path, *, ahorrar_descargas: bool = False) -> tuple[dict[str, str], dict[str, str]]:
     base = juego / CARPETA
     original = {}
     for nombre, esperada in HUELLAS.items():
@@ -133,11 +157,13 @@ def preparar(juego: Path) -> tuple[dict[str, str], dict[str, str]]:
     propuesto = {n: texto(FUENTES / n) for n in SUSTITUIR + INCORPORAR}
     propuesto["motor.mjs"] = motor(original["motor.mjs"], texto(FUENTES / "motor.mjs"))
     propuesto["movil.mjs"] = interfaz(original["movil.mjs"], texto(FUENTES / "CARGA.md"))
+    if ahorrar_descargas:
+        propuesto.update(aplicar_descargas({**original, **propuesto}, texto(FUENTES / "CUOTA.md")))
     return original, propuesto
 
 
-def parche(juego: Path) -> str:
-    original, propuesto = preparar(juego)
+def parche(juego: Path, *, ahorrar_descargas: bool = False) -> str:
+    original, propuesto = preparar(juego, ahorrar_descargas=ahorrar_descargas)
     cambios = []
     for nombre, nuevo in sorted(propuesto.items()):
         ruta = CARPETA + "/" + nombre
@@ -150,12 +176,12 @@ def parche(juego: Path) -> str:
     return "".join(cambios)
 
 
-def guardar(juego: Path, salida: Path) -> None:
+def guardar(juego: Path, salida: Path, *, ahorrar_descargas: bool = False) -> None:
     destino = salida.resolve()
     if (salida.suffix.lower() not in {".diff", ".patch"} or salida.is_symlink()
             or destino.is_relative_to(juego.resolve()) or destino.is_relative_to(FUENTES.parent)):
         raise ValueError("Elige otro archivo .diff o .patch fuera del juego y de puente")
-    datos = parche(juego).encode("utf-8")
+    datos = parche(juego, ahorrar_descargas=ahorrar_descargas).encode("utf-8")
     with salida.open("xb") as f:
         f.write(datos)
 
@@ -164,9 +190,11 @@ def principal():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("juego", type=Path, help=f"Carpeta del juego {REFERENCIA[:7]}")
     cli.add_argument("salida", type=Path, help="Archivo nuevo .diff o .patch para revisar")
+    cli.add_argument("--ahorrar-descargas", action="store_true",
+                     help="Compartir las descargas pendientes y reutilizar el espacio de la primera instalación")
     args = cli.parse_args()
     try:
-        guardar(args.juego, args.salida)
+        guardar(args.juego, args.salida, ahorrar_descargas=args.ahorrar_descargas)
     except (OSError, ValueError) as e:
         cli.error(str(e))
     print("Cambio preparado para revisar en", args.salida)
