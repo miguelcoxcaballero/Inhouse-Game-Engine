@@ -10,7 +10,7 @@ let movil, enlace, intervalo, ruta = null, puesto = null, ultimaEntrada = 0;
 let preparando = false, terminando = false, guardado = true, sonido = false;
 let iniciado = 0, imagenes = 0, gps = false, escritos = 0, posiciones = 0;
 let inicioMuestra, antesImagenes = 0, antesGPS = 0, antesPosiciones = 0;
-let retraso = 0, pausa = 0, relojImagen = 0;
+let retraso = 0, pausa = 0, relojImagen = 0, enPausa = false;
 
 const eventos = {
   fase, aviso, fallo,
@@ -33,7 +33,8 @@ const eventos = {
 
 function posicion(g) {
   try { lineaGPS(g); } catch { return; }
-  puesto = { lat: g.lat, lon: g.lon, alt: g.alt, vel: g.vel, rumbo: g.rumbo };
+  enPausa = g.enPausa === true;
+  puesto = { lat: g.lat, lon: g.lon, alt: g.alt, vel: enPausa ? 0 : g.vel, rumbo: g.rumbo };
   ultimaEntrada = performance.now();
   posiciones++;
   movil?.gps.posicion(puesto);
@@ -41,7 +42,8 @@ function posicion(g) {
 
 function parar() {
   ruta = null;
-  if (puesto && puesto.vel !== 0) posicion({ ...puesto, vel: 0 });
+  enPausa = !!puesto;
+  if (puesto && puesto.vel !== 0) posicion({ ...puesto, vel: 0, enPausa: true });
 }
 
 function recibir(puerto) {
@@ -69,7 +71,7 @@ function medir() {
       ruta = null;
       enviar('ruta', { activa: false });
     }
-  } else if (puesto?.vel && ahora - ultimaEntrada > 1100) parar();
+  } else if (enlace && puesto && !enPausa && ahora - ultimaEntrada > 1100) parar();
   const ms = ahora - inicioMuestra;
   if (ms < 1000) return;
   enviar('medida', {
@@ -77,7 +79,7 @@ function medir() {
     fps: (imagenes - antesImagenes) * 1000 / ms, intervalo: pausa,
     tasa: (posiciones - antesPosiciones) * 1000 / ms,
     frecuencia: (escritos - antesGPS) * 1000 / ms, retraso,
-    coche: puesto,
+    coche: puesto, enPausa,
   });
   antesImagenes = imagenes;
   antesGPS = escritos;

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createHash, webcrypto } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
 import { dibujar } from '../directo/cuadros.mjs';
+import { lineaGPS } from '../navegador/entrada.mjs';
 import { recibirImagen, recibirNucleo, recibirCompacto, disponibilidad } from '../directo/recibir.mjs';
 import { Plano, posicion, segmentos, entorno } from '../directo/plano.mjs';
 import { Publico, disponible, puedeAndroid } from '../directo/publico.mjs';
@@ -224,7 +225,7 @@ test('el coche detenido evita posiciones idénticas y reanuda en el primer cambi
     movil.tick();
   }
   assert.deepEqual(envios.map(m=>m.t),[300,800]);
-  for (const cambios of [{rumbo:151},{lat:39.1},{vel:10},{vel:10},{vel:0}]) {
+  for (const cambios of [{rumbo:151},{lat:39.1},{vel:10},{vel:10,lon:-1.002},{vel:0}]) {
     movil.pendiente=false;
     Object.assign(g,cambios);
     movil.tick();
@@ -234,6 +235,73 @@ test('el coche detenido evita posiciones idénticas y reanuda en el primer cambi
   assert.equal(envios.length,7);
   movil.cerrarPuerto();
   assert.equal(movil.ultima,null);
+});
+
+test('un mismo fotograma en marcha no infla la tasa y el reloj reanuda en el siguiente paso', t=>{
+  let reloj=0;
+  const sim={t:1}, g={lat:39,lon:-1,vel:10,rumbo:150,alt:7}, envios=[];
+  simular(t,{sim,performance:{timeOrigin:200,now:()=>reloj}});
+  const movil=Object.create(Publico.prototype);
+  Object.assign(movil,{activo:true,gpsEnviados:0,puerto:{postMessage:q=>envios.push(q)},donde:()=>g});
+  function tick() {
+    movil.pendiente=false;
+    movil.tick();
+    reloj+=20;
+  }
+  for(let i=0;i<60;i++) tick();
+  assert.deepEqual(envios.map(m=>[m.t,m.vel,m.enPausa]),
+    [[200,10,false],[700,10,false],[1200,10,false],[1220,0,true]]);
+  for(let i=0;i<50;i++) {
+    sim.t+=.02;
+    g.lon+=.000001;
+    tick();
+  }
+  assert.equal(envios.length,54);
+  assert.ok(envios.slice(4).every(m=>m.vel===10&&!m.enPausa));
+  assert.equal(new Set(envios.slice(4).map(m=>m.lon)).size,50);
+  sim.t=0;
+  g.vel=0;
+  tick();
+  assert.equal(envios.at(-1).enPausa,false);
+  assert.equal(envios.at(-1).vel,0);
+});
+
+test('el receptor distingue un semáforo, una pausa, un mensaje atrasado y la reconexión',async()=>{
+  let reloj=0, medir;
+  const puerto={postMessage:()=>{},close(){}}, mensajes=[], escrituras=[];
+  const self={postMessage:m=>mensajes.push(m)};
+  const ctx={
+    self,lineaGPS,performance:{timeOrigin:1000,now:()=>reloj},
+    setInterval:f=>{medir=f;},
+    arrancar:async()=>({gps:{posicion:g=>escrituras.push(g)},paquete:async()=>{}}),
+  };
+  runInNewContext(leer('terminal.mjs').replace(/^import .*$/gm,''),ctx);
+  await self.onmessage({data:{k:'coche'},ports:[puerto]});
+  await self.onmessage({data:{k:'inicio'}});
+  const recibir=(vel,enPausa=false,edad=0)=>puerto.onmessage({data:{
+    lat:39,lon:-1,vel,rumbo:90,alt:7,t:1000+reloj-edad,enPausa}});
+  function leerPie() {
+    medir();
+    const m=mensajes.at(-1);
+    assert.equal(m.k,'medida');
+    return [m.coche.vel,m.enPausa];
+  }
+  recibir(0);
+  reloj=1000;
+  assert.deepEqual(leerPie(),[0,false]);
+  recibir(8);
+  reloj=2150;
+  assert.deepEqual(leerPie(),[0,true]);
+  recibir(9,true);
+  reloj=3150;
+  assert.deepEqual(leerPie(),[0,true]);
+  recibir(10);
+  reloj=4150;
+  assert.deepEqual(leerPie(),[10,false]);
+  recibir(11,false,1001);
+  reloj=5150;
+  assert.deepEqual(leerPie(),[0,true]);
+  assert.deepEqual(escrituras.map(g=>g.vel),[0,8,0,0,10,0]);
 });
 
 test('el teléfono vuelve a pedir el núcleo si falla su validación',async()=>{

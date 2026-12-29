@@ -161,21 +161,28 @@ export class Publico {
   mostrar(si) {
     this.activo = !!si;
     this.modo(this.gps);
-    if (!si) { this.ultima = null; this.puerto?.postMessage(null); }
+    if (!si) { this.ultima = null; this.pulso = null; this.puerto?.postMessage(null); }
     else this.tick();
   }
   tick() {
     if (!this.puerto || !this.activo || this.pendiente) return;
     const g = this.donde();
     if (!g) return;
-    const {lat,lon,alt,vel,rumbo} = g;
+    const {lat,lon,alt,rumbo} = g;
     const t = performance.timeOrigin+performance.now(), a = this.ultima;
-    // Un coche inmóvil solo necesita confirmar que sigue ahí. Un cambio
-    // de posición, rumbo o velocidad se envía en el siguiente pulso.
-    if (vel===0 && a?.vel===0 && a.lat===lat && a.lon===lon && a.alt===alt &&
-        a.rumbo===rumbo && t-a.t<500) return;
+    // El reloj de la física se puede detener mientras el temporizador del
+    // móvil sigue activo. Una repetición de ese punto no es un avance.
+    const paso = globalThis.sim?.t;
+    if (paso !== this.paso || this.pulso == null) {
+      this.paso = paso;
+      this.pulso = t;
+    }
+    const enPausa = Number.isFinite(paso) && t-this.pulso>1000;
+    const vel = enPausa ? 0 : g.vel;
+    if (a && a.enPausa===enPausa && a.vel===vel && a.lat===lat &&
+        a.lon===lon && a.alt===alt && a.rumbo===rumbo && t-a.t<500) return;
     this.pendiente = true;
-    this.ultima = {lat,lon,alt,vel,rumbo,t};
+    this.ultima = {lat,lon,alt,vel,rumbo,t,enPausa};
     this.puerto.postMessage(this.ultima);
     this.gpsEnviados++;
   }
@@ -184,6 +191,7 @@ export class Publico {
     this.puerto?.postMessage(null);
     this.puerto?.close();
     this.puerto = null;
+    this.pulso = null;
     this.ultima = null;
     this.pendiente = false;
   }
