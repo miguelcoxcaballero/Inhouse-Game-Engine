@@ -11,7 +11,7 @@ Para conducir con la aplicación a la vista, pulsa **Waze + GPS** cuando Android
 
 **Conexión de Waze.** El móvil de GitHub Pages arranca sin internet de forma predeterminada. Se puede abrir la aplicación y usar la pantalla táctil. El mapa de Waze, la búsqueda y el cálculo de rutas necesitan además conexión desde Android. La web admite una dirección de Cloudflare del propietario. El cuadro de conexión se puede dejar vacío para la prueba sin red. No introduzcas direcciones de terceros. [Pruebas realizadas y límites](PRUEBAS.md).
 
-Si aparece **Continuar instalación**, el navegador aún conserva la copia temporal del paquete. **Comprobar teléfono** busca la app cuando quedó un disco sin confirmar. Mientras arranca Android puedes pulsar **Pausar juego** y después **Reanudar** en la vista de la carretera.
+Si aparece **Continuar instalación**, el navegador aún conserva la copia temporal del paquete. **Comprobar teléfono** busca la app cuando quedó un disco sin confirmar. Mientras arranca Android puedes pulsar **Pausar juego**. Si quieres que se detenga también en las siguientes aperturas, marca **Pausar al abrir Waze si estoy parado**. Se guarda en ese navegador. Para volver a conducir pulsa **Reanudar**.
 
 Cuando termines, pulsa **Apagar** en el teléfono y espera a que diga **Guardado**. Al volver con el mismo perfil y los datos del sitio intactos, pulsa **Abrir Waze**. Se conserva la instalación. Android debe arrancar de nuevo y, si falta parte de la base, la web la descarga.
 
