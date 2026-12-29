@@ -80,6 +80,14 @@ Se repitió la comparación en orden inverso. En la primera pareja, el inicio de
 
 En estas cuatro sesiones, las señales del dedo llegaron a entre 57,3 y 59,1 Hz. El aviso redujo la espera de las imágenes ya disponibles y se dibujaron 660 de 660, frente a 611 de 656 al consultar periódicamente. Durante el gesto, con el aviso se midieron 3,0 y 3,2 dibujos por segundo. Con la consulta se midieron 5,2 y 2,7. No se observó un aumento consistente de FPS y ninguna de las pruebas alcanzó 30 FPS de Android.
 
+### Resolución y color sin WebGL
+
+En este mismo equipo se cambió una configuración por arranque. A 288 × 624 y 120 ppp, con cuatro CPU virtuales, se contaron 25 dibujos en seis segundos de gesto (4,2 por segundo). A 360 × 780 y 150 ppp con dos CPU y 2304 MiB se contaron seis (1,0 por segundo). Ninguno de estos ensayos aislados justifica rebajar la resolución o el número de CPU para todos los usuarios.
+
+Con el modo sin WebGL del disco `30fe613b` y la distribución de npm, el rojo y el azul se intercambiaban al mostrar la salida de `readFrame`. Se corrigió el orden de los canales y se reutilizó el búfer entre lecturas. El área interior del logotipo y su fondo coincidieron píxel a píxel con WebGL. En un segundo arranque se verificaron el botón azul (0, 153, 255) y el icono amarillo (253, 214, 50) de la pantalla de ubicación. No se pulsó el botón.
+
+En una prueba aislada de 110 lecturas a 360 × 780, el número de búferes de lectura asignados pasó de 110 a uno. La mediana del tiempo de comparación y copia de imágenes cambiantes pasó de 2,17–2,30 a 0,30 ms. La prueba usa datos sintéticos, omite las diez primeras mediciones y excluye la generación de la imagen y el dibujo real del navegador. La espera del sistema sigue dominando en modo sin WebGL. El primer arranque corregido tardó 905 segundos en mostrar el logotipo aun con el perfil guardado, y solo dibujó dos imágenes durante el gesto de seis segundos.
+
 ### Movimiento del GPS del coche en esta rama
 
 Se reprodujeron doce segundos de movimiento con un recorte de las calles, fachadas y zonas de Valencia del simulador. Se usó un panel de 306 × 797 píxeles, a escala 1, con giro y rastro. El recorrido circular sintético sirvió para medir el dibujo sobre datos reales del mapa. El escenario 3D y el Android de esta pestaña estaban apagados. En la máquina se seguían generando otras escenas de prueba en segundo plano.
