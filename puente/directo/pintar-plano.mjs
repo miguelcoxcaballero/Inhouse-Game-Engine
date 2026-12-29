@@ -140,11 +140,16 @@ function pintar(m) {
   ctx.lineWidth=6;ctx.lineJoin='round';ctx.strokeStyle='#fff';ctx.stroke();
   ctx.fillStyle='#1f59db';ctx.fill();
   ctx.restore();
-  const largo = [10,20,50,100,200,500].find(u=>u/mpp>=48) || 500;
-  const y=h-123;
+  // En un móvil corto la escala se sitúa a la altura de la flecha.
+  // Acotarla a su izquierda para todas las combinaciones de zoom.
+  const x0=w<245?10:20, y=h-(h<395?91:123);
+  const espacio=w/2-x0-32;
+  const opciones=[5,10,20,50,100,200,500];
+  const largo=Math.min(opciones.find(u=>u/mpp>=48)||500,
+    opciones.findLast(u=>u/mpp<=espacio)||5);
   ctx.strokeStyle='#52687c';ctx.fillStyle='#293e51';ctx.lineWidth=1.5;
-  ctx.beginPath();ctx.moveTo(20,y-5);ctx.lineTo(20,y);ctx.lineTo(20+largo/mpp,y);ctx.lineTo(20+largo/mpp,y-5);
-  ctx.stroke();ctx.font='600 11px system-ui';ctx.fillText(largo+' m',20,y-8);
+  ctx.beginPath();ctx.moveTo(x0,y-5);ctx.lineTo(x0,y);ctx.lineTo(x0+largo/mpp,y);ctx.lineTo(x0+largo/mpp,y-5);
+  ctx.stroke();ctx.font='600 11px system-ui';ctx.fillText(largo+' m',x0,y-8);
 }
 
 self.onmessage = ({data:m}) => {
