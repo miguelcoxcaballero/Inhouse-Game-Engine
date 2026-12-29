@@ -21,7 +21,8 @@ async function activar() {
     scope:carpeta.href, updateViaCache:'none',
   });
   if (registro.scope !== carpeta.href) throw new Error('No se pudo aislar el móvil.');
-  // Con una versión nueva publicada hay que esperar a su worker: el anterior no entiende lo que se guarda ahora.
+  // Espera la actualización igual que en GitHub Pages. El trabajador
+  // anterior puede desconocer el formato de los nuevos datos guardados.
   if (registro.active) await Promise.race([registro.update().catch(() => {}),new Promise(ok => setTimeout(ok,8000))]);
   if (!registro.installing && !registro.waiting && registro.active?.state === 'activated') return;
   await new Promise((ok,error) => {
@@ -90,6 +91,15 @@ export class Publico {
     addEventListener('message',e => {
       if (!this.marco || e.origin !== location.origin || e.source !== this.marco.contentWindow || !e.data) return;
       const m = e.data;
+      if (this.inicio && (m.k === 'android.listo' ||
+          (m.k === 'android.estado' && typeof m.texto === 'string') ||
+          (m.k === 'android.coche' && e.ports.length === 1))) {
+        clearTimeout(this.inicio.plazo);
+        this.inicio = null;
+        this.cargando = false;
+        this.$('aviso').hidden = this.$('retry').hidden = true;
+        this.marco.hidden = false;
+      }
       if (m.k === 'android.coche' && e.ports.length === 1) {
         this.cerrarPuerto();
         this.puerto = e.ports[0];
@@ -115,6 +125,16 @@ export class Publico {
     addEventListener('pageshow',e => { if (e.persisted) this.plano.mostrar(this.activo && this.gps); });
   }
   async cargar() {
+    // Un iframe puede disparar load aunque haya fallado el HTML o falte el
+    // módulo que activa los botones. Esperar una señal del propio móvil.
+    // Nunca se sustituye un Android que haya contestado.
+    if (this.puerto || (this.marco && !this.inicio) ||
+        (this.inicio && this.$('retry').hidden)) return;
+    if (this.inicio) clearTimeout(this.inicio.plazo);
+    this.inicio = null;
+    this.marco?.remove();
+    this.marco = null;
+    this.cargando = false;
     this.$('retry').hidden = true;
     const texto = this.$('aviso');
     texto.hidden = false;
@@ -126,21 +146,40 @@ export class Publico {
     }
     texto.textContent = 'Preparando el móvil…';
     this.cargando = true;
+    this.estado = ['Preparando','medio'];
+    this.informar();
+    const intento = this.inicio = {};
+    const reintentar = () => {
+      if (this.inicio !== intento) return;
+      this.estado = ['Sin respuesta','medio'];
+      this.informar();
+      texto.textContent = 'El móvil tarda en responder. Puedes esperar o volver a intentarlo sin salir del juego.';
+      this.$('retry').hidden = false;
+    };
+    intento.plazo = setTimeout(reintentar,25000);
     try {
       await activar();
+      if (this.inicio !== intento) return;
       const f = this.marco = document.createElement('iframe');
+      f.hidden = true;
       f.allow = 'cross-origin-isolated';
       f.title = 'Waze en Android';
       f.src = recurso('movil.html').href;
       f.referrerPolicy = 'no-referrer';
-      f.onload = () => { texto.hidden = true; };
+      f.onerror = reintentar;
       this.$('android').appendChild(f);
     } catch (e) {
+      if (this.inicio !== intento) return;
+      clearTimeout(intento.plazo);
+      this.inicio = null;
+      this.marco?.remove();
+      this.marco = null;
+      this.cargando = false;
       this.estado = ['No disponible','mal'];
       this.informar();
       texto.textContent = 'No se pudo preparar Android. Usa Chrome o Edge actualizado con los datos del sitio activados.';
       this.$('retry').hidden = false;
-    } finally { this.cargando = false; }
+    }
   }
   informar() {
     if (!this.activo) return;
@@ -160,16 +199,29 @@ export class Publico {
   mostrar(si) {
     this.activo = !!si;
     this.modo(this.gps);
-    if (!si) this.puerto?.postMessage(null);
+    if (!si) { this.ultima = null; this.pulso = null; this.puerto?.postMessage(null); }
     else this.tick();
   }
   tick() {
     if (!this.puerto || !this.activo || this.pendiente) return;
     const g = this.donde();
     if (!g) return;
-    const {lat,lon,alt,vel,rumbo} = g;
+    const {lat,lon,alt,rumbo} = g;
+    const t = performance.timeOrigin+performance.now(), a = this.ultima;
+    // El reloj de la física se puede detener mientras el temporizador del
+    // móvil sigue activo. Una repetición de ese punto no es un avance.
+    const paso = globalThis.sim?.t;
+    if (paso !== this.paso || this.pulso == null) {
+      this.paso = paso;
+      this.pulso = t;
+    }
+    const enPausa = Number.isFinite(paso) && t-this.pulso>1000;
+    const vel = enPausa ? 0 : g.vel;
+    if (a && a.enPausa===enPausa && a.vel===vel && a.lat===lat &&
+        a.lon===lon && a.alt===alt && a.rumbo===rumbo && t-a.t<500) return;
     this.pendiente = true;
-    this.puerto.postMessage({lat,lon,alt,vel,rumbo,t:performance.timeOrigin+performance.now()});
+    this.ultima = {lat,lon,alt,vel,rumbo,t,enPausa};
+    this.puerto.postMessage(this.ultima);
     this.gpsEnviados++;
   }
   cerrarPuerto() {
@@ -177,6 +229,8 @@ export class Publico {
     this.puerto?.postMessage(null);
     this.puerto?.close();
     this.puerto = null;
+    this.pulso = null;
+    this.ultima = null;
     this.pendiente = false;
   }
 }
