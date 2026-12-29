@@ -158,6 +158,26 @@ class Comparacion(CasoTemporal):
         self.assertIsNone(umbrales[-1]["px_visibles"])
         self.assertAlmostEqual(r["clasico"]["brier_presencia"], 1 / 72, places=6)
 
+    def test_separar_omisiones_y_errores_de_las_capturas(self):
+        def caso(a, b):
+            return evaluar.detalle_15({15: [a, b]})
+
+        sin = caso(None, [])
+        self.assertEqual(sin, {"referencias15": 1, "omitidas15": 1, "error15": None})
+        doble = caso([], [])
+        parcial = caso([], [1., .03])
+        self.assertEqual(parcial["error15"], .03)
+        self.assertIsNone(doble["error15"])
+        serie = [caso([i * 3, i / 10], [0, 0]) for i in range(40)]
+        serie += [parcial] * 9 + [doble, sin]
+        elegidas = evaluar.elegir_capturas(serie)
+        self.assertEqual(len({i for i, _ in elegidas}), 30)
+        self.assertEqual(elegidas[0], (49, "peores"))
+        self.assertEqual([i for i, _ in elegidas[1:10]], list(range(40, 49)))
+        self.assertEqual(elegidas[10:20], [(i, "desviacion") for i in range(39, 29, -1)])
+        self.assertEqual(evaluar.elegir_capturas([sin]), [(0, "muestra")])
+        self.assertEqual(evaluar.elegir_capturas([]), [])
+
     def test_mismos_fotogramas_y_diez_peores_entre_las_treinta_capturas(self):
         with self.assertRaises(ValueError):
             evaluar.evaluar(video=True, desarrollo=True)

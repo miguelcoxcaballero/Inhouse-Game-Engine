@@ -198,6 +198,40 @@ def correcta(e):
     return all(bool(v) and v[1] < 0.2 for v in e[15])
 
 
+def detalle_15(e):
+    """Solo una respuesta medible puede tener error en metros."""
+    par = e[15]
+    return {
+        "referencias15": sum(v is not None for v in par),
+        "omitidas15": sum(v == [] for v in par),
+        "error15": max((v[1] for v in par if v), default=None),
+    }
+
+
+def elegir_capturas(informes):
+    """Peores decisiones, mayor desviación al responder y muestra del resto."""
+    completos = [i for i, d in enumerate(informes) if d["referencias15"] == 2]
+
+    def orden(i):
+        d = informes[i]
+        e = d["error15"]
+        return d["omitidas15"], -1 if e is None else e
+
+    peores = sorted(completos, key=orden, reverse=True)[:10]
+    vistas = set(peores)
+    contestadas = [i for i in completos if i not in vistas and not informes[i]["omitidas15"]]
+    desvio = sorted(contestadas, key=orden, reverse=True)[:10]
+    vistas.update(desvio)
+    otras = [i for i in range(len(informes)) if i not in vistas]
+    n = min(len(otras), 30 - len(vistas))
+    muestra = [otras[j] for j in np.linspace(0, len(otras) - 1, n, dtype=int)]
+    return (
+        [(i, "peores") for i in peores]
+        + [(i, "desviacion") for i in desvio]
+        + [(i, "muestra") for i in muestra]
+    )
+
+
 def decisiones_15(datos, metodo):
     """Un par con una línea ausente no basta para decidir sobre el carril."""
     resultado = {}
@@ -400,7 +434,6 @@ def evaluar(modelo=MODELO, video=False, limite=0, desarrollo=False):
             salidas["clasico"].append(c)
             r = errores(y, m)
             b = errores(c, m)
-            peores = [v[1] if v else 10 for v in r[15] if v is not None]
             informes.append(
                 dict(
                     id=m["id"],
@@ -409,7 +442,7 @@ def evaluar(modelo=MODELO, video=False, limite=0, desarrollo=False):
                     red_ms=tr,
                     clasico_ms=tc,
                     etiquetas=m["etiquetas"],
-                    error15=max(peores, default=-1),
+                    **detalle_15(r),
                 )
             )
             if (i + 1) % 100 == 0:
@@ -427,17 +460,8 @@ def evaluar(modelo=MODELO, video=False, limite=0, desarrollo=False):
         print(
             k, "ambas a 15m", resumen[k]["total"], "20m", resumen[k]["20m"], flush=True
         )
-    peores = sorted(range(len(lista)), key=lambda i: -informes[i]["error15"])[:10]
-    resto = [i for i in range(len(lista)) if i not in peores]
-    elegidas = peores + (
-        [
-            resto[i]
-            for i in np.linspace(0, len(resto) - 1, min(len(resto), 20), dtype=int)
-        ]
-        if resto
-        else []
-    )
-    for j, i in enumerate(elegidas, 1):
+    elegidas = elegir_capturas(informes)
+    for j, (i, motivo) in enumerate(elegidas, 1):
         m = lista[i]
         img = abrir(m)
         comparacion = np.hstack([
@@ -448,7 +472,7 @@ def evaluar(modelo=MODELO, video=False, limite=0, desarrollo=False):
             comparacion, 0, 35, 0, 0, cv2.BORDER_CONSTANT, value=(31, 26, 22)
         )
         cv2.putText(
-            comparacion, f"{j:02}    {m['id']}    /    " + "   ".join(m["etiquetas"]),
+            comparacion, f"{j:02}    {motivo}    /    {m['id']}    /    " + "   ".join(m["etiquetas"]),
             (12, 422), cv2.FONT_HERSHEY_SIMPLEX, .49, (215, 215, 215), 1, cv2.LINE_AA,
         )
         cv2.putText(
@@ -463,8 +487,8 @@ def evaluar(modelo=MODELO, video=False, limite=0, desarrollo=False):
     guardar(
         d / "capturas.json",
         [
-            dict(indice=j + 1, id=lista[i]["id"], error15=informes[i]["error15"])
-            for j, i in enumerate(elegidas)
+            dict(indice=j + 1, id=lista[i]["id"], motivo=motivo, **detalle_15(informes[i]["red"]))
+            for j, (i, motivo) in enumerate(elegidas)
         ],
     )
     return resumen
