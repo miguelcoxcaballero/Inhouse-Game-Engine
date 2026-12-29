@@ -133,8 +133,12 @@ export async function arrancar({ canvas, gpu, ancho, disco, internet, integrado 
     }
   }
 
-  async function paquete(archivo) {
-    if (archivo) {
+  async function paquete(archivo, reanudar = false) {
+    // Si la pestaña se cerró entre la instalación y la confirmación, Android
+    // ya puede tener la app. Una actualización deliberada se instala siempre.
+    let codigo = archivo && reanudar ? await version() : null;
+    const nueva = !!archivo && !codigo;
+    if (nueva) {
       const partes = await leerPaquete(archivo, dpi);
       let ultimo = -1;
       await instalar(vm, shell, partes, f => {
@@ -144,16 +148,15 @@ export async function arrancar({ canvas, gpu, ancho, disco, internet, integrado 
         eventos.fase(p === 100 ? 'Verificando la firma en Android' : 'Instalando Waze', p);
       });
     }
-    const codigo = await version();
+    codigo ||= await version();
     if (!codigo) {
       eventos.falta();
       return;
     }
-    // El disco incluye las aplicaciones y sus datos. No se guarda una copia
-    // del paquete de entrada ni se vuelve a llamar al instalador al continuar.
+    // Solo tras sincronizar la instalación se puede retirar la copia temporal.
     await shell('sync', 120000);
     listo = true;
-    eventos.instalado(codigo, !!archivo);
+    eventos.instalado(codigo, nueva);
     await abrir();
   }
 

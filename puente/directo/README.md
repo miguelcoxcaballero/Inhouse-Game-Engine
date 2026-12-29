@@ -15,6 +15,10 @@ Funciona sin instalar ni descargar Android. La posición proviene del coche del 
 5. Pulsa **Apagar** para guardar. Si el móvil indica **Guardado**, en visitas posteriores pulsa **Abrir Waze** en el mismo sitio y perfil del navegador. Se comprueba la instalación al iniciar y solo se usa el instalador si eliges otro paquete. **Poner otro APK** permite sustituirlo por una versión con la misma firma.
 6. Si necesitas liberar espacio, abre **Opciones de Android** y pulsa **Borrar el Android guardado**. Confirma solo si también quieres eliminar los datos de las aplicaciones de este móvil. Los datos pueden perderse al limpiar el sitio, usar modo privado, cambiar de dominio o por falta de espacio. No se sincronizan entre dispositivos.
 
+### Si se interrumpe la primera instalación
+
+En la web publicada en `4f10b09`, **Hay un teléfono guardado** indica que existe el disco de Android. Si la instalación no llegó a completarse, pulsa **Poner otro APK** y elige de nuevo el paquete. En la [mejora preparada para el panel del juego](CARGA.md), el botón **Continuar instalación** permite recuperar la copia local si había espacio cuando se interrumpió el proceso. Hasta que se incorpore al juego, ese botón solo está disponible en las pruebas de integración.
+
 ### Si falta espacio
 
 El teléfono tiene prioridad sobre los archivos de Android que se pueden volver a descargar. En la web pública, la primera vez se comprueba si el navegador permite escribir 512 MiB de datos. Se mantiene ese espacio reservado mientras se descargan las partes de Android y luego se libera para que el móvil lo use. Si ya hay teléfono, se intenta reservar 128 MiB adicionales. Las partes del sistema que no caben se piden según las necesita Android y se reutilizan en memoria durante la sesión. La siguiente visita puede requerir descargar esas partes aunque Waze ya esté instalado.

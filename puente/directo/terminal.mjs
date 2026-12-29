@@ -102,7 +102,7 @@ async function iniciar(m) {
     cierre.resolve(movil.apagar);
     if (terminando) return;
     if (puesto) movil.gps.posicion(puesto);
-    await movil.paquete(m.archivo);
+    await movil.paquete(m.archivo, m.reanudar === true);
   } catch (e) {
     cierre.resolve(null);
     if (!terminando) throw e;
