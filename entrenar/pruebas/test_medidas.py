@@ -79,6 +79,24 @@ class Comparacion(CasoTemporal):
             self.assertEqual(v["abstenciones"] + v["fallos_al_responder"], r[grupo]["fallos"])
             self.assertEqual(v["con_respuesta"] + v["abstenciones"], r[grupo]["evaluables"])
 
+    def test_comparacion_pareada_exige_lado_y_referencia_comunes(self):
+        red = [[[1, .1], []], [[2, .2], [12, 1.2]], [None, []]]
+        otro = [[[], [3, .3]], [[17, 1.7], []], [None, []]]
+        datos = [
+            dict(red={d: r for d in DISTANCIAS}, clasico={d: c for d in DISTANCIAS})
+            for r, c in zip(red, otro)
+        ]
+        grupo = evaluar.por_distancia(datos)["40m"]
+        self.assertEqual(grupo["referencias"], 5)
+        self.assertEqual(grupo["comunes"], 1)
+        self.assertEqual(grupo["red"], dict(predichas=3, px_comunes=[2, 2],
+                         m_comunes=[.2, .2], sobre_1m_comunes=0, sobre_1m_total=1))
+        self.assertEqual(grupo["clasico"]["sobre_1m_comunes"], 1)
+        self.assertIsNone(evaluar.por_distancia(datos[:1])["10m"]["red"]["m_comunes"])
+        datos[2]["clasico"][40] = [[], []]
+        with self.assertRaisesRegex(ValueError, "Referencias incompatibles"):
+            evaluar.por_distancia(datos)
+
     def test_clasico_de_node_no_arrastra_estado_entre_fotogramas(self):
         gris = np.full((360, 640, 3), 71, np.uint8)
         foto = gris.copy()

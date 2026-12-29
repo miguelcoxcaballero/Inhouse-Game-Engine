@@ -225,6 +225,32 @@ def percentiles(valores):
     return [round(float(z), 4) for z in np.percentile(valores, [50, 95])]
 
 
+def por_distancia(datos, metodos=("red", "clasico")):
+    """Compara el mismo lado del mismo fotograma, sin mezclar coberturas."""
+    salida = {}
+    for d in DISTANCIAS:
+        pares = [
+            tuple(r[k][d][lado] for k in metodos)
+            for r in datos for lado in (0, 1)
+        ]
+        if any(any(x is None for x in p) != all(x is None for x in p) for p in pares):
+            raise ValueError(f"Referencias incompatibles a {d} m")
+        medibles = [p for p in pares if p[0] is not None]
+        comunes = [p for p in medibles if all(p)]
+        tabla = dict(referencias=len(medibles), comunes=len(comunes))
+        for i, nombre in enumerate(metodos):
+            observadas = [p[i] for p in medibles if p[i]]
+            tabla[nombre] = dict(
+                predichas=len(observadas),
+                px_comunes=percentiles([p[i][0] for p in comunes]),
+                m_comunes=percentiles([p[i][1] for p in comunes]),
+                sobre_1m_comunes=sum(p[i][1] > 1 for p in comunes),
+                sobre_1m_total=sum(v[1] > 1 for v in observadas),
+            )
+        salida[f"{d}m"] = tabla
+    return salida
+
+
 def por_fila(referencias, salidas):
     """Error absoluto de las dos marcas propias en las 36 filas de la cámara."""
     ref = np.stack([r[1:3, :, :2] for r in referencias])
@@ -390,6 +416,7 @@ def evaluar(modelo=MODELO, video=False, limite=0, desarrollo=False):
                 print("Medidas", i + 1, flush=True)
     guardar(d / "por-fotograma.json", informes)
     resumen = {k: resumir(informes, k) for k in ("red", "clasico")}
+    resumen["por_distancia"] = por_distancia(informes)
     resumen["por_fila"] = por_fila([m["y"] for m in lista], salidas)
     resumen["confianza"] = confianza(lista, salidas)
     resumen["red"]["tipos_con_ausencias"] = tipos.tolist()
