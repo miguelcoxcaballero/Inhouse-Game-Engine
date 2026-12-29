@@ -4,24 +4,29 @@
 
 ## GPS del coche
 
-Funciona sin instalar ni descargar Android. La posición proviene del coche del juego. En España se dibujan las calles cargadas con datos de OpenStreetMap. La versión de desarrollo de esta rama añade contornos de edificios al acercar el mapa y colores para el agua, los parques, los campos y las zonas urbanas cuando hay datos. El teléfono reutiliza el mapa del simulador y no solicita teselas adicionales. En el circuito se ve su trazado. El rastro azul representa el recorrido que se acaba de hacer. Los botones acercan y alejan el plano o fijan el norte. Es un instrumento del simulador, independiente de Waze y sin indicaciones de giro.
+Funciona sin instalar ni descargar Android. La posición proviene del coche del juego. En España se dibujan las calles cargadas con datos de OpenStreetMap. Al acercar el mapa se ven contornos de edificios y, cuando hay datos de la zona, colores diferentes para el agua, los parques, los campos y las zonas urbanas. El teléfono reutiliza el mapa del simulador y no solicita teselas adicionales. En el circuito se ve su trazado. El rastro azul representa el recorrido que se acaba de hacer. Los botones acercan y alejan el plano o fijan el norte. Es un instrumento del simulador, independiente de Waze y sin indicaciones de giro.
 
 ## Waze
 
 1. En la web pública, pulsa **Cargar Waze**. Elige solo tu APK universal con biblioteca ARM64, tu APKM o tu XAPK completo. El archivo `base.apk` suelto de un paquete dividido carece de piezas necesarias.
-2. El navegador descarga y verifica las partes de Android que faltan. La base comprimida ronda 837 MB y el núcleo añade unos 6 MB. Se leen de la rama `android-base` de este repositorio. Durante la primera instalación se han medido hasta 1,3 GiB de almacenamiento del sitio. Deja varios GB libres en la unidad además de ese espacio. Si se corta una descarga, se reintenta automáticamente. Si aparece un error, vuelve a pulsar el botón. Los bloques verificados que quepan en el almacenamiento del sitio se conservan aunque cierres la página. Si cerraste antes de instalar, tendrás que volver a elegir el paquete de Waze.
-3. El móvil arranca, instala la app y la abre. Puede tardar varios minutos. Puedes seguir conduciendo. La pantalla predeterminada usa WebGL 2 a 360 × 780, con opciones a 432 × 936 o 540 × 1170. Para reducir la espera, deja **Con la gráfica** y 360 × 780. Si la pestaña se cerró inesperadamente, el siguiente intento utiliza un gigabyte menos de memoria para Android.
+2. El navegador descarga y verifica las partes de Android que faltan. La base comprimida ronda 837 MB y el núcleo añade unos 6 MB. Se leen de la rama `android-base` de este repositorio. Durante la primera instalación se han medido hasta 1,3 GiB de almacenamiento del sitio. Deja varios GB libres en la unidad además de ese espacio. Si se corta una descarga, se reintenta automáticamente. Si aparece un error, vuelve a pulsar el botón. Los bloques verificados que quepan en el almacenamiento del sitio se conservan aunque cierres la página. Cuando hay espacio, el navegador también guarda una copia temporal de tu APK hasta confirmar la instalación.
+3. El móvil arranca, instala la app y la abre. Puede tardar varios minutos. Puedes seguir conduciendo o pulsar **Pausar juego** para que el móvil disponga de más recursos. Pulsa **Reanudar** para volver al volante. Si se bloquea el arranque y aparece **Detener y volver**, puedes usar ese botón para regresar al móvil sin recargar el juego. La pantalla predeterminada usa WebGL 2 a 360 × 780, con opciones a 432 × 936 o 540 × 1170. Para reducir la espera, deja **Con la gráfica** y 360 × 780. Si la pestaña se cerró inesperadamente, el siguiente intento utiliza un gigabyte menos de memoria para Android.
 4. Si Waze pide condiciones o permisos, decide personalmente. El móvil usa los datos simulados del coche. La web no solicita el GPS del PC. No uses cuentas personales en este entorno de pruebas.
 5. Pulsa **Apagar** para guardar. Si el móvil indica **Guardado**, en visitas posteriores pulsa **Abrir Waze** en el mismo sitio y perfil del navegador. Se comprueba la instalación al iniciar y solo se usa el instalador si eliges otro paquete. **Poner otro APK** permite sustituirlo por una versión con la misma firma.
 6. Si necesitas liberar espacio, abre **Opciones de Android** y pulsa **Borrar el Android guardado**. Confirma solo si también quieres eliminar los datos de las aplicaciones de este móvil. Los datos pueden perderse al limpiar el sitio, usar modo privado, cambiar de dominio o por falta de espacio. No se sincronizan entre dispositivos.
 
 ### Si se interrumpe la primera instalación
 
-En la web publicada en `4f10b09`, **Hay un teléfono guardado** indica que existe el disco de Android. Si la instalación no llegó a completarse, pulsa **Poner otro APK** y elige de nuevo el paquete. En la [mejora preparada para el panel del juego](CARGA.md), el botón **Continuar instalación** permite recuperar la copia local si había espacio cuando se interrumpió el proceso. Hasta que se incorpore al juego, ese botón solo está disponible en las pruebas de integración.
+Abre de nuevo el móvil en el mismo perfil del navegador. La opción depende de lo que se haya podido guardar.
+
+- **Continuar instalación** recupera la [copia temporal](CARGA.md). Se comprueba primero si el teléfono ya tiene la aplicación. La copia se retira al confirmar la instalación. Pasados siete días caduca y se limpia al revisar el móvil cuando está libre.
+- **Comprobar teléfono** aparece si se guardó un disco y falta confirmar que contiene Waze. Permite buscar la app sin elegir el paquete. Si no está, pulsa **Elegir APK de Waze**.
+- **Cargar Waze** pide el paquete cuando no hay instalación ni copia recuperable. Cambiar de navegador, usar una ventana privada o perder los datos del sitio impide recuperar el teléfono.
+- **Abrir Waze** inicia la aplicación guardada. No borres los datos del sitio para actualizar el juego.
 
 ### Si falta espacio
 
-El teléfono tiene prioridad sobre los archivos de Android que se pueden volver a descargar. En la web pública, la primera vez se comprueba si el navegador permite escribir 512 MiB de datos. Se mantiene ese espacio reservado mientras se descargan las partes de Android y luego se libera para que el móvil lo use. Si ya hay teléfono, se intenta reservar 128 MiB adicionales. Las partes del sistema que no caben se piden según las necesita Android y se reutilizan en memoria durante la sesión. La siguiente visita puede requerir descargar esas partes aunque Waze ya esté instalado.
+El teléfono tiene prioridad sobre los archivos de Android que se pueden volver a descargar. En la web pública, la primera vez se comprueba si el navegador permite escribir 512 MiB de datos. Se mantiene ese espacio reservado mientras se descargan las partes de Android y luego se libera para que el móvil lo use. Si ya hay teléfono, se intenta reservar 128 MiB adicionales. Las partes del sistema que no caben se piden según las necesita Android y se reutilizan en memoria durante la sesión. La siguiente visita puede requerir descargar esas partes aunque Waze ya esté instalado. El navegador [aprovecha el espacio que libera la copia de instalación](CUOTA.md) para conservar algunas de las partes ya verificadas.
 
 Si ves un aviso rojo de que el navegador no permite guardar, el móvil está funcionando en memoria. Al cerrar perderás la instalación. Usa una ventana normal y comprueba el espacio disponible. Borrar los datos de este sitio elimina también cualquier teléfono anterior.
 
@@ -33,7 +38,7 @@ El indicador de envío GPS cuenta escrituras en el receptor virtual. En la prueb
 
 ### Integración con la página publicada
 
-Quien mantenga el simulador puede [preparar y revisar un cambio limitado al móvil de la página pública](INTEGRACION.md). El proceso conserva el botón único, la conexión configurada y el disco actual. También están documentadas las pruebas de [conducción](CONDUCCION.md) y del [receptor GPS](RECEPTOR.md), que se evalúan por separado.
+La [guía de integración](INTEGRACION.md) distingue los ensayos de la versión publicada. La web actual conserva el botón único, la conexión configurada y el disco del móvil. También están documentadas las pruebas de [conducción](CONDUCCION.md) y del [receptor GPS](RECEPTOR.md), que se evalúan por separado.
 
 ### Para quien prueba la rama de desarrollo por separado
 
