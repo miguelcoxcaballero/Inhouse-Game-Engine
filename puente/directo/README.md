@@ -4,7 +4,18 @@
 
 ## GPS del coche
 
-Funciona sin instalar ni descargar Android. La posición proviene del coche del juego. En España se dibujan las calles cargadas con datos de OpenStreetMap. Al acercar el mapa se ven contornos de edificios y, cuando hay datos de la zona, colores diferentes para el agua, los parques, los campos y las zonas urbanas. El teléfono reutiliza el mapa del simulador y no solicita teselas adicionales. En el circuito se ve su trazado. El rastro azul representa el recorrido que se acaba de hacer. Los botones acercan y alejan el plano o fijan el norte. Es un instrumento del simulador, independiente de Waze y sin indicaciones de giro.
+Funciona sin instalar ni descargar Android. La posición proviene del coche del juego. En España se dibujan las calles cargadas con datos de OpenStreetMap. Al acercar el mapa se ven contornos de edificios y, cuando hay datos de la zona, colores diferentes para el agua, los parques, los campos y las zonas urbanas. El teléfono reutiliza el mapa del simulador y no solicita teselas adicionales. En el circuito se ve su trazado. El rastro azul representa el recorrido que se acaba de hacer. Los botones acercan y alejan el plano o fijan el norte. Este GPS es independiente de Waze.
+
+### Seguir una ruta del juego
+
+1. Pulsa **Destino** y elige una calle del mapa. Con el teclado, usa las flechas para colocar el cursor, **Mayús** para afinar, **Enter** para confirmar y **Esc** para cancelar.
+2. Conduce siguiendo la línea azul. La guía indica los giros y la distancia restante y busca otro recorrido si te desvías. Solo conoce las calles y los sentidos que tiene cargados el juego. Prueba a acercar el mapa o a elegir un destino más próximo si no encuentra camino.
+3. En el circuito, selecciona un punto de la pista que quede por delante. El recorrido sigue el sentido del coche.
+4. Si necesitas más espacio, usa el botón de las cuatro esquinas. **Esc** o **Volver al 3D** cierran la vista. Cuando estás eligiendo destino, el primer **Esc** cancela la selección. **M** oculta todo el móvil. La ruta permanece al alternar las vistas. **Cancelar** quita el destino.
+
+En el mapa ampliado, el conductor sigue controlando el coche con **W**, **A**, **S** y **D**. El movimiento, el tráfico y las colisiones continúan. Los pequeños vehículos marcan la posición de los coches cercanos del simulador. Se detienen el dibujo 3D y las cámaras mientras el mapa cubre la ventana. La ampliación solo se ofrece al conducir a mano con el mapa disponible y la cámara 360 cerrada. La guía no envía instrucciones al piloto.
+
+En la vista lateral puedes elegir **Priorizar el GPS** con la guía del juego o con el móvil Android en marcha. El valor cuenta dibujos terminados del plano o mensajes enviados al teléfono. El número de imágenes que cambia en pantalla y las lecturas que hace Waze pueden ser inferiores. El ajuste se inicia desactivado porque puede reducir la fluidez de la carretera. [Mediciones del móvil y el mapa](../PRUEBAS.md).
 
 ## Waze
 
