@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { Fn, If, attribute, cameraPosition, cameraViewMatrix, cross, dFdx, dFdy, dot, float, fwidth, int, ivec2, log2, max, mix, normalize, positionLocal, positionWorld, screenCoordinate, select, sin, smoothstep, sqrt, step, texture, textureLoad, time, varying, vec2, vec3, vec4, vertexIndex, abs } from 'three/tsl';
 import { matNodo, mate, ruido, calado } from './base.js';
 import { SOL, H } from './cielo.js';
+import { escalaObjetos, nivelEstable, nivelCompleto } from './detalle.js';
 import { derivadas } from './derivadas.js';
 export const FAMILIAS = [ // archivo, y lo que haga falta cambiar: k = lejanía de los niveles, sombra = proyecta sombra lejos
   { f: 'hierba', k: .62 }, { f: 'matorral' }, { f: 'matorral2' }, { f: 'lejos' }, { f: 'rocas' }, { f: 'piedras' }, { f: 'lena' }, { f: 'pena1' }, { f: 'pena2' }, { f: 'pared1' }, { f: 'pared2' },
@@ -26,8 +27,15 @@ async function catalogo(Cargador) { // un solo material: los tres mapas se bajan
 }
 export class Objetos {
   constructor(escena, cal, familias = FAMILIAS) {
-    this.cal = cal; this.kl = cal.lod || 1; this.kd = 1; this.escena = escena; this.fam = familias; this.piezas = {}; this.zonas = new Map(); this.pasadas = new Map(); this.grupo = new THREE.Group(); this.grupo.name = 'objetos'; escena.add(this.grupo); this.ult = [1e9, 1e9]; this.sucio = true; this.ox = this.oz = 0; this.n = 0; this.gente = 0; this.and = []; this.pie = {}; this.listo = false; this.O = vacia(AN / 2, MAX * 3 / (AN / 2), 4);
+    this.cal = cal; this.kl = cal.lod || 1; this.kd = 1; this.fam = familias; this.piezas = {}; this.zonas = new Map(); this.pasadas = new Map(); this.grupo = new THREE.Group(); this.grupo.name = 'objetos'; if (escena) this.montar(escena); this.ult = [1e9, 1e9]; this.sucio = true; this.ox = this.oz = 0; this.n = 0; this.gente = 0; this.and = []; this.pie = {}; this.listo = false; this.O = vacia(AN / 2, MAX * 3 / (AN / 2), 4);
     this.eX = new Float32Array(MAX * 4); this.gr = [[], []]; // esfera de cada objeto en el mundo y, por material, [objeto, primer grupo, grupos, nivel]
+  }
+  // El catálogo y las mallas pueden prepararse mientras se carga el mapa.
+  // El grupo se inserta en la escena en el mismo orden que el resto del mundo.
+  montar(escena) {
+    this.escena = escena;
+    escena.add(this.grupo);
+    return this;
   }
   async carga() { // descarga, junta la geometría en texturas y las imágenes en capas
     const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), kP = catalogo(GLTFLoader).catch(e => { console.warn('objetos: sin mobiliario de calle', e.message); return { F: [] }; }), L = await Promise.all(this.fam.map(async q => { try { return { q, g: await new GLTFLoader().loadAsync(RAIZ + q.f + '.glb') }; } catch (e) { console.warn('objetos: falta ' + q.f, e.message); } })).then(L => L.filter(Boolean)); // una familia que falte no estropea las demás
@@ -91,10 +99,34 @@ export class Objetos {
   quita(k) { if (this.zonas.delete(k)) this.sucio = true; }
   cerca(x, z, d) { const O = []; for (const q of this.zonas.values()) if (Math.hypot(q.x - x, q.z - z) < q.r + d) for (const o of q.L) { const dx = o.x - x, dz = o.z - z; if (dx * dx + dz * dz > d * d) continue; const P = this.piezas[o.p]; if (P && P.alto > .3 && !/^(cable|aire|valla|baculo)/.test(o.p)) O.push({ x: o.x, z: o.z, m: (Math.min(1.3, P.ch || P.ancho * .7) * (o.e || 1) + .28) ** 2 }); } return O; } // lo que estorba al andar
   actualizar(p, ox = 0, oz = 0) { // una vez por fotograma; solo trabaja al moverse 2,5 m o cambiar la siembra
-    if (!this.listo) return; const X = p.x + ox, Z = p.z + oz; if (!this.sucio && this.ox === ox && this.oz === oz && Math.hypot(X - this.ult[0], Z - this.ult[1]) < 2.5) return; this.sucio = false; let tt = 0; for (const q of this.pasadas.values()) for (const o of q) tt += o.geometry.instanceCount * K; if (tt) this.kd = Math.min(1, Math.max(.45, this.kd * Math.min(1.04, Math.max(.9, Math.sqrt(TOPE / tt))))); /* presupuesto: si entre todas las cámaras y sombras se pasan de TOPE triángulos, los niveles se acercan */ this.ult = [X, Z]; this.ox = ox; this.oz = oz;
+    if (!this.listo) return;
+    const X = p.x + ox, Z = p.z + oz;
+    const avance = Math.hypot(X - this.ult[0], Z - this.ult[1]);
+    if (!this.sucio && this.ox === ox && this.oz === oz && avance < 2.5) return;
+    this.sucio = false;
+    if (avance >= 2.5) {
+      let total = 0;
+      for (const q of this.pasadas.values()) for (const o of q) total += o.geometry.instanceCount * K;
+      this.kd = escalaObjetos(this.kd, total, TOPE, avance);
+      this.ult = [X, Z];
+    }
+    this.ox = ox;
+    this.oz = oz;
     const C = []; for (const z of this.zonas.values()) { const d = Math.hypot(z.x - X, z.z - Z) - z.r; if (d < 420) C.push([d, z]); } C.sort((a, b) => a[0] - b[0]); const D = this.O.image.data, E = this.eX, G = this.gr; G[0].length = G[1].length = 0; let n = 0; const kl = this.kl * this.kd, U = this.duros = [];
     if (this.Pe) for (this.nand = Math.min(64, this.and.length); n < this.nand; n++) { const o = this.and[n], a = n * 12; D.fill(0, a, a + 12); D[a + 3] = D[a + 7] = 1; D[a + 8] = o.t[0]; D[a + 9] = o.t[1]; D[a + 10] = o.t[2]; D[a + 11] = -1 - n; E[n * 4 + 3] = -1; G[0].push(n, null, 2); } // la gente ocupa siempre los primeros puestos
-    for (const [, z] of C) for (const o of z.L) { const P = this.piezas[o.p]; if (!P) continue; const e = o.e || 1, dx = o.x - X, dz = o.z - Z; if (o.ch && dx * dx + dz * dz < 200) U.push(o); const R = P.r * e, d = Math.sqrt(dx * dx + dz * dz + (o.y - p.y) ** 2) / (R * P.k * kl); if (d > D2) continue; if (n >= MAX) break; const l = d < D0 ? 0 : d < D1 ? 1 : 2, a = n * 12, g = o.g || 0, ix = (o.ix || 0) / 2, iz = (o.iz || 0) / 2; D[a] = o.x - ox; D[a + 1] = o.y; D[a + 2] = o.z - oz; D[a + 3] = e; const s = Math.sin(g / 2), c = Math.cos(g / 2), W = 1 / Math.hypot(1, ix, iz); /* giro sobre sí y luego inclinación hacia (ix, iz) */ D[a + 4] = W * (iz * c + ix * s); D[a + 5] = W * s; D[a + 6] = W * (iz * s - ix * c); D[a + 7] = W * c; const t = o.t; if (typeof t === 'object') { D[a + 8] = t[0]; D[a + 9] = t[1]; D[a + 10] = t[2]; } else D[a + 8] = D[a + 9] = D[a + 10] = t || 1; D[a + 11] = o.seca ? 1 : 0; E[n * 4] = o.x - ox; E[n * 4 + 1] = o.y + P.cy * e; E[n * 4 + 2] = o.z - oz; E[n * 4 + 3] = R; G[P.hoja ? 1 : 0].push(n, P, l); n++; }
+    for (const [, z] of C) for (const o of z.L) { const P = this.piezas[o.p]; if (!P) continue; const e = o.e || 1, dx = o.x - X, dz = o.z - Z; if (o.ch && dx * dx + dz * dz < 200) U.push(o);
+      const R = P.r * e;
+      const d = Math.sqrt(dx * dx + dz * dz + (o.y - p.y) ** 2) / (R * P.k * kl);
+      // Mantener los umbrales iniciales cuando nos acercamos. Al alejarnos,
+      // dar margen para no intercambiar las dos mallas en cada sacudida.
+      const l = nivelEstable(d, D0, D1, o.nivelMalla, D2, true);
+      if (l === 3) {
+        if (o.nivelMalla !== undefined) o.nivelMalla = 3;
+        continue;
+      }
+      if (n >= MAX) break;
+      o.nivelMalla = l;
+      const a = n * 12, g = o.g || 0, ix = (o.ix || 0) / 2, iz = (o.iz || 0) / 2; D[a] = o.x - ox; D[a + 1] = o.y; D[a + 2] = o.z - oz; D[a + 3] = e; const s = Math.sin(g / 2), c = Math.cos(g / 2), W = 1 / Math.hypot(1, ix, iz); /* giro sobre sí y luego inclinación hacia (ix, iz) */ D[a + 4] = W * (iz * c + ix * s); D[a + 5] = W * s; D[a + 6] = W * (iz * s - ix * c); D[a + 7] = W * c; const t = o.t; if (typeof t === 'object') { D[a + 8] = t[0]; D[a + 9] = t[1]; D[a + 10] = t[2]; } else D[a + 8] = D[a + 9] = D[a + 10] = t || 1; D[a + 11] = o.seca ? 1 : 0; E[n * 4] = o.x - ox; E[n * 4 + 1] = o.y + P.cy * e; E[n * 4 + 2] = o.z - oz; E[n * 4 + 3] = R; G[P.hoja ? 1 : 0].push(n, P, l); n++; }
     this.n = n; if (n) this.O.needsUpdate = true;
   }
   choca(c, ox = 0, oz = 0) { // rocas, postes y muebles pesados: cada uno es un cilindro contra tres círculos del coche
@@ -106,7 +138,14 @@ export class Objetos {
   // tipo: 0 vista principal, 1 previa (solo sólidos cercanos), 2 espejos y cámaras, 3.. cascadas de sombra. pon(objeto, clave, valor) lo deshace recorte.js al acabar
   pasada(cam, ve, tipo, pon) {
     if (!this.listo) return; const E = this.eX, M = this.malla(cam); for (const q of this.pasadas.values()) if (q !== M) for (const o of q) pon(o, 'visible', false); for (let i = 0; i < 2; i++) { if (i && (tipo === 1 || tipo >= 5)) continue; const o = M[i], at = o.geometry.attributes.aO, A = at.array, G = this.gr[i], tope = A.length / 2; let n = 0;
-      for (let j = 0; j < G.length; j += 3) { const k = G[j], P = G[j + 1]; let l = G[j + 2]; const R = E[k * 4 + 3]; if (R < 0 || tipo >= 3 && P.anda && Math.hypot(E[k * 4] + this.ox - this.ult[0], E[k * 4 + 2] + this.oz - this.ult[1]) > 40 /* sin sombra a partir de 40 m */ || tipo === 1 && l || tipo >= 4 && R < .4 || tipo >= 5 && R < 1 || tipo === 3 && l === 2) continue; if (!ve(E[k * 4], E[k * 4 + 1], E[k * 4 + 2], R)) continue; if (tipo >= 2) l = Math.min(2, l + 1); if (tipo >= 4) l = 2; else if (tipo === 3 && i === 0) l = Math.max(l, 1); for (const [g, m] of P.n[l]) for (let q = 0; q < m && n < tope; q++) { A[n * 2] = k; A[n * 2 + 1] = g + q; n++; } }
+      for (let j = 0; j < G.length; j += 3) { const k = G[j], P = G[j + 1]; let l = G[j + 2]; const R = E[k * 4 + 3]; if (R < 0 || tipo >= 3 && P.anda && Math.hypot(E[k * 4] + this.ox - this.ult[0], E[k * 4 + 2] + this.oz - this.ult[1]) > 40 /* sin sombra a partir de 40 m */ || tipo === 1 && l || tipo >= 4 && R < .4 || tipo >= 5 && R < 1 || tipo === 3 && l === 2) continue; if (!ve(E[k * 4], E[k * 4 + 1], E[k * 4 + 2], R)) continue; if (tipo >= 2) l = Math.min(2, l + 1); if (tipo >= 4) l = 2; else if (tipo === 3 && i === 0) l = Math.max(l, 1);
+        l = nivelCompleto(P.n, l, tope - n);
+        if (l === 3) continue;
+        for (const [g, m] of P.n[l]) for (let q = 0; q < m; q++) {
+          A[n * 2] = k; A[n * 2 + 1] = g + q; n++;
+        }
+        if (n === tope) break;
+      }
       o.geometry.instanceCount = n; if (n) { at.clearUpdateRanges(); at.addUpdateRange(0, n * 2); at.needsUpdate = true; pon(o, 'visible', true); } }
   }
 }
