@@ -29,7 +29,7 @@ Si ves un aviso rojo de que el navegador no permite guardar, el móvil está fun
 
 La página en GitHub Pages puede descargar Android. La aplicación que corre dentro de Android necesita una conexión propia para el mapa de Waze, las búsquedas y el guiado en vivo. Desde `3085a83` el panel admite una dirección optativa de Cloudflare del propietario. Solo configura una conexión de confianza. La dirección se conserva en tu navegador y el operador puede ver los destinos de las conexiones. Al activar la red y permitir la ubicación, Waze y Google pueden recibir las coordenadas del coche. La prueba de esta rama se hizo sin configurar esa conexión.
 
-El indicador de envío GPS cuenta escrituras en el receptor virtual. En la prueba de ubicación, la entrega de Android a las aplicaciones rondaba una posición por segundo. El contador de pantalla mide presentaciones del compositor de Android, que puede permanecer a cero con la imagen quieta. No hay garantía de 30 FPS.
+El indicador de envío GPS cuenta escrituras en el receptor virtual. En la prueba de ubicación, la entrega de Android a las aplicaciones rondaba una posición por segundo. El contador de pantalla mide presentaciones del compositor de Android, que puede permanecer a cero con la imagen quieta. No hay garantía de 30 FPS. El [ensayo del receptor](RECEPTOR.md) explica el límite de un segundo y cómo comprobar otra frecuencia en una compilación aparte. No cambia la instalación de la página pública.
 
 ### Para quien prueba la rama de desarrollo por separado
 
