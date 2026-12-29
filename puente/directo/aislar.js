@@ -84,9 +84,9 @@ async function leerGrupo(g, i, avisar) {
   const lista = i.bloques.filter(Boolean).slice(g * 8, g * 8 + 8), nn = String(g).padStart(3, '0');
   const vale = async b => {
     if (b.byteLength !== lista.length * i.paso) throw new Error('Trozo de Android incompleto.');
-    for (const [k, h] of lista.entries()) {
-      if (!await esBloque(b.slice(k * i.paso, (k + 1) * i.paso), h, i.paso)) throw new Error('Trozo de Android dañado.');
-    }
+    const integridad = await Promise.all(lista.map((h, k) =>
+      esBloque(new Uint8Array(b, k * i.paso, i.paso), h, i.paso)));
+    if (!integridad.every(Boolean)) throw new Error('Trozo de Android dañado.');
     return b;
   };
   const cache = await (almacen ??= caches.open(nombre).catch(() => null));
@@ -134,7 +134,12 @@ async function leerGrupo(g, i, avisar) {
   }
 }
 
-// Una lectura pendiente puede caer de la lista de los seis grupos recientes.
+// Solo se amplía la lista de grupos ya comprobados si el navegador indica
+// al menos 16 GiB de RAM. Cada grupo descomprimido ocupa como mucho 16 MiB.
+// Sin esa indicación se conserva el límite de 96 MiB de las visitas anteriores.
+const limiteGrupos = self.navigator?.deviceMemory >= 16 ? 16 : 6;
+
+// Una lectura pendiente puede caer de la lista de grupos recientes.
 // Se comparte hasta resolverla y se libera tanto si funciona como si falla.
 const abriendoGrupos = new Map();
 async function deGrupo(n, i, avisar) {
@@ -149,7 +154,7 @@ async function deGrupo(n, i, avisar) {
     }
   }
   grupos.set(g, b);
-  if (grupos.size > 6) grupos.delete(grupos.keys().next().value);
+  if (grupos.size > limiteGrupos) grupos.delete(grupos.keys().next().value);
   try { return new Uint8Array(await b, (orden[n] & 7) * i.paso, i.paso); }
   catch (e) { if (grupos.get(g) === b) grupos.delete(g); throw e; }
 }
