@@ -90,6 +90,25 @@ function crearBase({x,z,base,real}) {
   }
 }
 
+let ruta=null;
+function guia(x,z,tramo) {
+  const xFin=(ruta.at(-2)-x)/mpp,zFin=(ruta.at(-1)-z)/mpp;
+  ctx.lineJoin=ctx.lineCap='round';
+  if(tramo*2<ruta.length-2) {
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+    for(let i=2*(tramo+1);i<ruta.length;i+=2)
+      ctx.lineTo((ruta[i]-x)/mpp,(ruta[i+1]-z)/mpp);
+    ctx.strokeStyle='#fff';ctx.lineWidth=9;ctx.stroke();
+    ctx.strokeStyle='#2252d9';ctx.lineWidth=5.5;ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.arc(xFin,zFin,8,0,2*pi);
+  ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke();
+  ctx.fillStyle='#be244e';ctx.fill();
+  ctx.beginPath();ctx.arc(xFin,zFin,2.7,0,2*pi);ctx.fillStyle='#fff';ctx.fill();
+}
+
 function pintar(m) {
   if (m.base) crearBase(m);
   const {x,z,angulo,rumbo} = m;
@@ -112,6 +131,8 @@ function pintar(m) {
     ctx.lineWidth=4;ctx.lineJoin='round';ctx.lineCap='round';
     ctx.strokeStyle='#6297ef';ctx.stroke();
   }
+  if (m.ruta!==undefined) ruta=m.ruta;
+  if (ruta && Number.isInteger(m.tramo)) guia(x,z,m.tramo);
   ctx.rotate(rumbo);
   ctx.beginPath();ctx.arc(0,0,28,0,pi*2);ctx.fillStyle='#377df025';ctx.fill();
   ctx.beginPath();ctx.moveTo(0,-18);ctx.lineTo(14,14);ctx.lineTo(0,8);ctx.lineTo(-14,14);ctx.closePath();
