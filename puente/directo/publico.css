@@ -57,3 +57,7 @@ button:disabled{opacity:.42}
   #vel{font-size:25px}
   .zoom{bottom:85px}
 }
+#falloPlano{position:absolute;top:50%;left:50%;z-index:2;transform:translate(-50%,-50%);background:white;box-shadow:0 6px 24px #132f4d18;border-radius:16px;width:min(290px,calc(100% - 24px));padding:14px;text-align:center;line-height:1.35}
+#reponerPlano{display:block;background:#204edb;color:white;min-height:42px;width:100%;margin-top:10px}
+#reponerPlano:hover{background:#173fae}
+@container (height < 390px){#falloPlano{padding:9px;font-size:13px}}
