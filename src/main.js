@@ -76,25 +76,32 @@ async function arrancar() {
   if (!q.has('paso')) {
     // Solo se detiene si el conductor lo elige. Un fallo al cargar el
     // complemento del móvil no impide seguir usando la carretera.
-    let ceder;
+    let ceder, ritmo, pausa = false, cargandoRitmo = false;
+    function reiniciar(t) {
+      ant = tf = t;
+      nf = js = 0;
+    }
     import('../puente/directo/pausa-usuario.mjs').then(({ pausaParaWaze }) => {
-      ceder = pausaParaWaze(S, $('vista'), (_pausa, t) => {
-        ant = tf = t;
-        nf = js = 0;
+      ceder = pausaParaWaze(S, $('vista'), (activa, t) => {
+        pausa = activa;
+        ritmo?.pausa(t);
+        reiniciar(t);
       });
     }).catch(() => console.warn('La pausa de Waze no está disponible en esta sesión.'));
 
-    render.setAnimationLoop(() => {
+    function dibujar() {
       const t = performance.now();
       if (ceder?.(t)) return;
       const dt = Math.min((t - ant) / 1000, .1);
       ant = t;
-      S.mover(dt);
+      if (ritmo) ritmo.mover(t, dt);
+      else S.mover(dt);
       S.pintar(dt);
       esc.paso(dt);
       ui.paso(S, dt);
       c360?.paso(S.t, pue.est, luces.on && (luces.izq ? -1 : luces.der ? 1 : 0));
-      pue.camaras(S.Mc, S.t, S.auto ? 1 : esc.ms > 20 ? 3 : 2);
+      const k = S.auto ? 1 : esc.ms > 20 ? 3 : 2;
+      pue.camaras(S.Mc, S.t, ritmo?.frecuencia(k) ?? k);
       js += performance.now() - t;
       nf++;
       if (t - tf > 500) {
@@ -102,6 +109,20 @@ async function arrancar() {
         nf = js = 0;
         tf = t;
       }
+    }
+
+    render.setAnimationLoop(() => {
+      if (ritmo) return ritmo.cuadro();
+      if (!cargandoRitmo && S.movil?.dir) {
+        cargandoRitmo = true;
+        import('../puente/directo/ritmo.mjs').then(({ ritmoDelMovil }) => {
+          ritmo = ritmoDelMovil(S, dibujar, {
+            reiniciar, enPausa: () => pausa,
+            resto: { leer: () => acum, vaciar: () => { acum = 0; } },
+          });
+        }).catch(() => console.warn('Se mantiene el ritmo normal del GPS.'));
+      }
+      dibujar();
     });
   }
 }
