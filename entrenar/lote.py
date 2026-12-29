@@ -7,6 +7,7 @@ from comun import DATOS, ENTRENO, FILAS, leer
 from geometria import proyectar
 from firme import ASFALTO, PINTURA, envejecer
 from calzada import senalizar
+from sin_eje import quitar_eje
 from parabrisas import parabrisas
 
 cv2.setNumThreads(1)
@@ -235,11 +236,17 @@ class Vistas:
             # Secuencia propia para que, al comparar experimentos, se mantengan
             # idénticos el encuadre, el color y los demás aumentos de la foto.
             suelo = np.random.default_rng([self.semilla, self.epoca, i, 537])
+            limpio = False
+            if focal and focal[0] and np.random.default_rng([self.semilla, self.epoca, i, 25]).random() < 0.58:
+                cambio = quitar_eje(img, y)
+                if cambio is not None:
+                    img, y = cambio
+                    limpio = True
             pintura = suelo.choice(PINTURA) if suelo.random() < .31 else None
             asfalto = suelo.choice(ASFALTO) if suelo.random() < .35 else None
             if pintura or asfalto:
                 img = envejecer(img, y, suelo, pintura, asfalto)
-            if focal and focal[0] and suelo.random() < .39:
+            if focal and focal[0] and not limpio and suelo.random() < .39:
                 img = senalizar(img, y, focal[0], suelo)
         img, y = variar(img, y, rng, sintesis=peso == 1)
         if peso == 1:
