@@ -139,28 +139,152 @@ async function leerGrupo(g, i, avisar) {
 // Sin esa indicación se conserva el límite de 96 MiB de las visitas anteriores.
 const limiteGrupos = self.navigator?.deviceMemory >= 16 ? 16 : 6;
 
-// Una lectura pendiente puede caer de la lista de grupos recientes.
-// Se comparte hasta resolverla y se libera tanto si funciona como si falla.
-const abriendoGrupos = new Map();
-async function deGrupo(n, i, avisar) {
-  const orden = i.orden ??= (k => i.bloques.map(h => h ? k++ : -1))(0), g = orden[n] >> 3;
-  let b = grupos.get(g);
-  if (b) grupos.delete(g);
-  else {
-    b = abriendoGrupos.get(g);
-    if (!b) {
-      b = leerGrupo(g, i, avisar).finally(() => abriendoGrupos.delete(g));
-      abriendoGrupos.set(g, b);
-    }
+// El disco virtual de Android pide páginas de 256 KiB. Las conserva en su
+// propia memoria después de recibirlas. Al soltar un grupo de 16 MiB, guardar
+// solo las páginas aún pendientes permite cubrir más grupos con la misma RAM.
+// No se guarda ningún historial de uso del teléfono en el disco del navegador.
+function reservaPaginas(prevision, limite, tam) {
+  const vistas = new Uint8Array(prevision.length * 64);
+  const restos = new Map();
+  let cantidad = 0;
+  function soltar(g) {
+    const grupo = restos.get(g);
+    if (!grupo) return;
+    cantidad -= grupo.size;
+    restos.delete(g);
   }
-  grupos.set(g, b);
-  if (grupos.size > limiteGrupos) grupos.delete(grupos.keys().next().value);
-  try { return new Uint8Array(await b, (orden[n] & 7) * i.paso, i.paso); }
-  catch (e) { if (grupos.get(g) === b) grupos.delete(g); throw e; }
+  function marcar(g, inicio, fin) {
+    // Un nuevo arranque puede reutilizar el trabajador de la visita anterior.
+    // Volver a pedir el comienzo del disco reinicia las marcas, sin descartar datos.
+    if (g === 0 && inicio === 0 && vistas[0]) vistas.fill(0);
+    // Solo se da por entregada una página si el intervalo la cubre entera.
+    for (let p = Math.ceil(inicio / tam); p < Math.floor(fin / tam); p++) vistas[g * 64 + p] = 1;
+  }
+  function retirar(g, datos) {
+    const mascara = prevision[g];
+    if (!mascara || datos.byteLength !== tam * 64) return;
+    soltar(g);
+    const grupo = new Map();
+    const bytes = new Uint8Array(datos);
+    for (let p = 0; p < 64; p++) {
+      if (vistas[g * 64 + p] || !(parseInt(mascara[p >> 2], 16) & (1 << (p & 3)))) continue;
+      // slice, no subarray. La copia pequeña deja libre el grupo original.
+      try { grupo.set(p, bytes.slice(p * tam, (p + 1) * tam)); }
+      catch (e) {
+        // Si el navegador no puede reservar la copia, queda la lectura normal.
+        if (e.name === 'RangeError') return;
+        throw e;
+      }
+    }
+    if (!grupo.size || grupo.size > limite) return;
+    while (cantidad + grupo.size > limite) soltar(restos.keys().next().value);
+    restos.set(g, grupo);
+    cantidad += grupo.size;
+  }
+  function consultar(g, inicio, fin) {
+    marcar(g, inicio, fin);
+    const grupo = restos.get(g);
+    if (!grupo) return null;
+    const a = Math.floor(inicio / tam), b = Math.ceil(fin / tam);
+    for (let p = a; p < b; p++) if (!grupo.has(p)) return null;
+    const salida = b === a + 1
+      ? grupo.get(a).subarray(inicio - a * tam, fin - a * tam)
+      : new Uint8Array(fin - inicio);
+    for (let p = a; p < b; p++) {
+      const x = p * tam;
+      if (b !== a + 1) {
+        const parte = grupo.get(p).subarray(Math.max(0, inicio - x), fin - x);
+        salida.set(parte, Math.max(0, x - inicio));
+      }
+      if (inicio <= x && fin >= x + tam) {
+        grupo.delete(p);
+        cantidad--;
+      }
+    }
+    restos.delete(g);
+    if (grupo.size) restos.set(g, grupo);
+    return salida;
+  }
+  return { consultar, retirar, soltar, get cantidad() { return cantidad; } };
+}
+
+// Cada dígito marca cuatro páginas del sistema de solo lectura 30fe613b,
+// con el bit de menor peso primero. La tabla resume dos arranques limpios
+// sin cuenta. Solo sugiere qué conservar en memoria. Si falta cualquier
+// página, se vuelve al grupo completo y a la verificación de sus ocho bloques.
+const primeraLectura = [
+  '10fffffdffffff00', '0100000000000000', '008fffff1608ffff', 'ffffffcfffffffff',
+  'ffffef10000cfff1', '000000000000cfef', 'fff0ffffffffffff', 'fff7eff0800fffff',
+  '30000400000fffff', 'ffffff0060cffff1', '6ffff6ef50cfbfff', 'ffff18f3ceffffff',
+  'ffffefffffffffff', 'ffffff00efffffff', 'ffff3ef00000efff', 'ffffffffffffffef',
+  '7000ff0002000cff', '000000000ffff1ff', 'ffc7ffffff300408', 'fffffffff7ffffff',
+  'bfbfffffff0effff', 'fffff30cffffffff', 'ff000008ffcfffff', 'f1dff5010efffb32',
+  'ccfbffffffffffff', 'fbffffffffffffff', 'ffff1efff708ffff', '0009f9fffff70ef1',
+  '4ffefff8010cf762', 'fff0000000000000', '0000000000000cff', 'ffffffffffff1000',
+  '0000000000000000', '6fdfffffffefdfef', 'ffffffffffffffff', 'fffffff7ef00cfff',
+  '00000000ff030100', 'c00000fffff7ffff', 'fffffffffffdf7ff', 'ffffffffffffffff',
+  'ffffffffffffffff', 'ffffffffffffffff', 'fffffffffbffffff', 'ffffffffffffffff',
+  'fffffffffff1ef70', '2effffffffffffff', 'fffffff1e78f9300', '000f300000000000',
+  '0fff7ffffffffff3', '000eff78ffffffff', '18ff18fffdffbebf', 'ff7effefffffffff',
+  'ffffffefffffffff', 'ffffff040cffffff', 'ffffffffff700eff', 'fffffffff7ffffff',
+  '1000000000000000', '0000000000000000', '0000000a0ffff100', '010effffff0000cf',
+  'ff000000cf100400', '08fff3effebfffff', 'ff0ffff100cfffff', 'ff30800000002000',
+  '0000000000000000', '0000000000000000', '0000000000000000', '0000000000000000',
+  '0000000000000000', '0000000040000000', '0000000000000000', '0000000000000000',
+  '0000000000000000', '0000000000000000', '0000000000000000', '0000000000000000',
+  '0000000000000000', '0000000000000000', '0000000000000000', '0000000000000000',
+  '0000000000000000', '0000000000000000', '0000000000000000', '0000000000000000',
+  '0000000000000000', '0000006e00000000', '000000003000008f', 'ffffffff70000008',
+  '0000008f00010000', '0ef9d0fff7afffff', 'ffffffffffffffff', 'ffffffff0effffff',
+  'ffffffffffffffff', 'fffffe970208108f', 'ffffffff02cf1ff3', 'effff78fbff10000',
+  '0000000000000000', '008dff1000000000', '0000000000000000', '0000000000000000',
+  '0000000000000000', '000000000000000f', 'f3f12c409f0ff300', '0e0cff070028fff1',
+  '00000fffffffffff', 'ffffffffffffffff', 'fff700a631000000', '0000810000000000',
+  '0f00000000000000', '4bffffffffffffff', 'ff300000000008ff', 'ffffffffffffffff',
+  'ffffff08f30cffff', 'ff72cfcfff4effff', '7c5ffffffffffff1', 'ff80efffffffff03',
+  '560cfff100000000', '0000000000000000', '0000000000000000', '0000000000000000',
+  '0000000008ffffff', 'fffffef3e1100000'
+];
+const enteros = 2;
+const paginas = reservaPaginas(primeraLectura, 64 * (limiteGrupos - enteros), 256 * 1024);
+const abriendoGrupos = new Map();
+async function deGrupo(n, i, avisar, desde = 0, hasta = i.paso) {
+  const orden = i.orden ??= (k => i.bloques.map(h => h ? k++ : -1))(0), g = orden[n] >> 3;
+  const inicio = (orden[n] & 7) * i.paso;
+  const reserva = i.sha === raiz && i.paso === 2097152 ? paginas : null;
+  const parte = reserva?.consultar(g, inicio + desde, inicio + hasta);
+  if (parte) return parte;
+  let b = grupos.get(g);
+  if (b) {
+    grupos.delete(g);
+    grupos.set(g, b);
+  } else {
+    let pendiente = abriendoGrupos.get(g);
+    if (!pendiente) {
+      pendiente = leerGrupo(g, i, avisar).then(datos => {
+        reserva?.soltar(g);
+        grupos.set(g, datos);
+        if (grupos.size > (reserva ? enteros : limiteGrupos)) {
+          const viejo = grupos.keys().next().value, completo = grupos.get(viejo);
+          grupos.delete(viejo);
+          reserva?.retirar(viejo, completo);
+        }
+        return datos;
+      }).finally(() => abriendoGrupos.delete(g));
+      abriendoGrupos.set(g, pendiente);
+    }
+    b = await pendiente;
+  }
+  return new Uint8Array(b, inicio + desde, hasta - desde);
+}
+
+async function intervalo(n, i, avisar, desde, hasta) {
+  if (publico?.bajar && !await suelto(i)) return i.bloques[n] ? deGrupo(n, i, avisar, desde, hasta) : null;
+  const dato = await bloque(n, i, avisar);
+  return dato?.subarray(desde, hasta);
 }
 
 async function bloque(n, i, avisar) {
-  if (publico?.bajar && !await suelto(i)) return i.bloques[n] ? deGrupo(n, i, avisar) : null;
   if (memoria.has(n)) {
     const dato = memoria.get(n);
     memoria.delete(n);
@@ -216,8 +340,9 @@ async function rango(evento) {
     const tareas = [];
     for (let n = Math.floor(a / i.paso); n <= Math.floor(b / i.paso); n++) {
       const inicio = n * i.paso;
-      tareas.push(bloque(n, i, aviso).then(t => {
-        if (t) salida.set(t.subarray(Math.max(0, a - inicio), b + 1 - inicio), Math.max(0, inicio - a));
+      const desde = Math.max(0, a - inicio), hasta = Math.min(i.paso, b + 1 - inicio);
+      tareas.push(intervalo(n, i, aviso, desde, hasta).then(t => {
+        if (t) salida.set(t, Math.max(0, inicio - a));
       }));
     }
     await Promise.all(tareas);
