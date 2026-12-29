@@ -26,6 +26,11 @@ from geometria import proyectar_detallado, ocultacion_control, a_filas, dibujar
 from lote import imagen, lluvia, sombra
 
 
+GRUPOS = ("total", *ESCENAS, "mediodia", "tarde", "anochecer",
+          "cola", "cruce", "variable", "despejada_15", "tapada_15",
+          "A", "V", "S", "C")
+
+
 def cargar_sim(semillas=PRUEBA):
     for sem in semillas:
         d = DATOS / "sim" / "prueba" / str(sem)
@@ -49,6 +54,7 @@ def cargar_sim(semillas=PRUEBA):
                 etiquetas.append("sombra")
             yield dict(
                 id=f"s{sem}-{n}",
+                origen_sim=sem,
                 archivo=f.with_suffix(".jpg"),
                 y=y,
                 tapa=tapa if "obstaculos" in m else None,
@@ -232,6 +238,33 @@ def elegir_capturas(informes):
     )
 
 
+def cruces_15(datos):
+    """Dónde hay ganancia y dónde se perdería un acierto del clásico."""
+    por_semilla = sorted({r["origen_sim"] for r in datos if r.get("origen_sim") is not None})
+    resultado = {
+        (None, None): "sin_referencia",
+        (False, False): "ninguno",
+        (False, True): "solo_clasico",
+        (True, False): "solo_red",
+        (True, True): "ambos",
+    }
+    campos = resultado.values()
+    tabla = {k: dict.fromkeys(campos, 0) for k in GRUPOS}
+    for sem in por_semilla:
+        tabla[f"semilla_{sem}"] = dict.fromkeys(campos, 0)
+    for r in datos:
+        red, clasico = (correcta(r[k]) for k in ("red", "clasico"))
+        if (red is None) != (clasico is None):
+            raise ValueError("Referencias incompatibles a 15 m")
+        campo = resultado[red, clasico]
+        grupos = {"total"} | (set(r["etiquetas"]) & set(GRUPOS))
+        if r.get("origen_sim") is not None:
+            grupos.add(f"semilla_{r['origen_sim']}")
+        for grupo in grupos:
+            tabla[grupo][campo] += 1
+    return tabla
+
+
 def decisiones_15(datos, metodo):
     """Un par con una línea ausente no basta para decidir sobre el carril."""
     resultado = {}
@@ -376,9 +409,7 @@ def resumir(datos, metodo):
             px=percentiles([v[0] for v in medidos]),
             m=percentiles([v[1] for v in medidos]),
         )
-    for grupo in ("total", *ESCENAS, "mediodia", "tarde", "anochecer",
-                  "cola", "cruce", "variable", "despejada_15", "tapada_15",
-                  "A", "V", "S", "C"):
+    for grupo in GRUPOS:
         serie = [
             correcta(r[metodo])
             for r in datos
@@ -459,6 +490,7 @@ def evaluar(modelo=MODELO, video=False, limite=0, desarrollo=False):
             informes.append(
                 dict(
                     id=m["id"],
+                    origen_sim=m.get("origen_sim"),
                     red=r,
                     clasico=b,
                     red_ms=tr,
@@ -471,6 +503,7 @@ def evaluar(modelo=MODELO, video=False, limite=0, desarrollo=False):
                 print("Medidas", i + 1, flush=True)
     guardar(d / "por-fotograma.json", informes)
     resumen = {k: resumir(informes, k) for k in ("red", "clasico")}
+    resumen["cruces_15"] = cruces_15(informes)
     resumen["por_distancia"] = por_distancia(informes)
     resumen["por_fila"] = por_fila([m["y"] for m in lista], salidas)
     resumen["confianza"] = confianza(lista, salidas)

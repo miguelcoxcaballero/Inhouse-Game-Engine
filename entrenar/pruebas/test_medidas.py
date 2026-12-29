@@ -56,6 +56,30 @@ class Comparacion(CasoTemporal):
         self.assertIsNone(r["obras"]["aciertos_pct"])
         self.assertEqual(r["salida"]["n"], 0)
 
+    def test_compara_los_aciertos_de_ambos_en_la_misma_foto(self):
+        bien, mal = [0, 0.1], [6, 0.2]
+        def caso(a, b, semilla=None):
+            return dict(red={15: [bien, a]}, clasico={15: [bien, b]},
+                        etiquetas=["lluvia", "trafico"], origen_sim=semilla)
+        datos = [
+            caso(bien, bien, 127), caso(bien, [], 127), caso([], bien, 151),
+            caso(mal, bien, 151), caso([], mal, 151), caso(None, None),
+        ]
+        r = evaluar.cruces_15(datos)
+        self.assertEqual(r["total"], dict(ambos=1, solo_clasico=2, solo_red=1,
+                                         ninguno=1, sin_referencia=1))
+        self.assertEqual(r["lluvia"], r["total"])
+        self.assertEqual(r["trafico"], r["total"])
+        self.assertEqual(sum(r["sombra"].values()), 0)
+        self.assertEqual(r["semilla_127"]["solo_red"], 1)
+        self.assertEqual(r["semilla_151"]["solo_clasico"], 2)
+        self.assertNotIn("semilla_None", r)
+
+    def test_rechaza_un_cruce_con_distintas_referencias(self):
+        with self.assertRaisesRegex(ValueError, "Referencias incompatibles"):
+            evaluar.cruces_15([dict(red={15: [[], []]}, clasico={15: [None, []]},
+                                    etiquetas=[])])
+
     def test_distingue_abstencion_de_par_incorrecto_sin_alterar_total(self):
         bien, limite = [0, 0], [7, .2]
         def ejemplo(par, etiqueta):
