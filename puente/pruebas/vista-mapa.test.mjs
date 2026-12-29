@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { admiteMapa, vistaMapa } from '../directo/vista-mapa.mjs';
+import { admiteMapa, admiteConjunto, vistaMapa } from '../directo/vista-mapa.mjs';
 import { vehiculos } from '../directo/plano.mjs';
 
 function caso() {
@@ -34,7 +34,7 @@ test('la posición relativa del tráfico usa los coches visibles y descarta otra
   assert.equal(vehiculos({},100).length,0);
 });
 
-function banco(t) {
+function banco(t,conTelefono=false) {
   const d=Object.assign(new EventTarget(),{hidden:false});
   const el=()=>Object.assign(new EventTarget(),{hidden:false,setAttribute(k,v){this[k]=v;}});
   d.createElement=el;
@@ -48,13 +48,23 @@ function banco(t) {
   const mapa={lista:[],total:true,append(...n){this.lista.push(...n);},
     classList:{toggle:(nombre,v)=>{mapa[nombre]=v;}},
     getBoundingClientRect:()=>({width:mapa.total?1000:240,height:600})};
-  p.$=k=>{assert.equal(k,'mapa');return mapa;};
+  const juntos=el(), android=el(),conectado=el();
+  android.classList=conectado.classList={toggle(){}};
+  if (conTelefono) {
+    p.$=k=>({mapa,juntos,android,conectado})[k];
+    p.puerto={};p.marco={hidden:false};p.estado=['Waze sin red'];
+    p.gps=false;
+    p.modo=gps=>{p.gps=gps;android.hidden=gps&&!p.plano.conAndroid;};
+    android.getBoundingClientRect=()=>({left:740,width:260,height:600});
+    mapa.getBoundingClientRect=()=>({width:mapa.conAndroid?740:1000,right:mapa.conAndroid?740:1000,height:600});
+  } else p.$=k=>{assert.equal(k,'mapa');return mapa;};
   let cambios=0;
   const visor=vistaMapa(s,()=>{cambios++;});
   const [boton,pie]=mapa.lista;
   const tocar=()=>boton.dispatchEvent(new Event('click'));
   const tecla=(k)=>d.dispatchEvent(Object.assign(new Event('keydown'),{code:k,key:k}));
-  return {visor,s,p,mapa,boton,pie,tocar,tecla,d,cambios:()=>cambios};
+  return {visor,s,p,mapa,boton,pie,tocar,tecla,d,android,conectado,juntos,
+    compartir:()=>juntos.dispatchEvent(new Event('click')),cambios:()=>cambios};
 }
 
 test('al fallar el estilo se conserva la carretera y no se reinicia el reloj',t=>{
@@ -96,4 +106,83 @@ test('con un destino pendiente Escape cancela la selección antes de salir del m
   assert.ok(!b.p.plano.guia.eligiendo);
   b.tecla('Escape');
   assert.equal(b.visor.revisar(),false);
+});
+
+test('Waze y el GPS solo se ofrecen juntos en un escritorio con Android preparado',t=>{
+  const b=banco(t,true);
+  assert.equal(admiteConjunto(b.s,920,500),true);
+  assert.equal(admiteConjunto(b.s,919,500),false);
+  assert.equal(admiteConjunto(b.s,920,499),false);
+  for (const [o,k,v] of [[b.s,'listo',false],[b.s,'auto',true],[b.s.pue.est,'activo',true],
+    [b.s.c360,'on',true],[b.p,'activo',false],[b.p,'puerto',null],[b.p,'marco',null],
+    [b.p,'cargando',true],[b.p.marco,'hidden',true],[b.p.plano,'fallos',2],
+    [b.p,'estado',['Guardado']],[b.p,'estado',['Instalando Waze']]]) {
+    const antes=o[k];
+    o[k]=v;
+    b.visor.revisar();
+    assert.equal(b.juntos.hidden,true,k);
+    assert.equal(admiteConjunto(b.s,1000,600),false,k);
+    o[k]=antes;
+  }
+  b.visor.revisar();
+  assert.equal(b.juntos.hidden,false);
+});
+test('la vista conjunta conserva el marco y el puerto y devuelve la pestaña que se estaba viendo',t=>{
+  const b=banco(t,true),antes=b.p.marco, puerto=b.p.puerto;
+  for (const gps of [false,true]) {
+    b.p.modo(gps);
+    b.compartir();
+    assert.equal(b.visor.revisar(),true);
+    assert.equal(b.p.plano.conAndroid,true);
+    assert.equal(b.mapa.conAndroid,true);
+    assert.equal(b.android.hidden,false);
+    assert.equal(b.conectado.textContent,'Waze sin conexión');
+    assert.equal(b.conectado.hidden,false);
+    b.p.cerrarVista();
+    assert.equal(b.visor.revisar(),false);
+    assert.equal(b.conectado.hidden,true);
+    assert.equal(b.p.plano.conAndroid,false);
+    assert.equal(b.android.hidden,gps);
+    assert.equal(b.p.gps,gps);
+    assert.equal(b.p.marco,antes);
+    assert.equal(b.p.puerto,puerto);
+  }
+  assert.equal(b.cambios(),4);
+});
+test('la carretera no se oculta hasta que el plano responda y vuelve al guardar o perder la sesión',t=>{
+  const b=banco(t,true);
+  b.p.plano.dibujada=null;
+  b.p.plano.worker=null;
+  b.compartir();
+  assert.equal(b.visor.revisar(),false);
+  assert.equal(b.cambios(),0);
+  assert.equal(b.juntos.disabled,true);
+  b.p.plano.worker={};b.p.plano.dibujada={};
+  assert.equal(b.visor.revisar(),true);
+  b.p.estado=['Guardando'];
+  assert.equal(b.visor.revisar(),false);
+  assert.equal(b.p.gps,false);
+  assert.equal(b.android.hidden,false);
+  b.p.estado=['Waze en marcha'];b.compartir();
+  assert.equal(b.visor.revisar(),true);
+  b.p.puerto={};
+  assert.equal(b.visor.revisar(),false);
+  assert.equal(b.p.plano.conAndroid,false);
+});
+test('la vista conjunta no tapa el juego si falta el estilo o cambia el espacio',t=>{
+  const b=banco(t,true);
+  const tam=b.android.getBoundingClientRect;
+  b.android.getBoundingClientRect=()=>({width:260,left:0,height:200});
+  b.compartir();
+  assert.equal(b.visor.revisar(),false);
+  assert.equal(b.p.gps,false);
+  assert.equal(b.cambios(),0);
+  b.android.getBoundingClientRect=tam;
+  b.compartir();
+  assert.equal(b.visor.revisar(),true);
+  Object.defineProperty(globalThis,'innerWidth',{configurable:true,value:720});
+  assert.equal(b.visor.revisar(),false);
+  assert.equal(b.mapa.conAndroid,false);
+  assert.equal(b.p.gps,false);
+  assert.equal(b.cambios(),2);
 });
