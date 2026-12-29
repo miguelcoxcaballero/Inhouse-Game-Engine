@@ -1,19 +1,33 @@
 # Red de carril
 
-## Modelo preliminar para integración
+## Modelo entrenado con 20.000 vistas del simulador
 
-El ONNX de esta revisión ocupa 3.002.219 bytes y contiene una red de 748.084 parámetros entrenada en CPU durante 24 épocas con 800 capturas simuladas de la semilla 7. Las [medidas de desarrollo](desarrollo-800.json) proceden de otras 200 capturas de la semilla 109. Las semillas finales y el vídeo de la ruta quedan fuera de esta medición.
+El [ONNX](../recursos/modelos/carril.onnx) ocupa 3.123.106 bytes, tiene 774.930 parámetros y usa opset 17. El entrenamiento en CPU completó 24 épocas con lotes de 64. La entrada RGB de forma `[1,3,180,320]` produce una salida `[1,4,36,6]`. El registro de [entrenamiento y evaluación](medidas-20000.json) incluye la huella SHA-256, la auditoría, el resultado por semilla y las 36 filas de la cámara.
 
-| Sobre la semilla 109 | Red | Carril clásico |
-| --- | ---: | ---: |
-| Ambas líneas propias a menos de 20 cm a 15 m | 92,0 % | 84,5 % |
-| Líneas detectadas a 20 m de 400 visibles | 400 | 378 |
-| Mediana del error a 20 m | 8,12 cm | 3,51 cm |
-| Percentil 95 del error a 20 m | 34,73 cm | 67,11 cm |
-| Mediana del error a 40 m | 32,40 cm | 10,44 cm |
-| Percentil 95 del error a 40 m | 1,89 m | 2,34 m |
+En la reserva de 600 vistas **la red acertó 488 veces (81,3 %) y el clásico 429 (71,5 %)**. Para acertar, el detector debe entregar ambos límites del carril propio a 15 m, con un error inferior a 20 cm en cada uno. La auditoría de píxeles decodificados no encontró duplicados en las 20.000 vistas ni en la reserva, ni coincidencias entre los dos conjuntos.
 
-El clásico centra mejor las marcas en la mediana. En estas imágenes la red omitió menos líneas y redujo el error del percentil 95. Hay errores grandes a 40 m. En una prueba corta de diez repeticiones con Chromium Linux, WASM 1.27.0 tardó 6,12 ms de media por inferencia, con percentil 95 de 16,47 ms. WebGPU por software tardó 924,32 ms de media. Estas medidas de desarrollo no sustituyen a una prueba en la RTX 3070.
+| Estado de las marcas a 15 m | Fotos | Red | Carril clásico |
+| --- | ---: | ---: | ---: |
+| Sin vehículo sobre las dos visuales | 499 | 480 | 399 |
+| Al menos una visual tapada por un vehículo | 101 | 8 | 30 |
+| Todas | 600 | 488 | 429 |
+
+La red dejó sin responder al menos un lado en 112 fotos. El clásico lo hizo en 43 y en otras 128 se equivocó al responder. Coincidieron en 394 aciertos y 77 fallos. La red acertó sola 94 veces y el clásico 35. Las oclusiones se estiman con las cajas de los vehículos. En las 121 fotos de cola, la red acertó 25 veces y el clásico 46.
+
+El error común se mide únicamente sobre los puntos donde respondieron los dos métodos. Cada celda de error muestra mediana y percentil 95 en centímetros. Las columnas de cobertura cuentan las marcas con respuesta sobre todas las que tenían referencia geométrica.
+
+| Distancia | Cobertura red | Cobertura clásico | Puntos comunes | Red en cm | Clásico en cm |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 10 m | 1.133 / 1.200 | 1.125 / 1.200 | 1.065 | 0,82 / 4,57 | 1,92 / 33,78 |
+| 15 m | 1.051 / 1.200 | 1.115 / 1.200 | 982 | 1,25 / 5,99 | 2,80 / 60,17 |
+| 20 m | 965 / 1.199 | 1.095 / 1.199 | 896 | 1,94 / 8,99 | 3,96 / 81,19 |
+| 40 m | 714 / 1.191 | 867 / 1.191 | 558 | 8,78 / 45,76 | 9,31 / 194,92 |
+
+**Límite importante en salidas.** En el [diagnóstico adicional](medidas-contrastes.json) con las mismas 60 cámaras por variante, la red acertó 60 veces en el tramo original, 60 con túnel, 60 con obras y solo 7 con pintura adicional de salida. El clásico acertó 49, 45, 42 y 13 veces respectivamente. En la salida, la red acertó la marca izquierda en las 60 tomas. En la derecha se desplazó hacia fuera al menos 20 cm en 52, omitió una y acertó 7. La mediana del desplazamiento a la derecha fue de 43,3 cm entre las 59 respuestas. En `sesgo_15` el signo positivo apunta a la derecha de la imagen. Conviene mantener el modelo en evaluación antes de confiarle el control del coche.
+
+En Chromium de Linux, con 75 mediciones por configuración, WASM 1.27.0 tardó 4,30 ms de mediana y 5,13 ms en el percentil 95 por inferencia. Con la preparación y la lectura fueron 4,70 y 5,43 ms. WASM 1.31.1 de `lib/ort` dio 4,90 y 7,06 ms por inferencia. WebGPU 1.27.0 sobre SwiftShader dio 393,60 y 612,76 ms. El tiempo de inferencia excluye el renderizado del juego. Falta medir la RTX 3070.
+
+**La ruta real sigue pendiente.** El servidor de vídeo respondió HTTP 403 en este entorno. El ONNX solo ha visto imágenes simuladas. Quedan por estimar la cámara de esa grabación, entrenar las rondas con vídeo y evaluar los 300 fotogramas corregidos. Las [medidas de desarrollo con 800 vistas](desarrollo-800.json) corresponden a un modelo anterior.
 
 ## Entrenamiento en Windows 11
 
@@ -109,7 +123,7 @@ Estas 240 capturas sintéticas se guardan en `entrenar/datos/contrastes/`. No se
 
 En las capturas del simulador, antes de la variación de encuadre, el entrenamiento solicita desgaste de pintura con probabilidad del 31 % y variaciones del asfalto con probabilidad del 35 %. Ambas pueden coincidir. Se elige un efecto de cada grupo al azar con una secuencia reproducible por época y muestra. El módulo firme.py trabaja sobre una copia de la imagen a 320 × 180. Si no encuentra suficiente calzada de referencia, devuelve la copia intacta. Mantiene las etiquetas y deja fuera el vídeo, el visor, el piloto y las semillas finales de prueba.
 
-En [la comparación de desarrollo](desarrollo-firme.json), dos entrenamientos nuevos de 24 épocas y lote 32 usaron las mismas 800 capturas y las mismas etiquetas revisadas. Control conserva los aumentos anteriores. Firme añade los diez efectos nuevos. Las tasas son el porcentaje de imágenes con las dos líneas propias a menos de 20 cm a 15 m.
+En [la comparación de desarrollo de la versión anterior](desarrollo-firme.json), dos entrenamientos nuevos de 24 épocas y lote 32 usaron las mismas 800 capturas y las mismas etiquetas revisadas. Control conserva los aumentos anteriores. Firme añade los diez efectos nuevos. Las tasas son el porcentaje de imágenes con las dos líneas propias a menos de 20 cm a 15 m.
 
 | Variante | Control | Firme | Carril clásico |
 | --- | ---: | ---: | ---: |
