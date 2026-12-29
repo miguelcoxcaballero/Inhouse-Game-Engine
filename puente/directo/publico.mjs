@@ -65,6 +65,10 @@ export class Publico {
       </section>
       <section id="mapa" aria-label="GPS del simulador" hidden>
         <canvas aria-label="Trazado de las vías presentes en el juego"></canvas>
+        <div id="falloPlano" hidden role="status">
+          <span>No se ha podido dibujar el mapa.</span>
+          <button type="button" id="reponerPlano">Reintentar</button>
+        </div>
         <div class="datos">
           <div class="estado"><span class="punto"></span> GPS del simulador</div>
           <strong id="zona"></strong>
@@ -115,7 +119,12 @@ export class Publico {
         this.estado = [m.texto, m.color];
         this.informar();
       } else if (m.k === 'android.fin') this.cerrarPuerto();
-      else if (m.k === 'android.foco') {
+      else if (m.k === 'android.recargar' && !this.puerto && !this.inicio) {
+        // El teléfono ya ha cerrado. Si falla la recarga, se puede
+        // recuperar el panel sin perder el coche ni el disco.
+        this.marco.hidden = true;
+        this.marco.onerror = this.esperar().fallo;
+      } else if (m.k === 'android.foco') {
         window.focus();
         if (m.ocultar) window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyM',key:'m'}));
       }
@@ -147,19 +156,7 @@ export class Publico {
       texto.textContent = 'Para abrir Waze, usa Chrome o Edge de escritorio actualizado con los datos del sitio activados. Puedes usar el GPS del coche aquí mismo.';
       return;
     }
-    texto.textContent = 'Preparando el móvil…';
-    this.cargando = true;
-    this.estado = ['Preparando','medio'];
-    this.informar();
-    const intento = this.inicio = {};
-    const reintentar = () => {
-      if (this.inicio !== intento) return;
-      this.estado = ['Sin respuesta','medio'];
-      this.informar();
-      texto.textContent = 'El móvil tarda en responder. Puedes esperar o volver a intentarlo sin salir del juego.';
-      this.$('retry').hidden = false;
-    };
-    intento.plazo = setTimeout(reintentar,25000);
+    const intento = this.esperar();
     try {
       await activar();
       if (this.inicio !== intento) return;
@@ -169,7 +166,7 @@ export class Publico {
       f.title = 'Waze en Android';
       f.src = recurso('movil.html').href;
       f.referrerPolicy = 'no-referrer';
-      f.onerror = reintentar;
+      f.onerror = intento.fallo;
       this.$('android').appendChild(f);
     } catch (e) {
       if (this.inicio !== intento) return;
@@ -183,6 +180,26 @@ export class Publico {
       texto.textContent = 'No se pudo preparar Android. Usa Chrome o Edge actualizado con los datos del sitio activados.';
       this.$('retry').hidden = false;
     }
+  }
+  esperar() {
+    this.$('retry').hidden = true;
+    const texto = this.$('aviso');
+    texto.hidden = false;
+    texto.textContent = 'Preparando el móvil…';
+    this.cargando = true;
+    this.estado = ['Preparando','medio'];
+    this.informar();
+    const intento = this.inicio = {};
+    const reintentar = () => {
+      if (this.inicio !== intento) return;
+      this.estado = ['Sin respuesta','medio'];
+      this.informar();
+      texto.textContent = 'El móvil tarda en responder. Puedes esperar o volver a intentarlo sin salir del juego.';
+      this.$('retry').hidden = false;
+    };
+    intento.fallo = reintentar;
+    intento.plazo = setTimeout(reintentar,25000);
+    return intento;
   }
   informar() {
     if (!this.activo) return;
