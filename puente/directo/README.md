@@ -31,6 +31,10 @@ La página en GitHub Pages puede descargar Android. La aplicación que corre den
 
 El indicador de envío GPS cuenta escrituras en el receptor virtual. En la prueba de ubicación, la entrega de Android a las aplicaciones rondaba una posición por segundo. El contador de pantalla mide presentaciones del compositor de Android, que puede permanecer a cero con la imagen quieta. No hay garantía de 30 FPS. El [ensayo del receptor](RECEPTOR.md) explica el límite de un segundo y cómo comprobar otra frecuencia en una compilación aparte. No cambia la instalación de la página pública.
 
+### Integración con la página publicada
+
+Quien mantenga el simulador puede [preparar y revisar un cambio limitado al móvil de la página pública](INTEGRACION.md). El proceso conserva el botón único, la conexión configurada y el disco actual. También están documentadas las pruebas de [conducción](CONDUCCION.md) y del [receptor GPS](RECEPTOR.md), que se evalúan por separado.
+
 ### Para quien prueba la rama de desarrollo por separado
 
 El botón único y las descargas automáticas están en la integración del juego. En una copia de `puente-waze` que muestre **Elegir archivos**, el selector manual requiere también Android la primera vez. Si tienes `Android16.android` (827 MiB), elígelo tal cual. También se aceptan los dos archivos originales juntos, la [imagen de Android 16](https://android-wasm.dev/image/android-bl-30fe613b.ext4) (4 GiB) y el [núcleo de Android](https://android-wasm.dev/assets/unkernel-LNvgrJy9.wasm) (16 MB). Los enlaces son descargas manuales del proyecto Android on WebAssembly. Guárdalos como datos sin ejecutarlos. Deja unos 3 GB de espacio adicional en el navegador. Elige Android y Waze juntos o por separado y pulsa **Abrir Waze**. En este selector, el botón de las siguientes visitas se llama **Continuar**.
